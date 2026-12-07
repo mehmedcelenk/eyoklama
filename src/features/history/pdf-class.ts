@@ -3,7 +3,6 @@
  * Vibecoding-Safe Native DOM Architecture
  */
 
-import { rpc } from '../../data/supabase/rpc';
 import type { FeatureContext, AttendanceRecord, AttendanceDetails } from '../../data/models/types';
 import { safeFileName } from '../../shared/formatters';
 import { dayKey, pdfCleanDate, formatHistoryDay } from '../../shared/date';
@@ -29,11 +28,8 @@ export async function buildPdfClassSection(
 
   for (const h of items) {
     let r = cacheCopy[h.id];
-    if (!r && state.session.token) {
-      r = (await rpc('get_attendance', {
-        p_token: state.session.token,
-        p_attendance_id: h.id
-      })) as AttendanceDetails;
+    if (!r && h.entries) {
+      r = { attendance: h, entries: h.entries };
       cacheCopy[h.id] = r;
     }
     if (r) sessions.push({ h, r });
@@ -91,7 +87,7 @@ export async function buildPdfClassSection(
     ...statusMaps.map((m) => {
       if (!m.has(s.key)) return { text: '·', color: '#aaaaaa', alignment: 'center', margin: [0, 2, 0, 2] };
       const st = m.get(s.key);
-      if (st === 'excused') return { text: '±', color: '#d97706', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
+      if (st === 'excused') return { text: 'i', color: '#d97706', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
       if (st === 'absent') return { text: '-', color: '#d32f2f', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
       return { text: '+', color: '#247a43', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
     })
@@ -175,7 +171,7 @@ export async function downloadAllClassPdf(
   context: FeatureContext
 ): Promise<void> {
   const state = context.getState();
-  const list = state.roster.lists.find((x) => x.id === listId);
+  const list = state.classes.lists.find((x) => x.id === listId);
   if (!list) return;
 
   const chosen = state.history.records
@@ -194,8 +190,8 @@ export async function downloadAllClassPdf(
 
     for (const h of chosen) {
       let r = cacheCopy[h.id];
-      if (!r && state.session.token) {
-        r = (await rpc('get_attendance', { p_token: state.session.token, p_attendance_id: h.id })) as AttendanceDetails;
+      if (!r && h.entries) {
+        r = { attendance: h, entries: h.entries };
         cacheCopy[h.id] = r;
       }
       if (r) sessions.push({ h, r });
@@ -273,7 +269,7 @@ export async function downloadAllClassPdf(
         if (!m.has(s.key)) return { text: '·', color: '#aaaaaa', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
         const st = m.get(s.key);
         if (st === 'present') return { text: '+', color: '#247a43', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
-        if (st === 'excused') return { text: '±', color: '#d97706', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
+        if (st === 'excused') return { text: 'i', color: '#d97706', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
         return { text: '-', color: '#d32f2f', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
       })
     ]);
@@ -290,7 +286,7 @@ export async function downloadAllClassPdf(
               stack: [
                 { text: list.name, fontSize: 12, bold: true },
                 { text: rangeLabel, fontSize: 6.5, color: '#666666', margin: [0, 1, 0, 0] },
-                { text: `${sessions.length} ders · - Yok  ± İzinli`, fontSize: 6, color: '#777777', margin: [0, 2, 0, 0] }
+                { text: `${sessions.length} ders · - Yok  i İzinli`, fontSize: 6, color: '#777777', margin: [0, 2, 0, 0] }
               ]
             }
           ],

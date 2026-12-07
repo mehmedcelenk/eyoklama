@@ -1,0 +1,334 @@
+/* ==========================================================================
+   eYoklama - Setup Wizard Chevrons, Guidance Bar, Mini-Tables & Vertical Columns
+   File: src/styles/wizard-cards.css
+   Role: Visual Step 4..7 polish (chevrons, info note, range guide, sheet slice cards)
+   ========================================================================== */
+
+.ios-chevron {
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--muted);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.ios-info-note {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.24);
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #d4e4ff;
+}
+
+/* Step 4 Live Row-Selection Guide Banner */
+.range-guide-bar {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 760;
+  background: #141416;
+  border: 1px solid var(--line2);
+  color: var(--text);
+}
+
+.range-guide-bar.step-2 {
+  border-color: rgba(244, 207, 112, 0.45);
+  background: rgba(244, 207, 112, 0.08);
+  color: var(--yellow);
+}
+
+.range-guide-bar.done {
+  border-color: rgba(142, 230, 168, 0.35);
+  background: rgba(142, 230, 168, 0.08);
+  color: var(--green);
+}
+
+/* Step 5A Mini Example 3x3 Spreadsheet Table */
+.mini-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0a0a0c;
+  margin-top: 8px;
+}
+
+.mini-sheet-table th,
+.mini-sheet-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mini-sheet-table th {
+  font-size: 0.68rem;
+  color: var(--muted);
+  background: #151518;
+  font-weight: 750;
+}
+
+.mini-sheet-table .mini-hl {
+  background: rgba(59, 130, 246, 0.14);
+  color: #e6efff;
+  font-weight: 720;
+}
+
+/* Step 5B Vertical Sheet-Slice Column Cards */
+.sheet-col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-col-card {
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: var(--surface2);
+  overflow: hidden;
+  text-align: left;
+  display: grid;
+  align-content: start;
+  padding: 0;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.sheet-col-card:hover {
+  border-color: var(--accent);
+}
+
+.sheet-col-card:active {
+  transform: scale(0.985);
+}
+
+.sheet-col-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.sheet-col-head {
+  padding: 9px 11px;
+  background: #1a1a1e;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sheet-col-cell {
+  padding: 8px 11px;
+  font-size: 0.8rem;
+  color: #e2e2e6;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-col-cell:last-child {
+  border-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-col-card,
+  .ios-list-row,
+  .mini-sheet-topbar,
+  .mini-sheet-grid-hint,
+  .mini-tab {
+    transition: none;
+  }
+}
+
+/* Interactive Mini Google Sheet Mockup (Step 2) */
+.mini-sheet-mockup {
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: #0c0c0e;
+  overflow: hidden;
+}
+
+.mini-sheet-topbar {
+  padding: 10px 14px;
+  background: #151518;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.86rem;
+  font-weight: 760;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.25s ease;
+}
+
+.mini-sheet-grid-hint {
+  padding: 10px 14px;
+  display: grid;
+  gap: 6px;
+  transition: opacity 0.25s ease;
+}
+
+.mini-grid-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mini-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #111114;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.mini-tab {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 720;
+  color: var(--muted);
+  background: #1a1a1e;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  transition: opacity 0.25s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mini-tab.active {
+  color: #fff;
+  background: #20242f;
+  border-color: var(--accent);
+}
+
+.mini-tab.active.glow {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35), 0 0 16px rgba(59, 130, 246, 0.28);
+  opacity: 1;
+}
+
+.mini-dimmed {
+  opacity: 0.35;
+}
+
+/* Realistic 3-Row Attendance Table Preview (Step 9) */
+.preview-attendance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.preview-attendance-table th,
+.preview-attendance-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.preview-attendance-table th {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 750;
+}
+
+.preview-attendance-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.sym-pill {
+  font-weight: 850;
+  width: 28px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.sym-pill.present { background: var(--greenbg); color: var(--green); }
+.sym-pill.absent { background: var(--redbg); color: var(--red); }
+.sym-pill.excused { background: var(--yellowbg); color: var(--yellow); }
+
+/* iOS Settings List Sections & Rows */
+.ios-section-label {
+  font-size: 0.78rem;
+  font-weight: 760;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.ios-list-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease;
+}
+
+.ios-list-row + .ios-list-row,
+.ios-list-row + .ios-settings-row,
+.ios-settings-row + .ios-list-row {
+  border-top: 1px solid var(--line);
+}
+
+.ios-list-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ios-list-row.danger {
+  color: var(--red);
+}
+
+.ios-list-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-list-row-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ios-list-row-sub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ios-active-badge {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(48, 209, 88, 0.16);
+  color: #6ee78f;
+  flex-shrink: 0;
+}

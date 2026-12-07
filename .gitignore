@@ -2,4 +2,5 @@ test-results/
 playwright-report/
 .vite/
 *.log
+.env.local
 

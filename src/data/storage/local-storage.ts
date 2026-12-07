@@ -1,172 +1,117 @@
 /**
- * Strongly-Typed Local and Session Storage Helpers
- * Vibecoding-Safe Native DOM Architecture
+ * Strongly-Typed Local Storage Helpers
+ * Thin Operator & Reporting Architecture
  */
 
-import { STORAGE_KEYS, SESSION_KEYS } from './keys';
-import { todayKey } from '@shared/date';
-import type { AttendanceSession } from '../models/types';
+import { STORAGE_KEYS } from './keys';
+import type {
+  ConnectedNotebook,
+  PendingAttendancePayload
+} from '../models/types';
 
-export interface RememberedTeacher {
-  name: string;
-  until: string;
-  valid: boolean;
-}
-
-export interface LoginAttemptsRecord {
-  count?: number;
-  blockedUntil?: number;
-}
-
-/**
- * Retrieves the stored teacher name from localStorage.
- */
-export function getStoredTeacher(): string | null {
-  if (typeof localStorage === 'undefined') return null;
-  return localStorage.getItem(STORAGE_KEYS.TEACHER_NAME) || null;
-}
-
-/**
- * Retrieves the stored teacher session expiration timestamp (milliseconds).
- */
-export function getStoredTeacherWeekUntil(): number | null {
-  if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(STORAGE_KEYS.TEACHER_WEEK_UNTIL);
-  if (!raw) return null;
-  const time = new Date(raw).getTime();
-  return Number.isNaN(time) ? null : time;
-}
-
-/**
- * Returns remembered teacher state and validity check.
- */
-export function getRememberedTeacher(): RememberedTeacher {
-  if (typeof localStorage === 'undefined') {
-    return { name: '', until: '', valid: false };
-  }
-  const name = localStorage.getItem(STORAGE_KEYS.TEACHER_NAME) || '';
-  const until = localStorage.getItem(STORAGE_KEYS.TEACHER_WEEK_UNTIL) || '';
-  const valid =
-    Boolean(name) &&
-    Boolean(until) &&
-    !Number.isNaN(new Date(until).getTime()) &&
-    new Date(until).getTime() > Date.now();
-
-  return { name, until, valid };
-}
-
-/**
- * Stores remembered teacher session details.
- */
-export function saveTeacherSession(name: string, weekUntil: string): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(STORAGE_KEYS.TEACHER_NAME, name);
-  localStorage.setItem(STORAGE_KEYS.TEACHER_WEEK_UNTIL, weekUntil);
-}
-
-/**
- * Clears remembered teacher credentials from localStorage.
- */
-export function clearTeacherSession(): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.removeItem(STORAGE_KEYS.TEACHER_NAME);
-  localStorage.removeItem(STORAGE_KEYS.TEACHER_WEEK_UNTIL);
-}
-
-/**
- * Retrieves today's pre-permission statuses mapping (studentKey -> status).
- */
-export function getStoredTodayPermissions(): Record<string, string> {
-  if (typeof localStorage === 'undefined') return {};
+export function getSavedNotebooks(): ConnectedNotebook[] {
+  if (typeof localStorage === 'undefined') return [];
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.TODAY_PERMISSIONS) || '{}');
-    return raw[todayKey()] || {};
+    const raw = localStorage.getItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS);
+    return raw ? (JSON.parse(raw) as ConnectedNotebook[]) : [];
   } catch {
-    return {};
+    return [];
   }
 }
 
-/**
- * Saves today's pre-permission statuses mapping.
- */
-export function saveStoredTodayPermissions(permMap: Record<string, string>): void {
+export function saveNotebooks(notebooks: ConnectedNotebook[]): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    const raw = { [todayKey()]: permMap };
-    localStorage.setItem(STORAGE_KEYS.TODAY_PERMISSIONS, JSON.stringify(raw));
+    localStorage.setItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS, JSON.stringify(notebooks));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-/**
- * Retrieves rate-limiting attempts state from localStorage.
- */
-export function getLoginAttempts(): LoginAttemptsRecord {
+export function getSavedActiveNotebookId(): string {
+  if (typeof localStorage === 'undefined') return '';
+  try {
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_NOTEBOOK_ID) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveActiveNotebookId(fileId: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_NOTEBOOK_ID, fileId);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getSavedStarredGroups(): string[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.STARRED_GROUPS);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStarredGroups(ids: string[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.STARRED_GROUPS, JSON.stringify(ids));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getRecentSaveTimestamps(): Record<string, number> {
   if (typeof localStorage === 'undefined') return {};
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGIN_ATTEMPTS) || '{}');
+    const raw = localStorage.getItem(STORAGE_KEYS.RECENT_SAVE_TIMESTAMPS);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
   } catch {
     return {};
   }
 }
 
-/**
- * Saves rate-limiting attempts state to localStorage.
- */
-export function saveLoginAttempts(record: LoginAttemptsRecord): void {
+export function recordSaveTimestamp(yoklamaKey: string, timestampMs = Date.now()): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEYS.LOGIN_ATTEMPTS, JSON.stringify(record));
+    const map = getRecentSaveTimestamps();
+    map[yoklamaKey] = timestampMs;
+    localStorage.setItem(STORAGE_KEYS.RECENT_SAVE_TIMESTAMPS, JSON.stringify(map));
   } catch {
-    // Ignore storage errors
+    // Ignore storage quota errors
   }
 }
 
-/**
- * Clears rate-limiting login attempts.
- */
-export function clearLoginAttempts(): void {
+export function getOfflineAttendanceQueue(): PendingAttendancePayload[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.OFFLINE_QUEUE);
+    return raw ? (JSON.parse(raw) as PendingAttendancePayload[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOfflineAttendanceQueue(queue: PendingAttendancePayload[]): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.removeItem(STORAGE_KEYS.LOGIN_ATTEMPTS);
+    localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(queue));
   } catch {
-    // Ignore
+    // Ignore storage quota errors
   }
 }
 
-/**
- * Retrieves current active in-progress attendance session from sessionStorage.
- */
-export function getActiveAttendanceSession(): AttendanceSession | null {
-  if (typeof sessionStorage === 'undefined') return null;
-  try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEYS.ACTIVE_ATTENDANCE) || 'null');
-  } catch {
-    return null;
-  }
+export function enqueueOfflineAttendance(payload: PendingAttendancePayload): void {
+  const queue = getOfflineAttendanceQueue().filter((item) => item.id !== payload.id);
+  queue.push(payload);
+  saveOfflineAttendanceQueue(queue);
 }
 
-/**
- * Saves active in-progress attendance session to sessionStorage.
- */
-export function saveActiveAttendanceSession(session: AttendanceSession): void {
-  if (typeof sessionStorage === 'undefined') return;
-  try {
-    sessionStorage.setItem(SESSION_KEYS.ACTIVE_ATTENDANCE, JSON.stringify(session));
-  } catch {
-    // Ignore
-  }
-}
-
-/**
- * Clears active attendance session from sessionStorage.
- */
-export function clearActiveAttendanceSession(): void {
-  if (typeof sessionStorage === 'undefined') return;
-  try {
-    sessionStorage.removeItem(SESSION_KEYS.ACTIVE_ATTENDANCE);
-  } catch {
-    // Ignore
-  }
+export function dequeueOfflineAttendance(id: string): void {
+  const next = getOfflineAttendanceQueue().filter((item) => item.id !== id);
+  saveOfflineAttendanceQueue(next);
 }

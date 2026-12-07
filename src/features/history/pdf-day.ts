@@ -71,7 +71,7 @@ export async function downloadDayPdf(day: string, context: FeatureContext): Prom
         {
           columns: [
             { text: formatHistoryDay(day), fontSize: 13, bold: true },
-            { text: '- Yok   ± İzinli', alignment: 'right', fontSize: 8, color: '#666666', margin: [0, 2, 0, 0] }
+            { text: '- Yok   i İzinli', alignment: 'right', fontSize: 8, color: '#666666', margin: [0, 2, 0, 0] }
           ],
           margin: [0, 0, 0, 10]
         },

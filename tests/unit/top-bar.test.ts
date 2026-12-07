@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getPageTitle, updateTopBar, initTopBarEvents } from '../../src/app/top-bar';
+import { getWizardState, resetWizardState } from '../../src/features/classes/setup-wizard';
 import type { AppState, FeatureContext } from '../../src/data/models/types';
 
-describe('Top Bar Branding & Responsive Page Title', () => {
+describe('Top Bar Branding & 3-Tab Navigation', () => {
   let mockState: AppState;
   let mockContext: FeatureContext;
 
   beforeEach(() => {
+    resetWizardState();
     document.body.innerHTML = `
       <div id="topBrandBtn" class="top-nav-brand">
         <div id="topBrandLogo" class="login-mark small">
@@ -18,54 +20,30 @@ describe('Top Bar Branding & Responsive Page Title', () => {
         <span class="brand-title">Initial Brand</span>
       </div>
       <div id="topNavActions" class="top-nav-actions">
-        <button id="topPermBtn"><span id="topPermBadge" class="hidden">0</span></button>
-        <button id="topGradesBtn"></button>
-        <button id="topAdminBtn" class="hidden"></button>
-        <button id="topLogoutBtn"></button>
+        <button id="topClassesBtn"></button>
+        <button id="topHistoryBtn"></button>
+        <button id="topSettingsBtn"></button>
       </div>
     `;
 
     mockState = {
       session: {
-        role: 'teacher',
-        displayName: 'Test Öğretmen',
-        token: 'token-123',
-        institutionName: 'Kabataş Erkek Lisesi',
-        teacherPin: null,
-        teacherPinDate: null,
-        pinRevealed: false
+        isAuthenticated: true,
+        displayName: 'Test Operatör',
+        email: 'test@example.com',
+        accessToken: 'token-123',
+        currentTab: 'classes'
       },
-      navigation: {
-        currentTab: 'lists',
-        showArchived: false
-      },
-      attendance: {
-        active: null,
-        isSaving: false
+      classes: {
+        lists: [],
+          isLoading: false
       },
       history: {
         records: [],
         groupingMode: 'day',
         groupIndex: {},
         sessionDetailsCache: {},
-        stagedDrafts: {},
-        activeEditModes: {},
-        undoTokens: {}
-      },
-      roster: {
-        lists: [],
-        masterPool: [],
-        editingListId: null,
-        isLoading: false
-      },
-      grades: {
-        activeListId: null,
-        academicYear: '2024-2025',
-        term: 1,
-        exam: 1,
-        courseName: 'Matematik',
-        entries: {},
-        isSubmitting: false
+        showArchived: false
       }
     };
 
@@ -79,115 +57,69 @@ describe('Top Bar Branding & Responsive Page Title', () => {
   });
 
   describe('getPageTitle resolution', () => {
-    it('returns institution name on the home page (lists)', () => {
-      expect(getPageTitle('lists', mockState)).toBe('Kabataş Erkek Lisesi');
+    it('returns eYoklama for classes tab', () => {
+      expect(getPageTitle('classes', mockState)).toBe('eYoklama');
     });
 
-    it('returns Ayarlar for admin tab', () => {
-      expect(getPageTitle('admin', mockState)).toBe('Ayarlar');
+    it('returns Çıktı Al for history tab', () => {
+      expect(getPageTitle('history', mockState)).toBe('Çıktı Al');
     });
 
-    it('returns Not & Kanaat for grades tab', () => {
-      expect(getPageTitle('grades', mockState)).toBe('Not & Kanaat');
-    });
-
-    it('returns Sınıf / Ders Ekle for new tab', () => {
-      expect(getPageTitle('new', mockState)).toBe('Sınıf / Ders Ekle');
-    });
-
-    it('returns Geçmiş Yoklamalar for history tab', () => {
-      expect(getPageTitle('history', mockState)).toBe('Geçmiş Yoklamalar');
-    });
-
-    it('returns Yoklama or active list name for attendance tab', () => {
-      expect(getPageTitle('attendance', mockState)).toBe('Yoklama');
-
-      mockState.attendance.active = {
-        mode: 'new',
-        listId: 'list-1',
-        listName: '10-A Fizik',
-        students: [],
-        statuses: {}
-      };
-      expect(getPageTitle('attendance', mockState)).toBe('10-A Fizik');
+    it('returns Ayarlar for settings tab', () => {
+      expect(getPageTitle('settings', mockState)).toBe('Ayarlar');
     });
   });
 
   describe('updateTopBar DOM behavior', () => {
-    it('shows logo and institution name on the home page', () => {
-      mockState.navigation.currentTab = 'lists';
+    it('shows logo and eYoklama title on classes home page', () => {
+      mockState.session.currentTab = 'classes';
       updateTopBar(mockContext);
 
-      const logo = document.getElementById('topBrandLogo');
-      const backBtn = document.getElementById('topBackBtn');
-      const navActions = document.getElementById('topNavActions');
-      const title = document.querySelector('.brand-title');
-      const brandBtn = document.getElementById('topBrandBtn');
-
-      expect(logo?.classList.contains('hidden')).toBe(false);
-      expect(backBtn?.classList.contains('hidden')).toBe(true);
-      expect(navActions?.classList.contains('hidden')).toBe(false);
-      expect(title?.textContent).toBe('Kabataş Erkek Lisesi');
-      expect(brandBtn?.getAttribute('title')).toBe('Ana Sayfa');
+      expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(false);
+      expect(document.querySelector('.brand-title')?.textContent).toBe('eYoklama');
+      expect(document.getElementById('topClassesBtn')?.classList.contains('active')).toBe(true);
     });
 
-    it('hides logo and displays page title on non-home pages (admin), hiding global actions', () => {
-      mockState.navigation.currentTab = 'admin';
+    it('shows a settings back action while the wizard is open', () => {
+      getWizardState().isOpen = true;
       updateTopBar(mockContext);
-
-      const logo = document.getElementById('topBrandLogo');
-      const backBtn = document.getElementById('topBackBtn');
-      const navActions = document.getElementById('topNavActions');
-      const title = document.querySelector('.brand-title');
-      const brandBtn = document.getElementById('topBrandBtn');
-
-      expect(logo?.classList.contains('hidden')).toBe(true);
-      expect(backBtn?.classList.contains('hidden')).toBe(false);
-      expect(navActions?.classList.contains('hidden')).toBe(true);
-      expect(title?.textContent).toBe('Ayarlar');
-      expect(brandBtn?.getAttribute('title')).toBe('Ana Sayfaya Dön');
+      expect(document.querySelector('.brand-title')?.textContent).toBe('Ayarlar');
+      expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(true);
+      initTopBarEvents(mockContext);
+      document.getElementById('topBackBtn')?.click();
+      expect(mockContext.navigate).toHaveBeenCalledWith('settings');
+      expect(getWizardState().isOpen).toBe(false);
     });
 
-    it('hides logo and displays Not & Kanaat on grades page', () => {
-      mockState.navigation.currentTab = 'grades';
+    it('hides logo and displays Ayarlar on settings page', () => {
+      mockState.session.currentTab = 'settings';
       updateTopBar(mockContext);
 
-      const logo = document.getElementById('topBrandLogo');
-      const navActions = document.getElementById('topNavActions');
-      const title = document.querySelector('.brand-title');
-
-      expect(logo?.classList.contains('hidden')).toBe(true);
-      expect(navActions?.classList.contains('hidden')).toBe(true);
-      expect(title?.textContent).toBe('Not & Kanaat');
-    });
-
-    it('reveals topAdminBtn in top-bar', () => {
-      updateTopBar(mockContext);
-      const adminBtn = document.getElementById('topAdminBtn');
-      expect(adminBtn?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(true);
+      expect(document.querySelector('.brand-title')?.textContent).toBe('Ayarlar');
     });
   });
 
   describe('initTopBarEvents bindings', () => {
-    it('clicking topBrandBtn or topBackBtn navigates to lists (home)', () => {
+    it('navigates between classes, history, and settings tabs', () => {
       initTopBarEvents(mockContext);
+
       document.getElementById('topBrandBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('lists');
+      expect(mockContext.navigate).toHaveBeenCalledWith('classes');
 
       document.getElementById('topBackBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('lists');
-    });
+      expect(mockContext.navigate).toHaveBeenCalledWith('classes');
 
-    it('clicking topGradesBtn navigates to grades', () => {
-      initTopBarEvents(mockContext);
-      document.getElementById('topGradesBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('grades');
-    });
+      document.getElementById('topHistoryBtn')?.click();
+      expect(mockContext.navigate).toHaveBeenCalledWith('history');
 
-    it('clicking topAdminBtn navigates to admin', () => {
-      initTopBarEvents(mockContext);
-      document.getElementById('topAdminBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('admin');
+      document.getElementById('topSettingsBtn')?.click();
+      expect(mockContext.navigate).toHaveBeenCalledWith('settings');
     });
   });
 });

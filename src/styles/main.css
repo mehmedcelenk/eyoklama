@@ -7,6 +7,11 @@
 
 @import './base.css';
 @import './layout.css';
-@import './attendance.css';
 @import './history.css';
 @import './admin.css';
+@import './attendance.css';
+@import './wizard.css';
+@import './wizard-cards.css';
+@import './pref-guides.css';
+
+@import './wizard-refinements.css';

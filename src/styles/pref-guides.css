@@ -1,0 +1,197 @@
+/* ==========================================================================
+   eYoklama - Animated Preference Visuals & `?` Settings Help Modal
+   File: src/styles/pref-guides.css
+   Role: Visual diagrams in Setup Steps 10–12 + Settings help modal & `?` trigger
+   ========================================================================== */
+
+.pref-guide-visual {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #0d0d10;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.pref-sync-stage,
+.pref-sort-stage {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.pref-sort-stage {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pref-mini-doc {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #141418;
+  overflow: hidden;
+}
+
+.pref-mini-doc-target,
+.pref-mini-doc.pref-sort-active {
+  border-color: rgba(48, 209, 88, 0.45);
+}
+
+.pref-mini-doc-head {
+  padding: 6px 9px;
+  background: #1a1a20;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.72rem;
+  font-weight: 760;
+  color: var(--muted);
+}
+
+.pref-mini-row {
+  padding: 5px 9px;
+  font-size: 0.74rem;
+  color: #d4d4d8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pref-mini-row:last-child {
+  border-bottom: 0;
+}
+
+.pref-sync-arrow {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent);
+  animation: prefArrowPulse 2s ease-in-out infinite;
+}
+
+.pref-anim-new {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.pref-anim-arrive {
+  color: #6ee78f;
+  background: rgba(48, 209, 88, 0.16);
+  animation: prefRowAppear 2s ease-in-out infinite;
+}
+
+.pref-bottom-box {
+  border-radius: 10px;
+  border: 1.5px solid rgba(48, 209, 88, 0.5);
+  background: rgba(48, 209, 88, 0.05);
+  overflow: hidden;
+}
+
+.pref-tag-last {
+  font-size: 0.65rem;
+  font-weight: 760;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+}
+
+.pref-anim-expand {
+  color: #6ee78f;
+  background: rgba(48, 209, 88, 0.16);
+  animation: prefRowAppear 2.2s ease-in-out infinite;
+}
+
+@keyframes prefArrowPulse {
+  0%, 100% { transform: translateX(-2px); opacity: 0.6; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@keyframes prefRowAppear {
+  0%, 20% { opacity: 0.35; }
+  55%, 90% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pref-sync-arrow,
+  .pref-anim-arrive,
+  .pref-anim-expand {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Settings `?` Help Button & Dialog Overlay */
+.ios-list-row-with-help {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.ios-list-row-with-help > .ios-list-row {
+  flex: 1;
+  border-top: 0;
+}
+
+.help-q-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: #1a1a1f;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  margin-right: 12px;
+  touch-action: manipulation;
+}
+
+.help-q-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.pref-help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.pref-help-modal {
+  width: min(440px, 100%);
+  border-color: var(--line2);
+  border-radius: 16px;
+}
+
+/* Clickable Column Header & Cell-by-Cell Selection */
+.range-grid-table th.col-header-btn {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.range-grid-table th.col-header-btn:hover {
+  background: rgba(59, 130, 246, 0.22);
+  color: #fff;
+}
+
+.range-cell.cell-selected {
+  background: rgba(59, 130, 246, 0.24) !important;
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.range-cell.cell-anchor {
+  outline: 2px solid var(--yellow);
+  outline-offset: -2px;
+}

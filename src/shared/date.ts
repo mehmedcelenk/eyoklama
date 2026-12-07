@@ -40,6 +40,21 @@ export function todayKey(): string {
 }
 
 /**
+ * Formats ISO date to DD\nMM format (stacked two lines) in Europe/Istanbul timezone for tight PDF columns.
+ */
+export function pdfStackedDate(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Istanbul',
+    day: '2-digit',
+    month: '2-digit'
+  }).formatToParts(new Date(iso));
+
+  const d = parts.find((p) => p.type === 'day')?.value || '';
+  const m = parts.find((p) => p.type === 'month')?.value || '';
+  return `${d}\n${m}`;
+}
+
+/**
  * Formats ISO date to DD.MM format in Europe/Istanbul timezone for PDF tables.
  */
 export function pdfCleanDate(iso: string): string {
@@ -116,20 +131,12 @@ export function getWeekDetails(iso: string): WeekDetails {
   const fStart = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(mon);
   const fEnd = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(sun);
 
-  // ISO 8601 week calculation
-  const target = new Date(dt.valueOf());
-  const dayNr = (dt.getDay() + 6) % 7;
-  target.setDate(target.getDate() - dayNr + 3);
-  const firstThursday = target.valueOf();
-  target.setMonth(0, 1);
-  if (target.getDay() !== 4) {
-    target.setMonth(0, 1 + ((4 - target.getDay() + 7) % 7));
-  }
-  const weekNum = 1 + Math.round((firstThursday - target.valueOf()) / 604800000);
+  // Week of the active month (1st, 2nd, 3rd, 4th, 5th week of that month)
+  const weekOfMonth = Math.min(5, Math.max(1, Math.ceil(mon.getDate() / 7)));
 
   return {
     key: `week-${startDayStr}`,
-    label: `${fStart} – ${fEnd} (${weekNum}. Hafta)`
+    label: `${fStart} – ${fEnd} (${weekOfMonth}. Hafta)`
   };
 }
 

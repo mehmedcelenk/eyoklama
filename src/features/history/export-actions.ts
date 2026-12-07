@@ -3,8 +3,7 @@
  * Vibecoding-Safe Native DOM Architecture
  */
 
-import { rpc } from '../../data/supabase/rpc';
-import type { FeatureContext, AttendanceDetails } from '../../data/models/types';
+import type { FeatureContext, AttendanceRecord } from '../../data/models/types';
 import { dayKey } from '../../shared/date';
 import { toast } from '../../shared/toast';
 
@@ -19,18 +18,15 @@ export async function copySingleAttendance(
   const state = context.getState();
   try {
     let r = state.history.sessionDetailsCache[attendanceId];
-    if (!r && state.session.token) {
-      r = (await rpc('get_attendance', {
-        p_token: state.session.token,
-        p_attendance_id: attendanceId
-      })) as AttendanceDetails;
+    const h = state.history.records.find((x) => x.id === attendanceId);
+    if (!r && h?.entries) {
+      r = { attendance: h, entries: h.entries };
       context.setState({
         history: { sessionDetailsCache: { ...state.history.sessionDetailsCache, [attendanceId]: r } }
       });
     }
     if (!r) throw new Error('Yoklama kaydı bulunamadı.');
 
-    const h = state.history.records.find((x) => x.id === attendanceId);
     const day = h ? dayKey(h.takenAt) : '';
     const sameGroup = state.history.records
       .filter((x) => x.listId === r.attendance.listId && dayKey(x.takenAt) === day && !x.archivedAt)
@@ -44,14 +40,8 @@ export async function copySingleAttendance(
     const sortedEntries = [...r.entries].sort((a, b) =>
       `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'tr')
     );
-    const absent = sortedEntries.filter((e) => {
-      const st = state.history.stagedDrafts[attendanceId]?.[e.studentId] ?? e.status;
-      return st === 'absent';
-    });
-    const excused = sortedEntries.filter((e) => {
-      const st = state.history.stagedDrafts[attendanceId]?.[e.studentId] ?? e.status;
-      return st === 'excused';
-    });
+    const absent = sortedEntries.filter((e) => e.status === 'absent');
+    const excused = sortedEntries.filter((e) => e.status === 'excused');
 
     let text = `${r.attendance.listName} · ${date}${sessionLabel}\n`;
     if (!absent.length && !excused.length) {
@@ -59,7 +49,7 @@ export async function copySingleAttendance(
     } else {
       const lines: string[] = [];
       absent.forEach((e) => lines.push(`- ${e.firstName} ${e.lastName}`));
-      excused.forEach((e) => lines.push(`± ${e.firstName} ${e.lastName}`));
+      excused.forEach((e) => lines.push(`i ${e.firstName} ${e.lastName}`));
       text += '\n' + lines.join('\n');
     }
 
@@ -86,22 +76,21 @@ export async function copyHistoryAll(
   btn?: HTMLElement | null
 ): Promise<void> {
   const state = context.getState();
-  const cache = (context as any)._historyGroupCache?.[key];
+  const cache = (context as unknown as { _historyGroupCache?: Record<string, { items: AttendanceRecord[] }> })
+    ._historyGroupCache?.[key];
   if (!cache || !cache.items.length) return;
 
   try {
     const cacheCopy = { ...state.history.sessionDetailsCache };
     for (const h of cache.items) {
-      if (!cacheCopy[h.id] && state.session.token) {
-        cacheCopy[h.id] = (await rpc('get_attendance', {
-          p_token: state.session.token,
-          p_attendance_id: h.id
-        })) as AttendanceDetails;
+      if (!cacheCopy[h.id] && h.entries) {
+        cacheCopy[h.id] = { attendance: h, entries: h.entries };
       }
     }
     context.setState({ history: { sessionDetailsCache: cacheCopy } });
 
-    const first = cacheCopy[cache.items[0].id];
+    const firstRecord = cache.items[0];
+    const first = firstRecord ? cacheCopy[firstRecord.id] : undefined;
     if (!first) return;
     const dt = new Date(first.attendance.takenAt);
     const date = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
@@ -116,44 +105,32 @@ export async function copyHistoryAll(
       const sortedEntries = [...r.entries].sort((a, b) =>
         `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'tr')
       );
-      const absent = sortedEntries.filter((e) => {
-        const st = state.history.stagedDrafts[h.id]?.[e.studentId] ?? e.status;
-        return st === 'absent';
-      });
-      const excused = sortedEntries.filter((e) => {
-        const st = state.history.stagedDrafts[h.id]?.[e.studentId] ?? e.status;
-        return st === 'excused';
-      });
+      const absent = sortedEntries.filter((e) => e.status === 'absent');
+      const excused = sortedEntries.filter((e) => e.status === 'excused');
       if (!absent.length && !excused.length) {
         text += '\n\n+';
       } else {
         const lines: string[] = [];
         absent.forEach((e) => lines.push(`- ${e.firstName} ${e.lastName}`));
-        excused.forEach((e) => lines.push(`± ${e.firstName} ${e.lastName}`));
+        excused.forEach((e) => lines.push(`i ${e.firstName} ${e.lastName}`));
         text += '\n\n' + lines.join('\n');
       }
     } else {
-      cache.items.forEach((h: any, idx: number) => {
+      cache.items.forEach((h, idx) => {
         const r = cacheCopy[h.id];
         if (!r) return;
         const sortedEntries = [...r.entries].sort((a, b) =>
           `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'tr')
         );
-        const absent = sortedEntries.filter((e) => {
-          const st = state.history.stagedDrafts[h.id]?.[e.studentId] ?? e.status;
-          return st === 'absent';
-        });
-        const excused = sortedEntries.filter((e) => {
-          const st = state.history.stagedDrafts[h.id]?.[e.studentId] ?? e.status;
-          return st === 'excused';
-        });
-        text += `\n\n${idx + 1}/${n}:`;
+        const absent = sortedEntries.filter((e) => e.status === 'absent');
+        const excused = sortedEntries.filter((e) => e.status === 'excused');
+        text += `\n\n${idx + 1}. Ders:`;
         if (!absent.length && !excused.length) {
           text += '\n+';
         } else {
           const lines: string[] = [];
           absent.forEach((e) => lines.push(`- ${e.firstName} ${e.lastName}`));
-          excused.forEach((e) => lines.push(`± ${e.firstName} ${e.lastName}`));
+          excused.forEach((e) => lines.push(`i ${e.firstName} ${e.lastName}`));
           text += '\n' + lines.join('\n');
         }
       });

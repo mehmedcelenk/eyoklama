@@ -1,10 +1,10 @@
 /**
- * Application Tab Router & Coordinator
- * Vibecoding-Safe Native DOM Architecture
+ * Application Tab Router (3-Screen Architecture: classes, history, settings)
+ * Thin Operator & Reporting Architecture
  */
 
 import type { TabName } from '../data/models/types';
-import { getState, setState } from './store';
+import { setState } from './store';
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
@@ -20,40 +20,15 @@ export function setRouteRenderer(callback: RouteRenderCallback): void {
 }
 
 /**
- * Navigates to target application tab.
+ * Navigates to target application tab ('classes' | 'history' | 'settings').
  */
-export function navigate(tab: TabName, options?: { skipClearActive?: boolean }): void {
-  const state = getState();
-
-  if (tab !== 'attendance' && !options?.skipClearActive) {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.removeItem('eyoklama_active');
-    }
-    setState({
-      attendance: { active: null },
-      history: {
-        stagedDrafts: tab === 'lists' || tab === 'history' ? state.history.stagedDrafts : {},
-        activeEditModes: tab === 'lists' || tab === 'history' ? state.history.activeEditModes : {}
-      }
-    });
-  }
-
-  setState({ navigation: { currentTab: tab } });
+export function navigate(tab: TabName): void {
+  setState({ session: { currentTab: tab } });
 
   if (typeof document === 'undefined') return;
 
-  if (tab === 'attendance') {
-    $('topNav')?.classList.add('hidden');
-    document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
-    $('attendancePage')?.classList.remove('hidden');
-  } else {
-    $('attendancePage')?.classList.add('hidden');
-    $('topNav')?.classList.remove('hidden');
-    document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
-
-    const targetSection = tab === 'history' || tab === 'lists' ? 'lists' : tab;
-    $(`${targetSection}Page`)?.classList.remove('hidden');
-  }
+  document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
+  $(`${tab}Page`)?.classList.remove('hidden');
 
   if (typeof window !== 'undefined') {
     window.scrollTo(0, 0);

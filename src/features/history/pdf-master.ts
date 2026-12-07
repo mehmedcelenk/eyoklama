@@ -1,10 +1,9 @@
 /**
  * Master Range PDF Generation Engine
  * Vibecoding-Safe Native DOM Architecture
- * Multi-class attendance grid with automatic font scaling and absent/excused marks
+ * Ultra-dense matrix layout for maximum column & row efficiency on A4 paper
  */
 
-import { rpc } from '../../data/supabase/rpc';
 import type { FeatureContext, AttendanceRecord, AttendanceDetails } from '../../data/models/types';
 import {
   cleanListName,
@@ -12,9 +11,80 @@ import {
   normalizeStudentKey,
   safeFileName
 } from '../../shared/formatters';
-import { pdfCleanDate } from '../../shared/date';
+import { pdfStackedDate } from '../../shared/date';
 import { toast } from '../../shared/toast';
 import { ensurePdfMake } from '../../shared/pdf-loader';
+
+/**
+ * Extracts a prominent, clean date/range label according to period scale:
+ * - Daily: "3 EKİM ÇARŞAMBA 2026"
+ * - Weekly: "EKİM 2026 2. HAFTASI"
+ * - Monthly ongoing: "1-19 EKİM 2026"
+ * - Monthly finished: "EKİM 2026"
+ */
+function extractProminentDateLabel(
+  sessions: Array<{ h: AttendanceRecord }>,
+  groupingMode: string,
+  fallback: string
+): string {
+  if (!sessions.length || !sessions[0]) return fallback;
+  const fD = new Date(sessions[0].h.takenAt);
+  const lastSess = sessions[sessions.length - 1] || sessions[0];
+  const lD = new Date(lastSess.h.takenAt);
+
+  // Daily scale
+  if (groupingMode === 'day' || fD.toDateString() === lD.toDateString()) {
+    const weekday = fD.toLocaleDateString('tr-TR', { weekday: 'long' }).toLocaleUpperCase('tr-TR');
+    return `${fD.getDate()} ${fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR')} ${weekday} ${fD.getFullYear()}`;
+  }
+
+  // Weekly scale (within 7 days)
+  const diffDays = Math.ceil(Math.abs(lD.getTime() - fD.getTime()) / (1000 * 60 * 60 * 24));
+  if (groupingMode === 'week' || diffDays <= 7) {
+    const month = fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
+    return `${month} ${fD.getFullYear()} ${Math.ceil(fD.getDate() / 7)}. HAFTASI`;
+  }
+
+  // Monthly / multi-day scale
+  const now = new Date();
+  const fMonth = fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
+  const lMonth = lD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
+  const year = lD.getFullYear();
+
+  if (fMonth === lMonth && fD.getFullYear() === lD.getFullYear()) {
+    const isOngoing = now.getFullYear() === year && now.getMonth() === lD.getMonth();
+    return isOngoing ? `1-${lD.getDate()} ${lMonth} ${year}` : `${lMonth} ${year}`;
+  }
+
+  return `${fD.getDate()} ${fMonth} – ${lD.getDate()} ${lMonth} ${year}`;
+}
+
+/**
+ * Creates course header cell: all vertical if any exceeds width, else all horizontal.
+ */
+function makeCourseHeaderCell(name: string, spanCols: number, colWidth: number, allVertical: boolean) {
+  const cellW = spanCols * colWidth;
+  if (allVertical) {
+    const fs = Math.min(6.8, Math.max(5.0, 52 / (name.length * 0.75)));
+    const esc = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return {
+      colSpan: spanCols,
+      alignment: 'center',
+      fillColor: '#ebebeb',
+      svg: `<svg width="${cellW}" height="54"><text x="-27" y="${cellW / 2 + 2}" transform="rotate(-90)" font-family="Roboto" font-size="${fs.toFixed(1)}" font-weight="bold" fill="#090909" text-anchor="middle">${esc}</text></svg>`
+    };
+  }
+  return {
+    text: name,
+    colSpan: spanCols,
+    bold: true,
+    fontSize: 7.2,
+    alignment: 'center',
+    fillColor: '#ebebeb',
+    color: '#090909',
+    margin: [0, 3, 0, 0]
+  };
+}
 
 /**
  * Generates and downloads comprehensive multi-class master PDF schedule.
@@ -25,7 +95,6 @@ export async function downloadMasterRangePdf(
   context: FeatureContext
 ): Promise<void> {
   const pdfMake = await ensurePdfMake();
-
   const state = context.getState();
   const sortedItems = [...items].sort(
     (a, b) => new Date(a.takenAt).getTime() - new Date(b.takenAt).getTime()
@@ -36,16 +105,11 @@ export async function downloadMasterRangePdf(
 
   for (const h of sortedItems) {
     let r = cacheCopy[h.id];
-    if (!r && state.session.token) {
-      r = (await rpc('get_attendance', {
-        p_token: state.session.token,
-        p_attendance_id: h.id
-      })) as AttendanceDetails;
+    if (!r && h.entries) {
+      r = { attendance: h, entries: h.entries };
       cacheCopy[h.id] = r;
     }
-    if (r) {
-      sessions.push({ h, r });
-    }
+    if (r) sessions.push({ h, r });
   }
   context.setState({ history: { sessionDetailsCache: cacheCopy } });
 
@@ -68,13 +132,21 @@ export async function downloadMasterRangePdf(
     a.listName.localeCompare(b.listName, 'tr')
   );
 
-  // 2) Deduplicate students across all lists & sessions
+  // Mark group boundaries for distinct border styling
+  const boundaryColIndices = new Set<number>();
+  let runningCol = 1;
+  classGroups.forEach((cg) => {
+    runningCol += cg.items.length;
+    boundaryColIndices.add(runningCol);
+  });
+
+  // 2) Collect all students across matching lists and sessions
   const studentMap = new Map<
     string,
     { normKey: string; ids: Set<string>; name: string; listKeys: Set<string> }
   >();
 
-  state.roster.lists.forEach((l) => {
+  state.classes.lists.forEach((l) => {
     const cName = cleanListName(l.name).toLocaleUpperCase('tr-TR');
     if (classGroups.some((cg) => cg.groupKey === cName)) {
       l.students.forEach((s) => {
@@ -113,74 +185,62 @@ export async function downloadMasterRangePdf(
   });
 
   const allStudents = [...studentMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-
   if (!allStudents.length) {
     toast('Öğrenci bulunamadı.');
     return;
   }
 
-  // 3) Calculate dimensions & single-page font scaling
+  // 3) Adaptive orientation (fit portrait first) & ultra-dense column scaling
   const totalCols = sessions.length;
-  const isLandscape = totalCols > 16;
-  const printableWidth = isLandscape ? 822 : 575;
-  const nameColWidth = isLandscape ? 140 : 125;
-  const colWidth = Math.max(15, Math.min(22, Math.floor((printableWidth - nameColWidth) / totalCols)));
+  const canFitPortrait = Math.floor((563.28 - 110) / totalCols) >= 11;
+  const isLandscape = !canFitPortrait;
+  const pageWidth = isLandscape ? 841.89 : 595.28;
+  const printableWidth = pageWidth - 32; // 8 left margin + 24 right margin
+  const nameColWidth = isLandscape ? 120 : 110;
+  const colWidth = Math.max(11, Math.min(totalCols > 15 ? 13 : 18, Math.floor((printableWidth - nameColWidth) / totalCols)));
 
   const N = allStudents.length;
-  let bodyFont = 8.0;
-  let markFont = 9.0;
-  let sessionFont = 6.5;
-  let rowPad = 1.5;
+  let bodyFont = 7.2;
+  let markFont = 8.0;
+  let sessionFont = 5.5;
+  let rowPad = 0.8;
 
   if (N <= 20) {
-    bodyFont = 8.0; markFont = 9.0; sessionFont = 6.5; rowPad = 1.5;
-  } else if (N <= 30) {
-    bodyFont = 7.5; markFont = 8.5; sessionFont = 6.2; rowPad = 1.0;
-  } else if (N <= 40) {
-    bodyFont = 6.8; markFont = 7.8; sessionFont = 5.8; rowPad = 0.5;
-  } else if (N <= 55) {
-    bodyFont = 6.0; markFont = 7.0; sessionFont = 5.5; rowPad = 0.2;
-  } else if (N <= 70) {
-    bodyFont = 5.2; markFont = 6.0; sessionFont = 5.0; rowPad = 0.0;
+    bodyFont = 8.0; markFont = 8.8; sessionFont = 5.8; rowPad = 1.2;
+  } else if (N <= 45) {
+    bodyFont = 6.4; markFont = 7.2; sessionFont = 5.2; rowPad = 0.4;
   } else {
-    bodyFont = 4.5; markFont = 5.5; sessionFont = 4.5; rowPad = 0.0;
+    bodyFont = 5.4; markFont = 6.2; sessionFont = 4.8; rowPad = 0.1;
   }
 
-  // 4) Build minimal, clean table headers
+  // 4) Build table headers with vertical orientation check
+  const anyVertical = classGroups.some((cg) => cg.listName.length * 4.8 > cg.items.length * colWidth - 4);
   const headerRow1: any[] = [
-    { text: 'İSİM SOYİSİM', rowSpan: 2, bold: true, fontSize: bodyFont, margin: [0, 6, 0, 0], color: '#1e293b', fillColor: '#f8fafc' }
+    { text: 'ÖĞRENCİ ADI SOYADI', rowSpan: 2, bold: true, fontSize: bodyFont, margin: anyVertical ? [2, 20, 0, 0] : [2, 4, 0, 0], color: '#090909', fillColor: '#f4f4f5' }
   ];
   const headerRow2: any[] = [{}];
 
   classGroups.forEach((cg) => {
-    headerRow1.push({
-      text: cg.listName,
-      colSpan: cg.items.length,
-      bold: true,
-      fontSize: bodyFont,
-      alignment: 'center',
-      fillColor: '#f1f5f9',
-      color: '#0f172a'
-    });
+    headerRow1.push(makeCourseHeaderCell(cg.listName, cg.items.length, colWidth, anyVertical));
     for (let k = 1; k < cg.items.length; k++) headerRow1.push({});
 
-    cg.items.forEach((sess, localIdx) => {
-      const dateStr = pdfCleanDate(sess.h.takenAt);
-      const sessionLabel = cg.items.length > 1 ? `${dateStr}\n(${localIdx + 1}/${cg.items.length})` : dateStr;
+    cg.items.forEach((sess) => {
       headerRow2.push({
-        text: sessionLabel,
+        text: pdfStackedDate(sess.h.takenAt),
         bold: true,
         fontSize: sessionFont,
         alignment: 'center',
-        color: '#475569',
+        color: '#262626',
         fillColor: '#ffffff'
       });
     });
   });
 
   // 5) Build student rows
-  const rows = allStudents.map((s) => {
-    const rowCells: any[] = [{ text: s.name, fontSize: bodyFont, bold: true, margin: [1, rowPad, 0, rowPad], color: '#1e293b' }];
+  const rows = allStudents.map((s, idx) => {
+    const rowCells: any[] = [
+      { text: `${idx + 1}. ${s.name}`, fontSize: bodyFont, bold: true, margin: [2, rowPad, 0, rowPad], color: '#0f172a' }
+    ];
 
     classGroups.forEach((cg) => {
       cg.items.forEach(({ r }) => {
@@ -190,15 +250,11 @@ export async function downloadMasterRangePdf(
         });
 
         if (!entry) {
-          rowCells.push({ text: '', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
-        } else if (entry.status === 'present') {
-          rowCells.push({ text: '+', color: '#16a34a', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
-        } else if (entry.status === 'excused') {
-          rowCells.push({ text: '±', color: '#d97706', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
-        } else if (entry.status === 'absent') {
-          rowCells.push({ text: '-', color: '#dc2626', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
+          rowCells.push({ text: '·', color: '#94a3b8', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
         } else {
-          rowCells.push({ text: '', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
+          const sym = entry.status === 'present' ? '+' : entry.status === 'excused' ? 'i' : entry.status === 'absent' ? '-' : '·';
+          const col = entry.status === 'present' ? '#16a34a' : entry.status === 'excused' ? '#d97706' : entry.status === 'absent' ? '#dc2626' : '#94a3b8';
+          rowCells.push({ text: sym, color: col, bold: sym !== '·', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
         }
       });
     });
@@ -206,23 +262,42 @@ export async function downloadMasterRangePdf(
     return rowCells;
   });
 
+  // 6) Prominent Big Date Label in Top Right & Header Content
+  const bigDateLabel = extractProminentDateLabel(sessions, state.history.groupingMode, titleLabel);
+
   const doc = {
     pageSize: 'A4',
     pageOrientation: isLandscape ? 'landscape' : 'portrait',
-    pageMargins: [10, 8, 10, 8],
-    defaultStyle: { font: 'Roboto', fontSize: bodyFont, color: '#1e293b' },
+    pageMargins: [8, 8, 24, 8],
+    defaultStyle: { font: 'Roboto', fontSize: bodyFont, color: '#0f172a' },
+    header: (currentPage: number, pageCount: number) => {
+      if (pageCount <= 1) return null;
+      return {
+        svg: `<svg width="24" height="110"><text x="12" y="55" transform="rotate(90 12,55)" font-family="Roboto" font-size="15" font-weight="bold" fill="#090909" text-anchor="middle">${currentPage}/${pageCount}. SAYFA</text></svg>`,
+        absolutePosition: { x: pageWidth - 24, y: 38 }
+      };
+    },
     content: [
       {
         columns: [
           {
+            width: '*',
             stack: [
-              { text: titleLabel, fontSize: 11, bold: true, color: '#0f172a' },
               {
-                text: `${classGroups.length} ders grubu · ${totalCols} ders kaydı · ${allStudents.length} öğrenci · + Var  - Yok  ± İzinli`,
-                fontSize: 6.5,
-                color: '#64748b',
-                margin: [0, 1, 0, 0]
+                text: classGroups.map((cg) => cg.listName).join(' • '),
+                fontSize: 8.0,
+                bold: true,
+                color: '#334155',
+                lineHeight: 1.25
               }
+            ],
+            margin: [0, 2, 12, 0]
+          },
+          {
+            width: 'auto',
+            stack: [
+              { text: bigDateLabel, fontSize: 16, bold: true, alignment: 'right', color: '#090909' },
+              { text: `Basım: ${new Date().toLocaleDateString('tr-TR')}`, fontSize: 6.5, alignment: 'right', color: '#71717a' }
             ]
           }
         ],
@@ -231,25 +306,35 @@ export async function downloadMasterRangePdf(
       {
         table: {
           headerRows: 2,
-          widths: [nameColWidth, ...sessions.map(()=>colWidth)],
+          widths: [nameColWidth, ...sessions.map(() => colWidth)],
           body: [headerRow1, headerRow2, ...rows],
           dontBreakRows: true
         },
         layout: {
-          hLineWidth: (i: number, node: any) => (i === 0 || i === 2 || i === node.table.body.length ? 0.5 : 0.15),
-          vLineWidth: () => 0.15,
-          hLineColor: () => '#e2e8f0',
-          vLineColor: () => '#f1f5f9',
-          paddingLeft: () => 1,
-          paddingRight: () => 1,
+          hLineWidth: (i: number, node: any) => (i === 0 || i === 2 || i === node.table.body.length ? 0.8 : 0.2),
+          vLineWidth: (i: number, node: any) => {
+            if (i === 0 || i === 1 || i === node.table.widths.length || boundaryColIndices.has(i)) {
+              return 1.2;
+            }
+            return 0.2;
+          },
+          hLineColor: () => '#cbd5e1',
+          vLineColor: (i: number, node: any) => {
+            if (i === 0 || i === 1 || i === node.table.widths.length || boundaryColIndices.has(i)) {
+              return '#1e293b';
+            }
+            return '#e2e8f0';
+          },
+          paddingLeft: () => 0.5,
+          paddingRight: () => 0.5,
           paddingTop: () => 0,
           paddingBottom: () => 0,
-          fillColor: (rowIndex: number) => (rowIndex < 2 ? null : rowIndex % 2 === 0 ? '#fafafa' : null)
+          fillColor: (rowIndex: number) => (rowIndex < 2 ? null : rowIndex % 2 === 0 ? '#f8fafc' : null)
         }
       }
     ]
   };
 
-  pdfMake.createPdf(doc).download(`yoklama-cizelgesi-${safeFileName(titleLabel)}.pdf`);
+  pdfMake.createPdf(doc).download(`yoklama-${safeFileName(bigDateLabel || titleLabel)}.pdf`);
   toast('PDF dosyası indirildi.');
 }

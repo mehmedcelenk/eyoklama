@@ -1,148 +1,312 @@
 /**
- * Admin Settings Feature View
- * Vibecoding-Safe Native DOM Architecture
- * Uses data-action event delegation (Zero inline onclick handlers)
+ * Settings Feature View (`Ayarlar`) — Clean iOS Settings Simplicity
+ * Main screen has zero open forms/inputs and consists of 3 clean sections:
+ * 1. Hesabım  2. Yoklama Defterlerim  3. Seçili Defter İşlemleri
+ * Thin Operator & Reporting Architecture
  */
 
-import type { FeatureContext } from '../../data/models/types';
+import {
+  type ConnectedNotebook,
+  type FeatureContext,
+  type NotebookMeta,
+  type StudentSortMode,
+  saveActiveNotebookId,
+  saveNotebooks,
+  syncUpdatedGroupsToSheets,
+  trashDriveFile
+} from '../../data/index';
+import { type PrefGuideKey, renderPrefGuideModalHtml } from '../../shared/pref-guides';
 import { escapeHtml } from '../../shared/sanitization';
+import { toast } from '../../shared/toast';
 import {
-  renderPoolManagementHtml,
-  setupPoolManagementListeners,
-  setPoolAddingMode,
-  setPoolEditingMode
-} from './pool-management';
+  renderAdvancedSubViewHtml,
+  renderDeleteConfirmSubViewHtml,
+  renderNotebookDetailSubViewHtml
+} from './settings-subviews';
 import {
-  renderTeacherManagementHtml,
-  setupTeacherManagementListeners
-} from './teacher-management';
-import {
-  renderClassManagementHtml,
-  setupClassManagementListeners
-} from './class-management';
+  handleSharingAction,
+  openTeachersSubView,
+  renderTeachersSubViewHtml,
+  resetSharingViewState
+} from './sharing-view';
+
+type SettingsSubView = 'main' | 'notebook-detail' | 'teachers' | 'advanced' | 'delete-confirm';
+
+let subView: SettingsSubView = 'main';
+let inspectedNotebookId = '';
+let sortDraft: StudentSortMode | null = null;
+let isTrashing = false;
+let activeHelpGuide: PrefGuideKey | null = null;
+
+export function resetSharingState(): void {
+  resetSharingViewState();
+  subView = 'main';
+  inspectedNotebookId = '';
+  sortDraft = null;
+  isTrashing = false;
+  activeHelpGuide = null;
+}
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
 
-let activeSettingsTab: 'classes' | 'pool' | 'teachers' | 'institution' = 'classes';
-
-export function getActiveSettingsTab(): 'classes' | 'pool' | 'teachers' | 'institution' {
-  return activeSettingsTab;
+function removeNotebookLocally(
+  targetNb: ConnectedNotebook,
+  notebooks: ConnectedNotebook[],
+  context: FeatureContext
+): void {
+  const nextNotebooks = notebooks.filter((n) => n.fileId !== targetNb.fileId);
+  const nextActiveId = nextNotebooks[0]?.fileId || '';
+  saveNotebooks(nextNotebooks);
+  saveActiveNotebookId(nextActiveId);
+  resetSharingState();
+  context.setState({
+    classes: {
+      notebooks: nextNotebooks,
+      activeNotebookId: nextActiveId,
+      groups: [],
+      lists: []
+    },
+    history: { records: [], sessionDetailsCache: {}, groupIndex: {} }
+  });
 }
 
-export function setActiveSettingsTab(tab: 'classes' | 'pool' | 'teachers' | 'institution'): void {
-  activeSettingsTab = tab;
-  if (tab !== 'pool') {
-    setPoolAddingMode(false);
-    setPoolEditingMode(false);
-  }
-}
+function renderMainSettingsHtml(
+  context: FeatureContext,
+  activeNotebookId: string,
+  notebooks: ConnectedNotebook[]
+): string {
+  const { displayName, email } = context.getState().session;
 
-/**
- * Renders administration and settings panel into #adminPage.
- */
-export function renderAdminView(context: FeatureContext): void {
-  const state = context.getState();
-  const isAdmin = state.session.role === 'admin';
-  const page = $('adminPage');
-  if (!page) return;
-
-  // Non-admin teachers can only view 'classes'
-  if (!isAdmin && activeSettingsTab !== 'classes') {
-    activeSettingsTab = 'classes';
-  }
-
-  const classRowsHtml = renderClassManagementHtml(context);
-
-  const tabsHtml = isAdmin
-    ? `<div class="mode-toggle" style="margin-bottom:12px;grid-template-columns:repeat(4,1fr)">
-        <button type="button" class="${activeSettingsTab === 'classes' ? 'active' : ''}" data-action="switch-settings-tab" data-tab="classes">Sınıflar</button>
-        <button type="button" class="${activeSettingsTab === 'pool' ? 'active' : ''}" data-action="switch-settings-tab" data-tab="pool">Havuz</button>
-        <button type="button" class="${activeSettingsTab === 'teachers' ? 'active' : ''}" data-action="switch-settings-tab" data-tab="teachers">Hocalar</button>
-        <button type="button" class="${activeSettingsTab === 'institution' ? 'active' : ''}" data-action="switch-settings-tab" data-tab="institution">Kurum</button>
-      </div>`
-    : '';
-
-  let contentHtml = '';
-
-  if (activeSettingsTab === 'classes') {
-    contentHtml = `
-      <div class="stack">
-        <div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:6px">
-          <button type="button" class="btn small" data-action="switch-tab" data-tab="new" title="Yeni Sınıf Ekle" aria-label="Yeni Sınıf Ekle" style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:0 8px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+  const accountHtml = `
+    <div class="stack" style="gap:6px">
+      <span class="ios-section-label">Hesabım</span>
+      <div class="ios-settings-group">
+        <div class="ios-settings-row">
+          <div class="ios-settings-copy">
+            <span class="ios-settings-title">${escapeHtml(displayName || 'Kullanıcı')}</span>
+            ${email ? `<span class="ios-settings-sub">${escapeHtml(email)}</span>` : ''}
+          </div>
+          <button type="button" class="btn danger small" data-action="settings-logout">
+            Çıkış Yap
           </button>
         </div>
-        <div class="stack" style="gap:6px">${classRowsHtml}</div>
       </div>
-    `;
-  } else if (activeSettingsTab === 'pool' && isAdmin) {
-    contentHtml = renderPoolManagementHtml(context);
-  } else if (activeSettingsTab === 'teachers' && isAdmin) {
-    contentHtml = renderTeacherManagementHtml(context);
-  } else if (activeSettingsTab === 'institution' && isAdmin) {
-    contentHtml = `
-      <div class="stack">
-        <section class="card stack" style="padding:14px;gap:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <h3 style="margin:0;font-size:0.95rem;font-weight:700">Kurum Bilgileri</h3>
-            <span class="badge tiny">${escapeHtml(state.session.institutionSlug || 'default')}</span>
-          </div>
-          <div class="muted tiny">Kurum adı ve giriş kodu hoca, veli ve yönetici girişlerinde kullanılır.</div>
-          <label class="stack" style="gap:4px">
-            <span class="muted tiny">Kurum Adı:</span>
-            <input id="institutionNameInput" type="text" value="${escapeHtml(state.session.institutionName || '1. Kurum')}" placeholder="Örn: Bilfen Koleji" maxlength="100" style="min-height:36px">
-          </label>
-          <label class="stack" style="gap:4px">
-            <span class="muted tiny">Kurum Giriş Kodu (Slug):</span>
-            <input id="institutionSlugInput" type="text" value="${escapeHtml(state.session.institutionSlug || 'default')}" placeholder="Örn: bilfen" maxlength="50" style="min-height:36px;font-family:monospace">
-          </label>
-          <button type="button" class="btn small" data-action="update-institution-profile" style="align-self:flex-start">Kurum Bilgilerini Kaydet</button>
-        </section>
+    </div>
+  `;
 
-        <section class="card stack" style="padding:14px">
-          <h3 style="margin:0;font-size:0.95rem">Üst Yetkili Parolası Değiştir</h3>
-          <div class="muted tiny">En az 11 karakter · 1 büyük harf · 1 özel karakter</div>
-          <div class="password-wrap">
-            <input id="oldAdminPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="Mevcut parola">
-            <button type="button" class="password-eye" data-action="reveal-password" data-target="oldAdminPassword" aria-label="Parolayı göster" title="1 saniye göster">
-              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
-            </button>
+  const notebookRowsHtml = notebooks
+    .map((nb) => {
+      const isActive = nb.fileId === activeNotebookId;
+      const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+      const roleSub = nb.ownedByMe ? 'Senin defterin' : 'Paylaşılan defter';
+      return `
+        <button
+          type="button"
+          class="ios-list-row"
+          data-action="settings-open-notebook-detail"
+          data-file-id="${escapeHtml(nb.fileId)}"
+        >
+          <div class="ios-list-row-copy">
+            <span class="ios-list-row-title">${escapeHtml(label)}</span>
+            <span class="ios-list-row-sub">${roleSub}</span>
           </div>
-          <div class="password-wrap">
-            <input id="newAdminPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="Yeni parola">
-            <button type="button" class="password-eye" data-action="reveal-password" data-target="newAdminPassword" aria-label="Parolayı göster" title="1 saniye göster">
-              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
-            </button>
+          <div class="row" style="gap:8px;align-items:center">
+            ${isActive ? '<span class="ios-active-badge">Aktif ✓</span>' : ''}
+            <span class="ios-chevron" aria-hidden="true">›</span>
           </div>
-          <div class="password-wrap">
-            <input id="confirmAdminPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="Yeni parola tekrar">
-            <button type="button" class="password-eye" data-action="reveal-password" data-target="confirmAdminPassword" aria-label="Parolayı göster" title="1 saniye göster">
-              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
-            </button>
-          </div>
-          <button type="button" class="btn small" data-action="change-admin-password" style="align-self:flex-start">Parolayı Değiştir</button>
-        </section>
+        </button>
+      `;
+    })
+    .join('');
 
-        <div style="margin-top:8px;text-align:center">
-          <button type="button" class="btn secondary small" data-action="download-backup">Sistem Verilerini Yedekle (.json)</button>
-        </div>
+  const notebooksHtml = `
+    <div class="stack" style="gap:6px">
+      <span class="ios-section-label">Yoklama Defterlerim</span>
+      <div class="ios-settings-group">
+        ${notebookRowsHtml || '<div class="ios-settings-row"><span class="muted tiny">Henüz bağlı defter yok.</span></div>'}
+        <button type="button" class="ios-list-row" data-action="open-create-wizard">
+          <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter Oluştur</span>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="ios-list-row" data-action="connect-shared-notebook">
+          <span class="ios-list-row-title">Bir Deftere Hoca Olarak Katıl</span>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
       </div>
-    `;
+    </div>
+  `;
+
+  return `<div class="stack" style="gap:20px">${accountHtml}${notebooksHtml}</div>`;
+}
+
+export function renderSettingsView(context: FeatureContext): void {
+  const page = $('settingsPage');
+  if (!page) return;
+
+  const state = context.getState();
+  const notebooks = state.classes.notebooks || [];
+  const activeNotebookId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+  const targetId = inspectedNotebookId || activeNotebookId;
+  const targetNotebook = notebooks.find((n) => n.fileId === targetId) || notebooks[0];
+  const isOwner = Boolean(targetNotebook?.ownedByMe);
+
+  if (subView === 'notebook-detail' && targetNotebook) {
+    page.innerHTML = renderNotebookDetailSubViewHtml(
+      targetNotebook,
+      targetNotebook.fileId === activeNotebookId,
+      isOwner
+    );
+  } else if (subView === 'teachers' && targetNotebook && isOwner) {
+    page.innerHTML = renderTeachersSubViewHtml(targetNotebook.fileId);
+  } else if (subView === 'advanced' && targetNotebook && isOwner) {
+    const activeSort = sortDraft || targetNotebook.meta?.sortMode || 'kaynak_sira';
+    page.innerHTML = renderAdvancedSubViewHtml(targetNotebook, activeSort);
+  } else if (subView === 'delete-confirm' && targetNotebook) {
+    page.innerHTML = renderDeleteConfirmSubViewHtml(targetNotebook, isOwner, isTrashing);
+  } else {
+    subView = 'main';
+    inspectedNotebookId = '';
+    page.innerHTML = renderMainSettingsHtml(context, activeNotebookId, notebooks);
+  }
+  if (activeHelpGuide) {
+    page.innerHTML += renderPrefGuideModalHtml(activeHelpGuide);
   }
 
-  page.innerHTML = `<div class="stack">
-    ${tabsHtml}
-    ${contentHtml}
-  </div>`;
+  context.updateTopBar();
+}
 
-  if (activeSettingsTab === 'pool' && isAdmin) {
-    setupPoolManagementListeners(context, () => renderAdminView(context));
+export async function handleSettingsAction(
+  action: string,
+  ds: DOMStringMap,
+  el: HTMLElement,
+  context: FeatureContext
+): Promise<boolean> {
+  if (await handleSharingAction(action, ds, el, context)) return true;
+
+  const state = context.getState();
+  const token = state.session.accessToken;
+  const notebooks = state.classes.notebooks || [];
+  const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+  const targetId = inspectedNotebookId || activeId;
+  const activeNb = notebooks.find((n) => n.fileId === targetId) || notebooks.find((n) => n.fileId === activeId);
+
+  if (action === 'settings-open-help-guide' && (ds.guide === 'source-sync' || ds.guide === 'bottom-rows' || ds.guide === 'sort-mode')) {
+    activeHelpGuide = ds.guide;
+    await context.refresh();
+    return true;
   }
-  if (activeSettingsTab === 'teachers' && isAdmin) {
-    setupTeacherManagementListeners(context);
+
+  if (action === 'settings-close-help-guide') {
+    activeHelpGuide = null;
+    await context.refresh();
+    return true;
   }
-  if (activeSettingsTab === 'classes') {
-    setupClassManagementListeners(() => renderAdminView(context));
+
+  if (action === 'settings-open-notebook-detail' && ds.fileId) {
+    inspectedNotebookId = ds.fileId;
+    subView = 'notebook-detail';
+    await context.refresh();
+    return true;
   }
+
+  if (action === 'settings-back-detail') {
+    subView = 'notebook-detail';
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-back-main') {
+    inspectedNotebookId = '';
+    subView = 'main';
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-open-teachers') {
+    if (!activeNb?.ownedByMe) return true;
+    subView = 'teachers';
+    await openTeachersSubView(activeNb.fileId, context);
+    return true;
+  }
+
+  if (action === 'settings-open-advanced') {
+    if (!activeNb?.ownedByMe) return true;
+    sortDraft = activeNb.meta?.sortMode || 'kaynak_sira';
+    subView = 'advanced';
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-open-delete') {
+    if (!activeNb) return true;
+    subView = 'delete-confirm';
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-set-sort-draft' && ds.sort) {
+    sortDraft = ds.sort as StudentSortMode;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-save-meta-prefs') {
+    if (!activeNb?.ownedByMe) return true;
+    const tagsEl = $('settingsCourseTagsInput') as HTMLInputElement | null;
+    const sortMode = sortDraft || activeNb.meta?.sortMode || 'kaynak_sira';
+    const courseTags = (tagsEl?.value || '').split(',').map((t) => t.trim()).filter(Boolean);
+
+    const updatedMeta: NotebookMeta = {
+      notebookName: activeNb.meta?.notebookName || activeNb.name,
+      version: activeNb.meta?.version ?? 4,
+      createdAt: activeNb.meta?.createdAt || new Date().toISOString(),
+      sourceMapping: activeNb.meta?.sourceMapping,
+      sortMode,
+      courseTags
+    };
+    const groups = state.classes.groups || [];
+    const existingIds = new Set(groups.map((g) => g.sheetId));
+    try {
+      await syncUpdatedGroupsToSheets(token, activeNb.fileId, existingIds, groups, updatedMeta);
+      const nextNotebooks = notebooks.map((n) =>
+        n.fileId === activeNb.fileId ? { ...n, meta: updatedMeta } : n
+      );
+      saveNotebooks(nextNotebooks);
+      context.setState({ classes: { notebooks: nextNotebooks } });
+      toast('Tercihler kaydedildi.');
+      subView = 'main';
+      await context.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Tercihler kaydedilemedi.');
+    }
+    return true;
+  }
+
+  if (action === 'settings-leave-notebook') {
+    if (!activeNb) return true;
+    removeNotebookLocally(activeNb, notebooks, context);
+    toast(`"${activeNb.name}" listeden kaldırıldı.`);
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-trash-notebook') {
+    if (!activeNb?.ownedByMe || isTrashing) return true;
+    isTrashing = true;
+    await context.refresh();
+    try {
+      await trashDriveFile(token, activeNb.fileId);
+      const cleanName = activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+      removeNotebookLocally(activeNb, notebooks, context);
+      toast(`"${cleanName}" Google Drive çöp kutusuna taşındı.`);
+    } catch (err) {
+      isTrashing = false;
+      toast(err instanceof Error ? err.message : 'Defter silinemedi.');
+    }
+    await context.refresh();
+    return true;
+  }
+
+  return false;
 }

@@ -1,17 +1,125 @@
 /**
  * Core Data Models & Domain Types
- * Vibecoding-Safe Native DOM Architecture
+ * Thin Operator & Reporting Architecture (Google Drive & Protected Matrix Google Sheets)
  */
 
-export type UserRole = 'teacher' | 'admin';
-
 export type AttendanceStatus = 'present' | 'absent' | 'excused';
+export type AttendanceSymbol = '+' | '-' | 'i';
+export type StudentState = 'aktif' | 'pasif';
+export type StudentSortMode = 'alfabetik' | 'ogrenci_no' | 'kaynak_sira';
+export type DriveShareRole = 'writer' | 'reader';
+
+export interface NotebookStudent {
+  studentNo: string;
+  fullName: string;
+  status: StudentState;
+}
+
+export interface AdditionalSourceMapping {
+  sourceFileId: string;
+  sourceFileName: string;
+  sourceMimeType?: string;
+  tabName: string;
+  startRow: number;
+  endRow: number;
+  hasHeaderRow: boolean;
+  primaryKeyCol: number;
+  additionalKeyCol: number;
+  outputStartCol: number;
+  primaryKeyHeader?: string;
+  columnHeaders?: string[];
+}
+
+export type PrimaryMappedField = 'studentNoCol' | 'firstNameCol' | 'lastNameCol' | 'labelCol' | 'groupCol';
+export interface PrimaryHeaderBinding { field: PrimaryMappedField; column: number; header: string }
+
+export interface SourceMappingConfig {
+  sourceFileId: string;
+  sourceFileName?: string;
+  sourceMimeType?: string;
+  tabName: string;
+  startCell: string;
+  endCell: string;
+  includeBottomRows: boolean;
+  hasHeaderRow: boolean;
+  studentNoCol: number;
+  firstNameCol: number;
+  lastNameCol?: number;
+  labelCol?: number;
+  groupCol?: number;
+  fixedGroupName?: string;
+  additionalSources?: AdditionalSourceMapping[];
+  primaryHeaders?: PrimaryHeaderBinding[];
+}
+
+export interface NotebookMeta {
+  notebookName: string;
+  version: number;
+  sortMode: StudentSortMode;
+  courseTags: string[];
+  sourceMapping?: SourceMappingConfig;
+  createdAt: string;
+}
+
+export interface NotebookGroup {
+  yoklamaId: string;
+  sheetId: number;
+  name: string;
+  students: NotebookStudent[];
+  sessionHeaders?: string[];
+  sessionColumns?: Record<string, AttendanceSymbol>[];
+  totalColumns?: number;
+}
+
+export interface ConnectedNotebook {
+  fileId: string;
+  name: string;
+  ownedByMe: boolean;
+  canEdit: boolean;
+  meta?: NotebookMeta;
+}
+
+export type RosterDiffType =
+  | 'added'
+  | 'reactivated'
+  | 'renamed'
+  | 'transferred'
+  | 'missing_in_source';
+
+export interface RosterDiffItem {
+  id: string;
+  type: RosterDiffType;
+  studentNo: string;
+  fullName: string;
+  oldFullName?: string;
+  groupName: string;
+  oldGroupName?: string;
+  selectedByDefault: boolean;
+}
+
+export interface PendingAttendancePayload {
+  id: string;
+  spreadsheetId: string;
+  yoklamaId: string;
+  sheetId: number;
+  groupName: string;
+  headerTitle: string;
+  takenAtIso: string;
+  teacherNote: string;
+  marksByStudentNo: Record<string, AttendanceSymbol>;
+  createdAtMs: number;
+}
+export interface DrivePermissionItem {
+  id: string;
+  emailAddress: string;
+  displayName?: string;
+  role: 'owner' | 'writer' | 'reader' | string;
+}
 
 export interface Student {
   id?: string;
   firstName: string;
   lastName: string;
-  tcNo?: string;
   listId?: string;
   listName?: string;
 }
@@ -19,17 +127,8 @@ export interface Student {
 export interface ClassList {
   id: string;
   name: string;
+  ownerId?: string;
   students: Student[];
-  courses?: string[];
-  createdAt?: string;
-}
-
-export interface MasterStudent {
-  id: string;
-  firstName: string;
-  lastName: string;
-  tcNo?: string;
-  classLabel?: string;
   createdAt?: string;
 }
 
@@ -57,175 +156,27 @@ export interface AttendanceDetails {
   entries: AttendanceEntry[];
 }
 
-export interface AttendanceSession {
-  listId: string;
-  listName: string;
-  statuses: Record<string, AttendanceStatus>;
-  startedAt?: string;
-  teacherName?: string;
-}
-
-export interface AttendanceLockResult {
-  acquired?: boolean;
-  locked?: boolean;
-  lockedBy?: string;
-  expiresAt?: string;
-}
-
-export interface AttendanceChangeItem {
-  studentId: string;
-  status: AttendanceStatus;
-  note?: string;
-}
-
-export interface ApplyChangesResult {
-  success?: boolean;
-  undoToken?: string;
-}
-
-export interface UndoChangeResult {
-  success?: boolean;
-}
-
-export interface BootstrapData {
-  role: UserRole | null;
-  displayName: string;
-  institutionId?: string;
-  institutionSlug?: string;
-  institutionName?: string;
-  lists: ClassList[];
-  history: AttendanceRecord[];
-  teacherPin: string | null;
-  teacherPinDate: string | null;
-}
-
-export interface LoginResult {
-  token: string;
-  role: UserRole;
-  displayName: string;
-  institutionId?: string;
-  institutionSlug?: string;
-  institutionName?: string;
-  teacherWeekEndsAt?: string;
-  expiresAt?: string;
-}
-
-export interface TeacherApprovalItem {
-  id: string;
-  institutionId: string;
-  tcNo: string;
-  fullName: string;
-  status: 'pending' | 'approved' | 'rejected';
-  deviceToken?: string;
-  approvedAt?: string | null;
-  createdAt: string;
-}
-
-export interface TeacherAccessResponse {
-  ok?: boolean;
-  status: 'approved' | 'pending' | 'rejected' | 'not_found';
-  message?: string;
-  error?: string;
-  token?: string;
-  role?: UserRole;
-  displayName?: string;
-  institutionId?: string;
-  institutionSlug?: string;
-  institutionName?: string;
-  expiresAt?: string;
-}
-
-export interface TeacherApprovalCheckResponse {
-  approved: boolean;
-  status?: 'approved' | 'pending' | 'rejected' | 'not_found';
-  error?: string;
-  token?: string;
-  role?: UserRole;
-  displayName?: string;
-  institutionId?: string;
-  institutionSlug?: string;
-  institutionName?: string;
-  expiresAt?: string;
-}
-
-export interface AdminTeacherApprovalsResult {
-  pending: TeacherApprovalItem[];
-  approved: TeacherApprovalItem[];
-}
-
-export interface BackupExport {
-  version?: string;
-  exportedAt?: string;
-  lists?: ClassList[];
-  history?: AttendanceRecord[];
-  [key: string]: unknown;
-}
-
-export interface GradeEntry {
-  tc: string;
-  grade: string;
-  opinion: string;
-}
-
-export interface StudentGradeItem {
-  academicYear: string;
-  term: number;
-  exam: number;
-  courseName: string;
-  grade: string;
-  opinion: string;
-  updatedAt?: string;
-}
-
-export interface StudentReportResponse {
-  success: boolean;
-  error?: string;
-  student?: {
-    firstName: string;
-    lastName: string;
-    className: string;
-  };
-  grades?: StudentGradeItem[];
-}
-
-export type TabName = 'lists' | 'new' | 'history' | 'admin' | 'attendance' | 'grades';
+export type TabName = 'classes' | 'history' | 'settings';
 
 export type HistoryGroupingMode = 'day' | 'week' | 'month';
 
 export interface SessionState {
-  role: UserRole | null;
+  isAuthenticated: boolean;
+  userId?: string;
   displayName: string;
-  token: string;
-  institutionId?: string;
-  institutionSlug?: string;
-  institutionName?: string;
-  teacherPin: string | null;
-  teacherPinDate: string | null;
-  pinRevealed: boolean;
-}
-
-export interface NavigationState {
+  email: string;
+  accessToken: string;
   currentTab: TabName;
-  showArchived: boolean;
 }
 
-export interface InFlightAttendance {
-  mode: 'new' | 'permission';
-  listId: string | null;
-  listName: string;
-  courseName?: string;
-  startedAt?: string;
-  students: Student[];
-  statuses: Record<string, AttendanceStatus>;
-  preExcused?: Record<string, boolean>;
-  heartbeatExpiresAt?: string;
-}
-
-export type ActiveAttendance = InFlightAttendance;
-
-export interface AttendanceState {
-  active: InFlightAttendance | null;
-  isSaving: boolean;
+export interface ClassesState {
+  notebooks?: ConnectedNotebook[];
+  activeNotebookId?: string;
+  groups?: NotebookGroup[];
+  starredIds?: string[];
+  lists: ClassList[];
+  isLoading: boolean;
+  loadError?: string;
 }
 
 export interface HistoryState {
@@ -233,60 +184,31 @@ export interface HistoryState {
   groupingMode: HistoryGroupingMode;
   groupIndex: Record<string, number>;
   sessionDetailsCache: Record<string, AttendanceDetails>;
-  stagedDrafts: Record<string, Record<string, AttendanceStatus>>;
-  activeEditModes: Record<string, boolean>;
-  undoTokens: Record<string, string>;
-}
-
-export interface RosterState {
-  lists: ClassList[];
-  masterPool: MasterStudent[];
-  editingListId: string | null;
-  isLoading: boolean;
-}
-
-export interface GradesState {
-  activeListId: string | null;
-  academicYear: string;
-  term: number;
-  exam: number;
-  courseName: string;
-  entries: Record<string, { grade: string; opinion: string }>;
-  isSubmitting: boolean;
+  showArchived: boolean;
 }
 
 export interface AppState {
   session: SessionState;
-  navigation: NavigationState;
-  attendance: AttendanceState;
+  classes: ClassesState;
   history: HistoryState;
-  roster: RosterState;
-  grades: GradesState;
 }
 
 export type StateUpdater =
   | Partial<{
       session: Partial<SessionState>;
-      navigation: Partial<NavigationState>;
-      attendance: Partial<AttendanceState>;
+      classes: Partial<ClassesState>;
       history: Partial<HistoryState>;
-      roster: Partial<RosterState>;
-      grades: Partial<GradesState>;
     }>
   | ((prev: AppState) => Partial<{
       session: Partial<SessionState>;
-      navigation: Partial<NavigationState>;
-      attendance: Partial<AttendanceState>;
+      classes: Partial<ClassesState>;
       history: Partial<HistoryState>;
-      roster: Partial<RosterState>;
-      grades: Partial<GradesState>;
     }>);
 
 export interface FeatureContext {
   getState: () => AppState;
   setState: (updater: StateUpdater) => void;
-  navigate: (tab: TabName, options?: { skipClearActive?: boolean }) => void;
+  navigate: (tab: TabName) => void;
   refresh: () => Promise<void>;
   updateTopBar: () => void;
 }
-

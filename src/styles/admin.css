@@ -1,146 +1,222 @@
 /* ==========================================================================
-   eYoklama - Admin & Class Lists Feature Styles
+   eYoklama - Classes & Settings Styles
    File: src/styles/admin.css
-   Role: Admin settings, class management, roster import (CSV/Excel), and PIN views
+   Role: Class list cards, onboarding entry cards, and setup wizard stepper
    ========================================================================== */
 
-/* Class List Cards */
 .list-card {
-  display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line);
-  border-radius: 10px; padding: 12px 14px; background: #080808;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.list-card.clickable { cursor: pointer; }
-.list-card.clickable:hover, .list-card.clickable:active { background: var(--surface2); border-color: var(--line2); }
-
-/* PIN Display */
-.pin { font-size: 1.85rem; font-weight: 900; letter-spacing: 0.14em; }
-.pin-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.pin-actions { display: flex; gap: 4px; align-items: center; }
-.pin-actions .icon-btn { width: 36px; height: 36px; border-color: transparent; background: transparent; }
-
-/* Roster Import (CSV / Excel) & Student Entry */
-.manual-add { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 7px; }
-.manual-add .icon-btn { height: 48px; width: 44px; font-size: 1.35rem; }
-.file-help { display: grid; gap: 9px; padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: #070707; }
-.file-picker-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.file-picker {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 11px;
-  border: 1px solid var(--line2); border-radius: 8px; background: #151515; color: #eee;
-  font-weight: 760; cursor: pointer; white-space: nowrap;
-}
-.file-picker svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-.example-sheet {
-  width: 100%; max-width: 280px; margin-inline: auto; border: 1px solid var(--line2);
-  border-radius: 7px; overflow: hidden; background: #0d0d0d; font-size: 0.74rem;
-}
-.example-sheet div { display: grid; grid-template-columns: 1fr 1fr; }
-.example-sheet b, .example-sheet span { padding: 5px 7px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.example-sheet b:nth-child(2n), .example-sheet span:nth-child(2n) { border-right: 0; }
-.example-sheet .last span { border-bottom: 0; }
-.preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-
-/* Admin Mode Segments & Dropdowns */
-.mode-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: #090909; border: 1px solid var(--line); border-radius: 9px; }
-.mode-toggle button { min-height: 38px; border: 0; border-radius: 6px; background: transparent; color: #888; font-weight: 780; font-size: 0.82rem; }
-.mode-toggle button.active { background: #ededed; color: #080808; }
-
-/* Pool Selector & Quick Pick */
-.pool-selector { margin-top: 4px; }
-.pool-controls-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-.pool-search-wrap input { width: 100%; box-sizing: border-box; font-size: 0.88rem; padding: 8px 10px; border-radius: 7px; background: #111; color: inherit; border: 1px solid var(--line); }
-.pool-class-select { min-height: 38px; padding: 6px 10px; border-radius: 7px; background: #141414; color: inherit; border: 1px solid var(--line); font-size: 0.84rem; }
-.pool-quick-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.pool-student-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 6px;
-  max-height: 240px; overflow-y: auto; padding: 4px 2px;
-}
-.pool-student-pill {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  position: relative; padding: 8px 24px 8px 10px; background: #121212; border: 1px solid var(--line);
-  border-radius: 8px; color: inherit; cursor: pointer; text-align: left; transition: all 0.15s ease;
-}
-.pool-student-pill:hover { background: #1a1a1a; border-color: var(--line2); }
-.pool-student-pill.selected { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.45); }
-.pool-pill-name { font-size: 0.82rem; font-weight: 700; line-height: 1.2; word-break: break-word; }
-.pool-pill-tag { font-size: 0.68rem; color: var(--text-muted, #888); margin-top: 2px; }
-.pool-pill-check { position: absolute; right: 7px; top: 8px; font-size: 0.85rem; font-weight: 800; color: #666; }
-.pool-student-pill.selected .pool-pill-check { color: #22c55e; }
-
-/* Pool Admin Rows */
-.pool-admin-list {
-  display: flex;
-  flex-direction: column;
-  overflow-x: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.pool-admin-list::-webkit-scrollbar {
-  display: none;
-}
-.pool-admin-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  min-width: 0;
-  overflow-x: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #080808;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.pool-admin-item-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.list-card.clickable {
+  cursor: pointer;
 }
-.pool-admin-actions {
+
+.list-card.clickable:hover,
+.list-card.clickable:active {
+  background: var(--surface2);
+  border-color: var(--line2);
+}
+
+.icon-btn.star-active {
+  color: var(--yellow);
+  font-size: 1.15rem;
+}
+
+.mode-toggle {
   display: flex;
   gap: 4px;
+  padding: 4px;
+  background: #090909;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.mode-toggle button {
+  flex: 1;
+  min-height: 38px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #888;
+  font-weight: 780;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mode-toggle button.active {
+  background: #ededed;
+  color: #080808;
+}
+
+/* Onboarding Entry Cards (+ Yoklama Oluştur / + Yoklama Bağla) */
+.onboarding-card {
+  border-color: var(--line2);
+  background: linear-gradient(180deg, #101010 0%, #090909 100%);
+  gap: 14px;
+}
+
+.onboarding-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Setup Wizard Shell & Single-Focus Progress Bar */
+.wizard-shell {
+  border-color: var(--line2);
+  padding: 20px;
+  gap: 20px;
+}
+
+.wizard-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: #1a1a1a;
+  overflow: hidden;
+}
+
+.wizard-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+  transition: width 0.22s ease;
+}
+
+.wizard-focus-stage {
+  gap: 18px;
+  padding: 6px 0 4px;
+}
+
+.wizard-hero-question {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.8vw, 1.375rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+}
+
+.wizard-hero-input {
+  min-height: 48px !important;
+  font-size: 1rem !important;
+  padding: 12px 15px !important;
+  border-radius: 12px !important;
+}
+
+.wizard-primary-cta {
+  min-height: 48px;
+  font-size: 0.95rem;
+  border-radius: 12px;
+}
+
+.wizard-choice-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  padding: 16px;
+  gap: 5px;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.wizard-choice-card:hover,
+.wizard-choice-card:active {
+  border-color: var(--accent);
+  background: #171717;
+}
+
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Form Fieldsets, Fields & Checkboxes (modern-web-guidance forms) */
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+textarea {
+  width: 100%;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  resize: vertical;
+}
+
+textarea:focus-visible,
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wizard-fieldset {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #090909;
+  display: grid;
+  gap: 10px;
+}
+
+.wizard-fieldset legend {
+  padding: 0 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #dcdcdc;
+}
+
+.checkbox-row {
+  display: flex;
   align-items: center;
-  flex-shrink: 0;
-}
-.plain-section { padding: 2px 0 12px; border-bottom: 1px solid var(--line); }
-.plain-section:last-child { border-bottom: 0; padding-bottom: 0; }
-
-details.admin-drop { border-bottom: 1px solid var(--line); }
-details.admin-drop:last-child { border-bottom: 0; }
-details.admin-drop summary {
-  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 48px; padding: 11px 0; cursor: pointer; font-weight: 820;
-}
-details.admin-drop summary::-webkit-details-marker { display: none; }
-details.admin-drop summary:after { content: "⌄"; color: #777; font-size: 1rem; transition: 0.12s; }
-details.admin-drop[open] summary:after { transform: rotate(180deg); }
-.drop-body { padding: 2px 0 14px; }
-
-/* Class Administration Rows & In-Place Editing */
-.class-admin-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  padding: 9px 0; border-bottom: 1px solid var(--line);
-}
-.class-admin-row:last-child { border-bottom: 0; }
-.class-admin-actions { display: flex; gap: 4px; align-items: center; }
-.class-admin-actions .icon-btn { width: 36px; height: 36px; border-color: transparent; background: transparent; }
-.class-inline-editor { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 3px 0 6px; }
-.class-inline-confirm { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 7px; }
-.class-inline-buttons { display: flex; gap: 5px; align-items: center; }
-.class-inline-buttons .icon-btn { width: 36px; height: 36px; }
-
-/* Responsive Breakpoints */
-@media (max-width: 430px) {
-  .manual-add { grid-template-columns: 1fr 1fr; }
-  .manual-add .icon-btn { grid-column: 1 / -1; width: 100%; }
+  gap: 9px;
 }
 
-.class-admin-card { transition: border-color 0.15s ease; }
-.class-admin-card:hover { border-color: var(--line2, #555); }
-.class-student-item { transition: background 0.12s ease; border-radius: 4px; }
-.class-student-item:hover { background: rgba(255, 255, 255, 0.03); }
-.student-edit-row input { font-size: 0.82rem; padding: 5px 8px; }
+.checkbox-row input[type="checkbox"],
+.checkbox-row input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+.checkbox-row label {
+  display: inline;
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.share-chip-row {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface2);
+}

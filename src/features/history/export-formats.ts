@@ -4,7 +4,6 @@
  * Supports instant downloads in CSV (Excel UTF-8 BOM) and Word (.doc HTML table)
  */
 
-import { rpc } from '../../data/supabase/rpc';
 import type { FeatureContext, AttendanceRecord, AttendanceDetails } from '../../data/models/types';
 import { pdfCleanDate } from '../../shared/date';
 import { safeFileName, cleanListName } from '../../shared/formatters';
@@ -31,16 +30,9 @@ async function loadSessions(records: AttendanceRecord[], context: FeatureContext
 
   for (const h of records) {
     let r = cacheCopy[h.id];
-    if (!r && state.session.token) {
-      try {
-        r = (await rpc('get_attendance', {
-          p_token: state.session.token,
-          p_attendance_id: h.id
-        })) as AttendanceDetails;
-        cacheCopy[h.id] = r;
-      } catch {
-        // ignore single failure
-      }
+    if (!r && h.entries) {
+      r = { attendance: h, entries: h.entries };
+      cacheCopy[h.id] = r;
     }
     if (r) result.push(r);
   }
@@ -82,7 +74,7 @@ export async function downloadAttendanceCsv(
         const entry = d.entries.find((e) => (e.studentId || `${e.firstName}|${e.lastName}`) === sKey);
         if (!entry) return '';
         if (entry.status === 'present') return '+';
-        if (entry.status === 'excused') return '±';
+        if (entry.status === 'excused') return 'i';
         return '-';
       });
       return [sName, ...statuses].map((v) => `"${(v || '').replace(/"/g, '""')}"`).join(';');
@@ -127,12 +119,10 @@ export async function downloadAttendanceWord(
 
     const headerThs = details
       .map(
-        (d, i) =>
+        (d) =>
           `<th style="border:1px solid #999;padding:6px;background:#f0f0f0;font-size:11px;text-align:center">${cleanListName(
             d.attendance.listName
-          )}<br><span style="font-weight:normal;font-size:10px">${pdfCleanDate(d.attendance.takenAt)}${
-            details.length > 1 ? ` (${i + 1}/${details.length})` : ''
-          }</span></th>`
+          )}<br><span style="font-weight:normal;font-size:10px">${pdfCleanDate(d.attendance.takenAt)}</span></th>`
       )
       .join('');
 
@@ -142,7 +132,7 @@ export async function downloadAttendanceWord(
           .map((d) => {
             const entry = d.entries.find((e) => (e.studentId || `${e.firstName}|${e.lastName}`) === s[0]);
             if (!entry) return '<td style="border:1px solid #ccc;text-align:center;color:#888">-</td>';
-            const sym = entry.status === 'present' ? '+' : entry.status === 'excused' ? '±' : '-';
+            const sym = entry.status === 'present' ? '+' : entry.status === 'excused' ? 'i' : '-';
             const color = entry.status === 'present' ? '#15803d' : entry.status === 'excused' ? '#b45309' : '#b91c1c';
             return `<td style="border:1px solid #ccc;text-align:center;font-weight:bold;color:${color}">${sym}</td>`;
           })
@@ -168,7 +158,7 @@ export async function downloadAttendanceWord(
       </head>
       <body>
         <h2>${title}</h2>
-        <p>Tarih: ${new Date().toLocaleDateString('tr-TR')} · İşaretler: + Var, - Yok, ± İzinli</p>
+        <p>Tarih: ${new Date().toLocaleDateString('tr-TR')} · İşaretler: + Var, - Yok, i İzinli</p>
         <table>
           <thead>
             <tr>

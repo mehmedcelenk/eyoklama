@@ -1,0 +1,231 @@
+/**
+ * Delegated DOM Actions for Taking Attendance & Controlled Roster Diff Update
+ * Thin Operator & Reporting Architecture — Phase 2D
+ */
+
+import type { FeatureContext } from '../../data/index';
+import {
+  addOneTimeStudentDirectly,
+  applySelectedRosterDiff,
+  getRosterUpdateState,
+  loadRosterDiffFromSource,
+  resetRosterUpdateState,
+  saveRosterSourceMapping
+} from './roster-update';
+import {
+  cycleStudentAttendanceMark,
+  flushOfflineAttendanceQueue,
+  getTakeAttendanceState,
+  openTakeAttendanceForGroup,
+  refreshSessionAndRetrySave,
+  resetTakeAttendanceState,
+  setAllActiveStudentMarks,
+  submitTakeAttendance
+} from './take-attendance';
+
+const $ = (id: string): HTMLElement | null =>
+  typeof document !== 'undefined' ? document.getElementById(id) : null;
+
+function syncTakeInputsFromDom(): void {
+  if (typeof document === 'undefined') return;
+  const take = getTakeAttendanceState();
+  const dtEl = $('takeDateTimeInput') as HTMLInputElement | null;
+  if (dtEl?.value) take.dateTimeLocal = dtEl.value;
+  const courseEl = $('takeCourseInput') as HTMLInputElement | null;
+  if (courseEl) take.courseName = courseEl.value;
+  const searchEl = $('takeStudentSearchInput') as HTMLInputElement | null;
+  if (searchEl) take.searchQuery = searchEl.value;
+}
+
+export async function handleTakeAndRosterAction(
+  action: string,
+  ds: DOMStringMap,
+  el: HTMLElement,
+  context: FeatureContext
+): Promise<boolean> {
+  if (action === 'open-take-attendance' && ds.yoklamaId) {
+    const grp = (context.getState().classes.groups || []).find(
+      (g) => g.yoklamaId === ds.yoklamaId
+    );
+    if (grp) {
+      openTakeAttendanceForGroup(grp);
+      context.navigate('classes');
+      await context.refresh();
+    }
+    return true;
+  }
+
+  if (action === 'close-take-attendance') {
+    resetTakeAttendanceState();
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-toggle-date-pill') {
+    syncTakeInputsFromDom();
+    const take = getTakeAttendanceState();
+    take.showDatePicker = !take.showDatePicker;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-toggle-course-pill') {
+    syncTakeInputsFromDom();
+    const take = getTakeAttendanceState();
+    take.showCourseInput = !take.showCourseInput;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-toggle-search-box') {
+    syncTakeInputsFromDom();
+    const take = getTakeAttendanceState();
+    take.showSearchInput = !take.showSearchInput;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'tap-student-mark' && ds.studentNo) {
+    syncTakeInputsFromDom();
+    cycleStudentAttendanceMark(ds.studentNo);
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-mark-all' && (ds.symbol === '+' || ds.symbol === '-')) {
+    syncTakeInputsFromDom();
+    const take = getTakeAttendanceState();
+    const grp = (context.getState().classes.groups || []).find(
+      (g) => g.yoklamaId === take.yoklamaId
+    );
+    if (grp) {
+      setAllActiveStudentMarks(grp, ds.symbol as '+' | '-');
+      await context.refresh();
+    }
+    return true;
+  }
+
+  if (action === 'submit-take-attendance') {
+    syncTakeInputsFromDom();
+    await submitTakeAttendance(context);
+    return true;
+  }
+
+  if (action === 'refresh-token-and-save') {
+    syncTakeInputsFromDom();
+    await refreshSessionAndRetrySave(context);
+    return true;
+  }
+
+  if (action === 'flush-offline-queue') {
+    await flushOfflineAttendanceQueue(context);
+    return true;
+  }
+
+  // Controlled Roster Update (`Öğrenci Listesini Güncelle`) actions
+  if (action === 'open-roster-update') {
+    resetRosterUpdateState();
+    const upd = getRosterUpdateState();
+    upd.isOpen = true;
+    upd.mode = (ds.mode as 'diff' | 'edit-columns' | 'one-time-add') || 'diff';
+    context.navigate('classes');
+    if (upd.mode === 'diff' || upd.mode === 'edit-columns') {
+      await loadRosterDiffFromSource(context);
+    } else {
+      await context.refresh();
+    }
+    return true;
+  }
+
+  if (action.startsWith('roster-') && getRosterUpdateState().isBusy) return true;
+
+  if (action === 'roster-close-modal') {
+    resetRosterUpdateState();
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'roster-switch-mode' && ds.mode) {
+    const upd = getRosterUpdateState();
+    upd.mode = ds.mode as 'diff' | 'edit-columns' | 'one-time-add';
+    upd.errorMsg = '';
+    if (upd.mode === 'diff' && !upd.diffItems.length) {
+      await loadRosterDiffFromSource(context);
+    } else {
+      await context.refresh();
+    }
+    return true;
+  }
+
+  if (action === 'roster-toggle-diff-item' && ds.diffId) {
+    const upd = getRosterUpdateState();
+    const checked = (el as HTMLInputElement).checked;
+    if (checked) upd.selectedDiffIds.add(ds.diffId);
+    else upd.selectedDiffIds.delete(ds.diffId);
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'roster-select-all-diffs') {
+    const upd = getRosterUpdateState();
+    for (const item of upd.diffItems) {
+      upd.selectedDiffIds.add(item.id);
+    }
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'roster-apply-selected-diffs') {
+    await applySelectedRosterDiff(context);
+    return true;
+  }
+
+  if (action === 'roster-save-column-remap') {
+    const upd = getRosterUpdateState();
+    if (upd.mappingDraft) {
+      const noCol = Number.parseInt(($('remapStuNoCol') as HTMLSelectElement | null)?.value || '0', 10);
+      const firstCol = Number.parseInt(($('remapFirstCol') as HTMLSelectElement | null)?.value || '1', 10);
+      const lastCol = Number.parseInt(($('remapLastCol') as HTMLSelectElement | null)?.value || '-1', 10);
+      const grpCol = Number.parseInt(($('remapGroupCol') as HTMLSelectElement | null)?.value || '-1', 10);
+
+      upd.mappingDraft = {
+        ...upd.mappingDraft,
+        studentNoCol: noCol,
+        firstNameCol: firstCol,
+        lastNameCol: lastCol >= 0 ? lastCol : undefined,
+        groupCol: grpCol >= 0 ? grpCol : undefined
+      };
+      upd.mode = 'diff';
+      await loadRosterDiffFromSource(context);
+      await saveRosterSourceMapping(context);
+    }
+    return true;
+  }
+
+  if (action === 'roster-submit-one-time') {
+    const no = ($('oneTimeStuNo') as HTMLInputElement | null)?.value || '';
+    const name = ($('oneTimeStuName') as HTMLInputElement | null)?.value || '';
+    const grp = ($('oneTimeStuGroup') as HTMLInputElement | null)?.value || '';
+    await addOneTimeStudentDirectly(no, name, grp, context);
+    return true;
+  }
+
+  return false;
+}
+
+export function handleTakeAttendanceSearchInput(
+  inputEl: HTMLInputElement,
+  context: FeatureContext
+): void {
+  const take = getTakeAttendanceState();
+  if (!take.isOpen) return;
+  take.searchQuery = inputEl.value;
+  const cursor = inputEl.selectionStart ?? inputEl.value.length;
+  void context.refresh().then(() => {
+    const nextInput = $('takeStudentSearchInput') as HTMLInputElement | null;
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.setSelectionRange(cursor, cursor);
+    }
+  });
+}

@@ -5,7 +5,10 @@
    ========================================================================== */
 
 /* Main Container & Layout Primitives */
-.app { width: min(720px, 100%); margin: auto; padding: 12px 12px 40px; }
+.app {
+  width: min(720px, 100%); margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(40px, env(safe-area-inset-bottom));
+}
 .stack { display: grid; gap: 12px; }
 .row { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
@@ -23,7 +26,7 @@
 .login-mark.small { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; }
 .login-mark.small svg { width: 17px; height: 17px; }
 .brand-title { font-weight: 800; font-size: 0.95rem; color: var(--text); letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-nav-actions { display: flex; align-items: center; gap: 4px; }
+.top-nav-actions, .top-nav-right { display: flex; align-items: center; gap: 4px; }
 
 .top-icon-btn {
   position: relative; width: 38px; height: 38px; border: none !important;
@@ -61,6 +64,13 @@
 .continue-teacher .btn { width: 100%; }
 .login-divider { display: flex; align-items: center; gap: 10px; color: #666; font-size: 0.72rem; }
 .login-divider:before, .login-divider:after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.pwa-install-wrap { margin-top: 14px; display: grid; gap: 10px; }
+.pwa-install-btn { width: 100%; }
+.pwa-ios-guide {
+  margin: 0; padding: 13px 14px; list-style: none; display: grid; gap: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  color: #d8d8d8; font-size: 0.84rem; line-height: 1.45;
+}
 
 /* Responsive Layout */
 @media (min-width: 640px) {

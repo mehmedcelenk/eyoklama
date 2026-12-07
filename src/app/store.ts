@@ -1,73 +1,38 @@
 /**
- * Centralized Application State Store
- * Vibecoding-Safe Native DOM Architecture
- * Deterministic unidirectional state flow
+ * Centralized 3-Slice Application State Store
+ * Thin Operator & Reporting Architecture (session, classes, history)
  */
 
-import type { AppState, InFlightAttendance, StateUpdater } from '../data/models/types';
+import type { AppState, StateUpdater } from '../data/models/types';
+import {
+  getSavedActiveNotebookId,
+  getSavedNotebooks,
+  getSavedStarredGroups
+} from '../data/storage/local-storage';
 
 function createInitialState(): AppState {
-  let restoredActive: InFlightAttendance | null = null;
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      const raw = sessionStorage.getItem('eyoklama_active');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.students && Array.isArray(parsed.students)) {
-          restoredActive = parsed;
-        }
-      }
-    }
-  } catch {
-    restoredActive = null;
-  }
-
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
-  const defaultAcademicYear = currentMonth >= 8
-    ? `${currentYear}-${currentYear + 1}`
-    : `${currentYear - 1}-${currentYear}`;
-
   return {
     session: {
-      role: null,
+      isAuthenticated: false,
       displayName: '',
-      token: '',
-      teacherPin: null,
-      teacherPinDate: null,
-      pinRevealed: false
+      email: '',
+      accessToken: '',
+      currentTab: 'classes'
     },
-    navigation: {
-      currentTab: restoredActive ? 'attendance' : 'lists',
-      showArchived: false
-    },
-    attendance: {
-      active: restoredActive,
-      isSaving: false
+    classes: {
+      notebooks: getSavedNotebooks(),
+      activeNotebookId: getSavedActiveNotebookId(),
+      groups: [],
+      starredIds: getSavedStarredGroups(),
+      lists: [],
+      isLoading: false
     },
     history: {
       records: [],
       groupingMode: 'day',
       groupIndex: {},
       sessionDetailsCache: {},
-      stagedDrafts: {},
-      activeEditModes: {},
-      undoTokens: {}
-    },
-    roster: {
-      lists: [],
-      masterPool: [],
-      editingListId: null,
-      isLoading: false
-    },
-    grades: {
-      activeListId: null,
-      academicYear: defaultAcademicYear,
-      term: 1,
-      exam: 1,
-      courseName: '',
-      entries: {},
-      isSubmitting: false
+      showArchived: false
     }
   };
 }
@@ -91,21 +56,9 @@ export function setState(updater: StateUpdater): void {
   currentState = {
     ...currentState,
     session: partial.session ? { ...currentState.session, ...partial.session } : currentState.session,
-    navigation: partial.navigation ? { ...currentState.navigation, ...partial.navigation } : currentState.navigation,
-    attendance: partial.attendance ? { ...currentState.attendance, ...partial.attendance } : currentState.attendance,
-    history: partial.history ? { ...currentState.history, ...partial.history } : currentState.history,
-    roster: partial.roster ? { ...currentState.roster, ...partial.roster } : currentState.roster,
-    grades: partial.grades ? { ...currentState.grades, ...partial.grades } : currentState.grades
+    classes: partial.classes ? { ...currentState.classes, ...partial.classes } : currentState.classes,
+    history: partial.history ? { ...currentState.history, ...partial.history } : currentState.history
   };
-
-  // Sync active attendance session to sessionStorage
-  if (typeof sessionStorage !== 'undefined') {
-    if (currentState.attendance.active) {
-      sessionStorage.setItem('eyoklama_active', JSON.stringify(currentState.attendance.active));
-    } else if (partial.attendance && partial.attendance.active === null) {
-      sessionStorage.removeItem('eyoklama_active');
-    }
-  }
 
   listeners.forEach((listener) => {
     try {
@@ -132,9 +85,6 @@ export function subscribe(listener: (state: AppState) => void): () => void {
  */
 export function resetState(): void {
   currentState = createInitialState();
-  if (typeof sessionStorage !== 'undefined' && !currentState.attendance.active) {
-    sessionStorage.removeItem('eyoklama_active');
-  }
   listeners.forEach((l) => {
     try {
       l(currentState);
@@ -150,4 +100,3 @@ export const store = {
   subscribe,
   resetState
 };
-

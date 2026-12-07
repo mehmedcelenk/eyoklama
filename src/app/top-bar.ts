@@ -1,90 +1,70 @@
 /**
- * Top Navigation Bar Controller
- * Vibecoding-Safe Native DOM Architecture
- * Manages branding, responsive title resolution, badges, and top-bar navigation actions
+ * Top Navigation Bar Controller (3-Tab Architecture)
+ * Thin Operator & Reporting Architecture
  */
 
 import type { AppState, FeatureContext, TabName } from '../data/models/types';
-import { getActiveInstitution } from '../data/supabase/config';
-import { getTodayPermissions, startPrePermissionView } from '../features/pre-permissions/pre-permissions-view';
-import { logout } from '../features/auth/auth-view';
+import { getWizardState, resetWizardState } from '../features/classes/classes-view';
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
 
 /**
- * Returns human-readable page title according to active tab and state.
+ * Returns human-readable page title according to active tab.
  */
-export function getPageTitle(tab: TabName, state: AppState): string {
+export function getPageTitle(tab: TabName, _state?: AppState): string {
   switch (tab) {
-    case 'lists':
-      return state.session.institutionName || getActiveInstitution().brandTitle;
-    case 'admin':
-      return 'Ayarlar';
-    case 'grades':
-      return 'Not & Kanaat';
-    case 'new':
-      return 'Sınıf / Ders Ekle';
+    case 'classes':
+      return 'eYoklama';
     case 'history':
-      return 'Geçmiş Yoklamalar';
-    case 'attendance':
-      return state.attendance.active?.listName || 'Yoklama';
+      return 'Çıktı Al';
+    case 'settings':
+      return 'Ayarlar';
     default:
-      return state.session.institutionName || getActiveInstitution().brandTitle;
+      return 'eYoklama';
   }
 }
 
 /**
- * Updates top navigation bar badges, brand/page title, and conditional buttons.
- * When on the home page ('lists'), shows the logo and institution name.
- * When on any inner page, hides the logo and displays the current page title.
+ * Updates top navigation bar brand/page title and active tab indicators.
  */
 export function updateTopBar(context: FeatureContext): void {
   if (typeof document === 'undefined') return;
 
   const state = context.getState();
-  const currentTab = state.navigation.currentTab;
-  const isHome = currentTab === 'lists';
+  const currentTab = state.session.currentTab;
+  const isWizard = currentTab === 'classes' && getWizardState().isOpen;
+  const isHome = currentTab === 'classes' && !isWizard;
 
-  const todayPerms = getTodayPermissions();
-  const permCount = Object.keys(todayPerms).length;
-  const badgeEl = $('topPermBadge');
-
-  if (badgeEl) {
-    badgeEl.textContent = String(permCount);
-    badgeEl.classList.toggle('hidden', permCount === 0);
-  }
-
-  // topAdminBtn is available to both teachers and admins
-  $('topAdminBtn')?.classList.remove('hidden');
-
-  // Toggle brand logo vs back arrow icon and page title
   const logoEl = $('topBrandLogo') || document.querySelector('#topBrandBtn .login-mark');
   if (logoEl) {
     logoEl.classList.toggle('hidden', !isHome);
   }
 
-  const backBtnEl = $('topBackBtn') || $('topBrandBackIcon');
+  const backBtnEl = $('topBackBtn');
   if (backBtnEl) {
     backBtnEl.classList.toggle('hidden', isHome);
   }
 
   const brandTitleEl = document.querySelector('.brand-title');
   if (brandTitleEl) {
-    brandTitleEl.textContent = getPageTitle(currentTab, state);
+    brandTitleEl.textContent = isWizard ? 'Ayarlar' : getPageTitle(currentTab, state);
   }
 
   const topBrandBtn = $('topBrandBtn');
   if (topBrandBtn) {
-    topBrandBtn.setAttribute('title', isHome ? 'Ana Sayfa' : 'Ana Sayfaya Dön');
+    topBrandBtn.setAttribute('title', isWizard ? 'Ayarlara Dön' : isHome ? 'Ana Sayfa' : 'Ana Sayfaya Dön');
   }
 
-  // Hide global action icons on inner pages (settings, class editing, grades)
-  // so the top bar matches the clean inner-page type of attendance and permissions
+  const showGlobalActions = !isWizard && (currentTab === 'classes' || currentTab === 'history');
   const navActionsEl = $('topNavActions') || document.querySelector('.top-nav-actions');
   if (navActionsEl) {
-    navActionsEl.classList.toggle('hidden', !isHome);
+    navActionsEl.classList.toggle('hidden', !showGlobalActions);
   }
+
+  $('topClassesBtn')?.classList.toggle('active', currentTab === 'classes');
+  $('topHistoryBtn')?.classList.toggle('active', currentTab === 'history');
+  $('topSettingsBtn')?.classList.toggle('active', currentTab === 'settings');
 }
 
 /**
@@ -93,13 +73,20 @@ export function updateTopBar(context: FeatureContext): void {
 export function initTopBarEvents(context: FeatureContext): void {
   if (typeof document === 'undefined') return;
 
-  $('topBrandBtn')?.addEventListener('click', () => context.navigate('lists'));
+  const navigateBack = (): void => {
+    const wiz = getWizardState();
+    if (wiz.isOpen) {
+      if (wiz.isBusy) return;
+      resetWizardState(context.getState().session.accessToken);
+      context.navigate('settings');
+    } else context.navigate('classes');
+  };
+  $('topBrandBtn')?.addEventListener('click', navigateBack);
   $('topBackBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    context.navigate('lists');
+    navigateBack();
   });
-  $('topPermBtn')?.addEventListener('click', () => startPrePermissionView(context));
-  $('topGradesBtn')?.addEventListener('click', () => context.navigate('grades'));
-  $('topAdminBtn')?.addEventListener('click', () => context.navigate('admin'));
-  $('topLogoutBtn')?.addEventListener('click', () => logout(context));
+  $('topClassesBtn')?.addEventListener('click', () => context.navigate('classes'));
+  $('topHistoryBtn')?.addEventListener('click', () => context.navigate('history'));
+  $('topSettingsBtn')?.addEventListener('click', () => context.navigate('settings'));
 }

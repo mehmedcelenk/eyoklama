@@ -23,12 +23,13 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 
 body {
-  margin: 0; min-height: 100vh; color: var(--text);
+  margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--text);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 button, input { font: inherit; }
+button, a, [data-action] { touch-action: manipulation; }
 button { cursor: pointer; }
 
 /* Typography */
@@ -46,12 +47,26 @@ h3 { font-size: 1rem; margin-bottom: 4px; }
 
 /* Form Controls */
 label { display: grid; gap: 7px; font-size: 0.86rem; font-weight: 720; color: #d8d8d8; }
-input[type=text], input[type=password], input[type=file] {
+input[type=text], input[type=password], input[type=tel], input[type=file], select {
   width: 100%; min-height: 48px; border: 1px solid var(--line2); border-radius: 10px;
   padding: 12px 13px; background: var(--surface2); color: var(--text); outline: none;
+  font: inherit; box-sizing: border-box;
+}
+select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  padding-right: 40px;
+}
+select option {
+  background: #141414;
+  color: #ededed;
 }
 input::placeholder { color: #656565; }
-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12); }
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12); }
 
 .password-wrap { position: relative; }
 .password-wrap input { padding-right: 48px; }
@@ -66,6 +81,7 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 2
 .btn {
   min-height: 44px; border: 1px solid #ddd; border-radius: 9px; background: #f3f3f3; color: #090909;
   padding: 10px 14px; font-weight: 820; box-shadow: none;
+  transition: transform 150ms ease, opacity 150ms ease, background-color 150ms ease;
 }
 .btn.loading { opacity: 0.65; pointer-events: none; cursor: wait; }
 .btn:active, .icon-btn:active, .save-fab:active { transform: scale(0.97); }
@@ -103,4 +119,8 @@ th { color: #aaa; }
   position: fixed; left: 50%; bottom: max(80px, calc(env(safe-area-inset-bottom) + 74px)); transform: translateX(-50%);
   z-index: 100; width: min(92vw, 520px); padding: 11px 13px; border: 1px solid var(--line2);
   border-radius: 9px; background: #151515; color: #fff; box-shadow: var(--shadow); font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
