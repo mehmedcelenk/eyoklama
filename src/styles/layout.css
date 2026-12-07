@@ -52,32 +52,46 @@
 .nav-logout { color: var(--red); }
 
 /* Login View Styling */
-.login-view { max-width: 430px; margin: max(11vh, 42px) auto 0; }
-.login-head { display: flex; align-items: center; gap: 13px; margin: 0 4px 22px; }
-.login-mark {
-  width: 46px; height: 46px; position: relative; flex: 0 0 46px; border: 1px solid var(--line2);
-  border-radius: 11px; background: #0d0d0d; display: grid; place-items: center; color: #f5f5f5;
+.login-view {
+  max-width: 360px; min-height: calc(100dvh - 80px); margin: 0 auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 24px 6px;
 }
-.login-mark svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.login-panel { padding: 15px; background: #090909; border: 1px solid var(--line); border-radius: 12px; }
-.continue-teacher { display: grid; gap: 9px; }
-.continue-teacher .btn { width: 100%; }
-.login-divider { display: flex; align-items: center; gap: 10px; color: #666; font-size: 0.72rem; }
-.login-divider:before, .login-divider:after { content: ""; height: 1px; background: var(--line); flex: 1; }
-.pwa-install-wrap { margin-top: 14px; display: grid; gap: 10px; }
-.pwa-install-btn { width: 100%; }
+.login-hero { display: grid; justify-items: center; text-align: center; gap: 8px; }
+.login-hero h1 { font-size: 2rem; margin: 4px 0 0; letter-spacing: -0.04em; }
+.login-hero p { margin: 0; font-size: 0.94rem; }
+.login-mark {
+  width: 58px; height: 58px; position: relative; flex: 0 0 58px; border: 1px solid #2a2a2a;
+  border-radius: 16px; background: linear-gradient(180deg, #171717 0%, #0b0b0b 100%);
+  display: grid; place-items: center; color: #f5f5f5;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.login-mark svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.login-actions { width: 100%; }
+.google-cta-btn {
+  width: 100%; min-height: 50px; border-radius: 14px; border: 0; background: #ffffff; color: #0a0a0a;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 0.96rem; font-weight: 760; letter-spacing: -0.01em;
+}
+.google-cta-btn:hover { background: #efefef; }
+.login-text-btn {
+  width: 100%; min-height: 36px; border: 0; background: transparent; color: var(--muted);
+  font-size: 0.85rem; font-weight: 600; padding: 6px 10px; border-radius: 10px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.login-text-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.pwa-install-wrap { margin-top: 0; display: grid; gap: 10px; }
 .remembered-account-btn {
-  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
-  border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2);
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+  border: 1px solid #2b2b2b; border-radius: 14px; background: #111111;
   color: var(--text); text-align: left;
   transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
 }
-.remembered-account-btn:hover { border-color: #555; background: #181818; }
+.remembered-account-btn:hover { border-color: #4a4a4a; background: #181818; }
 .remembered-account-btn:active { transform: scale(0.98); }
 .remembered-account-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .remembered-avatar {
-  width: 38px; height: 38px; border-radius: 50%; flex: 0 0 38px;
-  background: #f3f3f3; color: #090909; font-weight: 800; font-size: 0.95rem;
+  width: 40px; height: 40px; border-radius: 50%; flex: 0 0 40px;
+  background: #f5f5f5; color: #0a0a0a; font-weight: 800; font-size: 0.95rem;
   display: grid; place-items: center;
 }
 .remembered-meta { display: grid; gap: 2px; min-width: 0; flex: 1; }
@@ -85,9 +99,10 @@
 .remembered-chevron { color: var(--muted); font-size: 1.25rem; line-height: 1; }
 .pwa-ios-guide {
   margin: 0; padding: 13px 14px; list-style: none; display: grid; gap: 8px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  color: #d8d8d8; font-size: 0.84rem; line-height: 1.45;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  color: #d8d8d8; font-size: 0.83rem; line-height: 1.45;
 }
+.login-version { margin: 4px 0 0; text-align: center; font-size: 0.74rem; color: #525252; letter-spacing: 0.02em; }
 
 /* Responsive Layout */
 @media (min-width: 640px) {
