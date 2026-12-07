@@ -58,6 +58,7 @@ Imports must flow strictly downwards:
 - **Boş ve Yönlendirici Başlangıç:** Çok adımlı seçim ekranları (ör. satır aralığı) otomatik tümünü seçmez; boş başlar, canlı adım yönlendirmesi (`1. Adım → 2. Adım → ✓`) ile ilerletir ve seçim tamamlanmadan `Devam Et` pasif kalır.
 - **Sıfır Teknik Jargon:** Teknik Google Drive/Sheets terimleri (`Düzenleyen`, `Görüntüleyici`, `Paylaş`, `A1:Z200`, `matris`, `metadata`, `sync`) yerine gündelik Türkçe kullan (`Yoklama Alabilir`, `Sadece İzleyebilir`, `Hocayı Ekle`, `Satır X → Y`).
 - **iOS Ayarlar Şıklığı:** Ana ekranlarda açık form/input yığını bulundurma; gruplanmış liste satırları (`›`), sade iOS toggle switch’ler, bol nefes alan boşluk, yumuşak köşeler (`12px–16px`) ve sade Dark Mode yüzeyler kullan.
+- **Evrensel Floating Topbar & Tek Geri Kuralı:** Üst bar iki ayrık cam kapsülden oluşur: sol kapsül ana ekranda logo + `eYoklama`, herhangi bir alt ekranda `<` + aktif ekran/ders adını gösterir; sağ kapsül her zaman 3 ikonlu ana menüyü (`Yoklamalar`, `Çıktı Al`, `Ayarlar`) taşır. Tüm geri dönüşler tek kaynaklı olarak `src/app/top-bar.ts` üzerinden yönetilir; alt ekranların içine dağınık `← Geri` butonları eklenmez.
 
 ---
 

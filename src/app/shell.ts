@@ -3,8 +3,9 @@
  * Thin Operator & Reporting Architecture (3 screens: classes, history, settings)
  */
 
-import type { FeatureContext, TabName } from '../data/models/types';
+import { getOfflineAttendanceQueue, type FeatureContext, type TabName } from '../data/index';
 import { toast } from '../shared/toast';
+import { updateOfflineAppBadge } from '../shared/web-apis';
 import { handleGoogleSignIn, handlePwaInstallClick, logout, renderLoginMode } from '../features/auth/auth-view';
 import {
   handleTakeAndRosterAction,
@@ -78,7 +79,9 @@ export function initEventDelegation(context: FeatureContext): void {
   });
   window.addEventListener('online', () => {
     toast('İnternet bağlantısı yeniden kuruldu.');
-    void flushOfflineAttendanceQueue(context);
+    void flushOfflineAttendanceQueue(context).finally(() => {
+      updateOfflineAppBadge(getOfflineAttendanceQueue().length);
+    });
   });
 
   document.addEventListener('click', async (event: MouseEvent) => {

@@ -46,6 +46,22 @@ export function resetSharingViewState(): void {
   sharingState = createInitialState();
 }
 
+export function getSharingStep(): TeacherSubStep {
+  return sharingState.step;
+}
+
+export function stepBackSharingView(): boolean {
+  if (sharingState.step === 'enter-email') {
+    sharingState.step = 'pick-role';
+    return true;
+  }
+  if (sharingState.step === 'pick-role') {
+    sharingState.step = 'list';
+    return true;
+  }
+  return false;
+}
+
 export async function openTeachersSubView(
   fileId: string,
   context: FeatureContext
@@ -81,12 +97,7 @@ export function renderTeachersSubViewHtml(_fileId: string): string {
   if (sharingState.step === 'pick-role') {
     return `
       <div class="stack" style="gap:16px">
-        <div class="row between">
-          <button type="button" class="btn secondary small" data-action="settings-teacher-back">
-            ← Geri
-          </button>
-          <span class="tiny muted tabular-nums" style="font-weight:750">Adım 1 / 2</span>
-        </div>
+        <span class="tiny muted tabular-nums" style="font-weight:750">Adım 1 / 2</span>
 
         <h2 class="wizard-hero-question" style="margin:0">Bu hoca ne yapabilsin?</h2>
 
@@ -124,12 +135,7 @@ export function renderTeachersSubViewHtml(_fileId: string): string {
   if (sharingState.step === 'enter-email') {
     return `
       <div class="stack" style="gap:16px">
-        <div class="row between">
-          <button type="button" class="btn secondary small" data-action="settings-teacher-back">
-            ← Geri
-          </button>
-          <span class="tiny muted tabular-nums" style="font-weight:750">Adım 2 / 2</span>
-        </div>
+        <span class="tiny muted tabular-nums" style="font-weight:750">Adım 2 / 2</span>
 
         <div class="stack" style="gap:6px">
           <h2 class="wizard-hero-question" style="margin:0">Hocanın Google e-posta adresini yaz</h2>
@@ -190,13 +196,6 @@ export function renderTeachersSubViewHtml(_fileId: string): string {
 
   return `
     <div class="stack" style="gap:16px">
-      <div class="row between">
-        <button type="button" class="btn secondary small" data-action="settings-back-main">
-          ← Ayarlar
-        </button>
-        <h2 style="margin:0;font-size:1.05rem;font-weight:800">Hocalar ve Erişim</h2>
-      </div>
-
       ${sharingState.errorMsg ? `<div class="notice error" role="alert">${escapeHtml(sharingState.errorMsg)}</div>` : ''}
 
       ${listBodyHtml}

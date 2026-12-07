@@ -16,18 +16,20 @@ import {
   trashDriveFile
 } from '../../data/index';
 import { type PrefGuideKey, renderPrefGuideModalHtml } from '../../shared/pref-guides';
-import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 import {
   renderAdvancedSubViewHtml,
   renderDeleteConfirmSubViewHtml,
+  renderMainSettingsHtml,
   renderNotebookDetailSubViewHtml
 } from './settings-subviews';
 import {
+  getSharingStep,
   handleSharingAction,
   openTeachersSubView,
   renderTeachersSubViewHtml,
-  resetSharingViewState
+  resetSharingViewState,
+  stepBackSharingView
 } from './sharing-view';
 
 type SettingsSubView = 'main' | 'notebook-detail' | 'teachers' | 'advanced' | 'delete-confirm';
@@ -45,6 +47,46 @@ export function resetSharingState(): void {
   sortDraft = null;
   isTrashing = false;
   activeHelpGuide = null;
+}
+
+export function getSettingsTopBarTitle(context: FeatureContext): string {
+  const state = context.getState();
+  const notebooks = state.classes.notebooks || [];
+  const targetId = inspectedNotebookId || state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+  const targetNb = notebooks.find((n) => n.fileId === targetId);
+  const cleanName = targetNb ? targetNb.name.replace(/^eYoklama\s*[—-]\s*/i, '') : 'Defter';
+
+  if (subView === 'notebook-detail') return cleanName;
+  if (subView === 'teachers') return getSharingStep() === 'list' ? 'Hocalar ve Erişim' : 'Hoca Ekle';
+  if (subView === 'advanced') return 'Gelişmiş Ayarlar';
+  if (subView === 'delete-confirm') return targetNb?.ownedByMe ? 'Defteri Sil' : 'Listemden Kaldır';
+  return 'Ayarlar';
+}
+
+export function navigateSettingsBack(context: FeatureContext): boolean {
+  if (isTrashing) return true;
+  if (activeHelpGuide) {
+    activeHelpGuide = null;
+    void context.refresh();
+    return true;
+  }
+  if (subView === 'teachers') {
+    if (!stepBackSharingView()) subView = 'notebook-detail';
+    void context.refresh();
+    return true;
+  }
+  if (subView === 'advanced' || subView === 'delete-confirm') {
+    subView = 'notebook-detail';
+    void context.refresh();
+    return true;
+  }
+  if (subView === 'notebook-detail') {
+    inspectedNotebookId = '';
+    subView = 'main';
+    void context.refresh();
+    return true;
+  }
+  return false;
 }
 
 const $ = (id: string): HTMLElement | null =>
@@ -69,75 +111,6 @@ function removeNotebookLocally(
     },
     history: { records: [], sessionDetailsCache: {}, groupIndex: {} }
   });
-}
-
-function renderMainSettingsHtml(
-  context: FeatureContext,
-  activeNotebookId: string,
-  notebooks: ConnectedNotebook[]
-): string {
-  const { displayName, email } = context.getState().session;
-
-  const accountHtml = `
-    <div class="stack" style="gap:6px">
-      <span class="ios-section-label">Hesabım</span>
-      <div class="ios-settings-group">
-        <div class="ios-settings-row">
-          <div class="ios-settings-copy">
-            <span class="ios-settings-title">${escapeHtml(displayName || 'Kullanıcı')}</span>
-            ${email ? `<span class="ios-settings-sub">${escapeHtml(email)}</span>` : ''}
-          </div>
-          <button type="button" class="btn danger small" data-action="settings-logout">
-            Çıkış Yap
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const notebookRowsHtml = notebooks
-    .map((nb) => {
-      const isActive = nb.fileId === activeNotebookId;
-      const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
-      const roleSub = nb.ownedByMe ? 'Senin defterin' : 'Paylaşılan defter';
-      return `
-        <button
-          type="button"
-          class="ios-list-row"
-          data-action="settings-open-notebook-detail"
-          data-file-id="${escapeHtml(nb.fileId)}"
-        >
-          <div class="ios-list-row-copy">
-            <span class="ios-list-row-title">${escapeHtml(label)}</span>
-            <span class="ios-list-row-sub">${roleSub}</span>
-          </div>
-          <div class="row" style="gap:8px;align-items:center">
-            ${isActive ? '<span class="ios-active-badge">Aktif ✓</span>' : ''}
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </div>
-        </button>
-      `;
-    })
-    .join('');
-
-  const notebooksHtml = `
-    <div class="stack" style="gap:6px">
-      <span class="ios-section-label">Yoklama Defterlerim</span>
-      <div class="ios-settings-group">
-        ${notebookRowsHtml || '<div class="ios-settings-row"><span class="muted tiny">Henüz bağlı defter yok.</span></div>'}
-        <button type="button" class="ios-list-row" data-action="open-create-wizard">
-          <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter Oluştur</span>
-          <span class="ios-chevron" aria-hidden="true">›</span>
-        </button>
-        <button type="button" class="ios-list-row" data-action="connect-shared-notebook">
-          <span class="ios-list-row-title">Bir Deftere Hoca Olarak Katıl</span>
-          <span class="ios-chevron" aria-hidden="true">›</span>
-        </button>
-      </div>
-    </div>
-  `;
-
-  return `<div class="stack" style="gap:20px">${accountHtml}${notebooksHtml}</div>`;
 }
 
 export function renderSettingsView(context: FeatureContext): void {
@@ -167,7 +140,8 @@ export function renderSettingsView(context: FeatureContext): void {
   } else {
     subView = 'main';
     inspectedNotebookId = '';
-    page.innerHTML = renderMainSettingsHtml(context, activeNotebookId, notebooks);
+    const { displayName, email } = state.session;
+    page.innerHTML = renderMainSettingsHtml(displayName, email, activeNotebookId, notebooks);
   }
   if (activeHelpGuide) {
     page.innerHTML += renderPrefGuideModalHtml(activeHelpGuide);

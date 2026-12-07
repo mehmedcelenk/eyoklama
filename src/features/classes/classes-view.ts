@@ -26,6 +26,7 @@ export {
   activateAndLoadNotebook
 } from './setup-wizard';
 export { handleClassesWizardAction } from './wizard-actions';
+export { moveWizardBack } from './wizard-back';
 export {
   getTakeAttendanceState,
   resetTakeAttendanceState,

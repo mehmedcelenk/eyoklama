@@ -6,6 +6,7 @@
 import type { FeatureContext, AttendanceRecord } from '../../data/models/types';
 import { dayKey } from '../../shared/date';
 import { toast } from '../../shared/toast';
+import { shareOrCopyText } from '../../shared/web-apis';
 
 /**
  * Copies a single attendance session summary to the system clipboard.
@@ -53,14 +54,16 @@ export async function copySingleAttendance(
       text += '\n' + lines.join('\n');
     }
 
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-    }
+    const outcome = await shareOrCopyText({
+      title: `${r.attendance.listName} · ${date}`,
+      text
+    });
+    if (outcome === 'cancelled') return;
     if (btn) {
       btn.classList.add('copied');
       setTimeout(() => btn.classList.remove('copied'), 650);
     }
-    toast('Yoklama kopyalandı.');
+    toast(outcome === 'shared' ? 'Yoklama paylaşıldı.' : 'Yoklama kopyalandı.');
   } catch (e: unknown) {
     const err = e as { message?: string };
     toast(err.message || 'Kopyalanamadı.');

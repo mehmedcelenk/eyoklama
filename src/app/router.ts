@@ -4,6 +4,7 @@
  */
 
 import type { TabName } from '../data/models/types';
+import { runViewTransition } from '../shared/web-apis';
 import { setState } from './store';
 
 const $ = (id: string): HTMLElement | null =>
@@ -27,16 +28,20 @@ export function navigate(tab: TabName): void {
 
   if (typeof document === 'undefined') return;
 
-  document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
-  $(`${tab}Page`)?.classList.remove('hidden');
+  const applyNavigation = (): void => {
+    document.querySelectorAll('.page').forEach((x) => x.classList.add('hidden'));
+    $(`${tab}Page`)?.classList.remove('hidden');
 
-  if (typeof window !== 'undefined') {
-    window.scrollTo(0, 0);
-  }
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
 
-  if (renderCallback) {
-    renderCallback(tab);
-  }
+    if (renderCallback) {
+      renderCallback(tab);
+    }
+  };
+
+  runViewTransition(applyNavigation, `${tab}Page`);
 }
 
 export const router = {

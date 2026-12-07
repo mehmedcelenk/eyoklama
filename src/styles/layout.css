@@ -7,37 +7,73 @@
 /* Main Container & Layout Primitives */
 .app {
   width: min(720px, 100%); margin: auto;
-  padding: max(12px, env(safe-area-inset-top)) 12px max(40px, env(safe-area-inset-bottom));
+  padding: max(10px, env(safe-area-inset-top)) 12px max(40px, env(safe-area-inset-bottom));
+  overflow-x: clip;
 }
-.stack { display: grid; gap: 12px; }
-.row { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.page { min-width: 0; width: 100%; outline: none; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.stack > * { min-width: 0; }
+.row { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .between { justify-content: space-between; }
-.grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 8px; min-width: 0; }
 .page-title { font-size: 1.65rem; letter-spacing: -0.045em; margin: 6px 0 14px; text-transform: uppercase; }
 
-/* Top Bar Styling */
+/* Floating Dual-Capsule Top Bar */
 .top-nav {
-  position: sticky; top: 0; z-index: 80; display: flex; align-items: center;
-  justify-content: space-between; gap: 8px; padding: 8px 12px; min-height: 50px;
-  background: rgba(0, 0, 0, 0.96); backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--line); margin-bottom: 18px;
+  position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 80;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 2px 0; margin-bottom: 16px; background: transparent; pointer-events: none;
+  view-transition-name: top-nav;
 }
-.top-nav-brand { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; min-height: 34px; min-width: 0; }
-.login-mark.small { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; }
-.login-mark.small svg { width: 17px; height: 17px; }
-.brand-title { font-weight: 800; font-size: 0.95rem; color: var(--text); letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-nav-actions, .top-nav-right { display: flex; align-items: center; gap: 4px; }
+.top-capsule {
+  pointer-events: auto; display: inline-flex; align-items: center; height: 46px;
+  border-radius: 16px; background: var(--capsule-bg);
+  backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--capsule-border); box-shadow: var(--capsule-shadow);
+}
+.top-nav-brand {
+  gap: 8px; padding: 0 14px 0 7px; cursor: pointer; user-select: none;
+  min-width: 0; max-width: calc(100% - 134px);
+  transition: transform 150ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+}
+.top-nav-brand:active { transform: scale(0.97); }
+.top-nav-brand.is-subscreen { padding-left: 5px; }
+.login-mark.small { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; }
+.login-mark.small svg { width: 16px; height: 16px; }
+.top-back-btn {
+  width: 34px; height: 34px; flex: 0 0 34px; border: 0; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06); color: var(--text);
+  display: grid; place-items: center; padding: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.top-back-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.brand-title {
+  font-weight: 780; font-size: 0.94rem; color: var(--text); letter-spacing: -0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.top-nav-actions { gap: 2px; padding: 4px; flex: 0 0 auto; }
 
 .top-icon-btn {
-  position: relative; width: 38px; height: 38px; border: none !important;
-  background: transparent !important; color: #a3a3a3; border-radius: 9px;
-  display: grid; place-items: center; cursor: pointer; padding: 0;
-  transition: color 0.15s ease, background 0.15s ease; box-shadow: none !important;
+  position: relative; width: 38px; height: 38px; border: 0 !important;
+  background: transparent !important; color: #8e8e93; border-radius: 12px;
+  display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: none !important;
+  transition: color 150ms ease, background-color 150ms ease, transform 140ms var(--ease-out);
 }
-.top-icon-btn:hover, .top-icon-btn:active { color: #ffffff; background: rgba(255, 255, 255, 0.08) !important; }
+.top-icon-btn:active { transform: scale(0.94); }
+.top-icon-btn.active { color: #ffffff; background: rgba(255, 255, 255, 0.13) !important; }
+@media (hover: hover) and (pointer: fine) {
+  .top-icon-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08) !important; }
+  .top-nav-brand:hover { border-color: rgba(255, 255, 255, 0.2); }
+}
 .top-icon-btn.danger:hover, .top-icon-btn.danger:active { color: var(--red) !important; background: var(--redbg) !important; }
-.top-icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.top-icon-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .top-icon-btn .badge-count { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; font-size: 0.62rem; padding: 0 4px; margin-left: 0; }
+
+/* View Transitions (Progressive Enhancement + Reduced Motion) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 
 /* Bottom Navigation (Legacy / Fallback) */
 .bottom-nav { display: none !important; }

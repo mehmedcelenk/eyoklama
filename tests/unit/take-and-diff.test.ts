@@ -136,7 +136,7 @@ describe('3-Second Attendance Tap Cycle, Safety Guards & Offline Queue (take-att
     expect(html).toContain('Ayşe Yılmaz');
     expect(html).not.toContain('Eski Pasif Öğrenci');
     expect(html).not.toContain('data-action="submit-take-attendance"');
-    expect(html).toContain('Görüntüleyici (Salt-Okunur)');
+    expect(html).toContain('Sadece İzleyebilir');
   });
 
   it('enforces 3-minute duplicate save guard and displays post-save mini bar after save', async () => {

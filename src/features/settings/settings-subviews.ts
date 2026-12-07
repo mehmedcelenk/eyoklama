@@ -7,13 +7,75 @@
 import type { ConnectedNotebook, StudentSortMode } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
 
+/** Renders main iOS-style Settings screen (Hesabım + Yoklama Defterlerim). */
+export function renderMainSettingsHtml(
+  displayName: string,
+  email: string,
+  activeNotebookId: string,
+  notebooks: ConnectedNotebook[]
+): string {
+  const accountHtml = `
+    <div class="stack" style="gap:6px">
+      <span class="ios-section-label">Hesabım</span>
+      <div class="ios-settings-group">
+        <div class="ios-settings-row">
+          <div class="ios-settings-copy">
+            <span class="ios-settings-title">${escapeHtml(displayName || 'Kullanıcı')}</span>
+            ${email ? `<span class="ios-settings-sub">${escapeHtml(email)}</span>` : ''}
+          </div>
+          <button type="button" class="btn danger small" data-action="settings-logout">Çıkış Yap</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const notebookRowsHtml = notebooks
+    .map((nb) => {
+      const isActive = nb.fileId === activeNotebookId;
+      const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+      const roleSub = nb.ownedByMe ? 'Senin defterin' : 'Paylaşılan defter';
+      return `
+        <button type="button" class="ios-list-row" data-action="settings-open-notebook-detail" data-file-id="${escapeHtml(nb.fileId)}">
+          <div class="ios-list-row-copy">
+            <span class="ios-list-row-title">${escapeHtml(label)}</span>
+            <span class="ios-list-row-sub">${roleSub}</span>
+          </div>
+          <div class="row" style="gap:8px;align-items:center">
+            ${isActive ? '<span class="ios-active-badge">Aktif ✓</span>' : ''}
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="stack" style="gap:20px">
+      ${accountHtml}
+      <div class="stack" style="gap:6px">
+        <span class="ios-section-label">Yoklama Defterlerim</span>
+        <div class="ios-settings-group">
+          ${notebookRowsHtml || '<div class="ios-settings-row"><span class="muted tiny">Henüz bağlı defter yok.</span></div>'}
+          <button type="button" class="ios-list-row" data-action="open-create-wizard">
+            <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter Oluştur</span>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="ios-list-row" data-action="connect-shared-notebook">
+            <span class="ios-list-row-title">Bir Deftere Hoca Olarak Katıl</span>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /** Renders drill-down settings screen for a single clicked notebook. */
 export function renderNotebookDetailSubViewHtml(
   notebook: ConnectedNotebook,
   isActive: boolean,
   isOwner: boolean
 ): string {
-  const cleanName = notebook.name.replace(/^eYoklama\s*[—-]\s*/i, '');
   const fid = escapeHtml(notebook.fileId);
 
   const activeRowHtml = isActive
@@ -60,13 +122,6 @@ export function renderNotebookDetailSubViewHtml(
 
   return `
     <div class="stack" style="gap:16px">
-      <div class="row between">
-        <button type="button" class="btn secondary small" data-action="settings-back-main">
-          ← Ayarlar
-        </button>
-        <h2 style="margin:0;font-size:1.05rem;font-weight:800">${escapeHtml(cleanName)}</h2>
-      </div>
-
       <div class="ios-settings-group">
         ${activeRowHtml}
         <a
@@ -104,13 +159,6 @@ export function renderAdvancedSubViewHtml(
 
   return `
     <div class="stack" style="gap:16px">
-      <div class="row between">
-        <button type="button" class="btn secondary small" data-action="settings-back-detail">
-          ← Geri
-        </button>
-        <h2 style="margin:0;font-size:1.05rem;font-weight:800">Gelişmiş Ayarlar</h2>
-      </div>
-
       <div class="ios-settings-group">
         <div class="ios-settings-row-stack">
           <div class="row between" style="gap:8px">
@@ -219,13 +267,6 @@ export function renderDeleteConfirmSubViewHtml(
   if (!isOwner) {
     return `
       <div class="stack" style="gap:16px">
-        <div class="row between">
-          <button type="button" class="btn secondary small" data-action="settings-back-detail">
-            ← Geri
-          </button>
-          <h2 style="margin:0;font-size:1.05rem;font-weight:800">Listemden Kaldır</h2>
-        </div>
-
         <div class="ios-preview-card">
           <strong>${escapeHtml(cleanName)}</strong>
           <span class="muted tiny">
@@ -247,13 +288,6 @@ export function renderDeleteConfirmSubViewHtml(
 
   return `
     <div class="stack" style="gap:16px">
-      <div class="row between">
-        <button type="button" class="btn secondary small" data-action="settings-back-detail" ${isBusy ? 'disabled' : ''}>
-          ← Geri
-        </button>
-        <h2 style="margin:0;font-size:1.05rem;font-weight:800">Bu Defteri Kaldır / Sil</h2>
-      </div>
-
       <div class="ios-preview-card">
         <strong>${escapeHtml(cleanName)}</strong>
         <span class="muted tiny">

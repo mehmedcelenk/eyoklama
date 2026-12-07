@@ -1,29 +1,42 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getPageTitle, updateTopBar, initTopBarEvents } from '../../src/app/top-bar';
 import { getWizardState, resetWizardState } from '../../src/features/classes/setup-wizard';
-import type { AppState, FeatureContext } from '../../src/data/models/types';
+import { openTakeAttendanceForGroup, resetTakeAttendanceState } from '../../src/features/classes/take-attendance';
+import { resetSharingState } from '../../src/features/settings/settings-view';
+import type { AppState, FeatureContext, NotebookGroup } from '../../src/data/models/types';
 
-describe('Top Bar Branding & 3-Tab Navigation', () => {
+describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
   let mockState: AppState;
   let mockContext: FeatureContext;
 
+  const sampleGroup: NotebookGroup = {
+    yoklamaId: 'grp-1',
+    sheetId: 10,
+    name: '9-A Matematik',
+    students: [{ studentNo: '101', fullName: 'Ali Yılmaz', status: 'aktif' }],
+    sessionHeaders: [],
+    sessionColumns: []
+  };
+
   beforeEach(() => {
     resetWizardState();
+    resetTakeAttendanceState();
+    resetSharingState();
     document.body.innerHTML = `
-      <div id="topBrandBtn" class="top-nav-brand">
+      <div id="topBrandBtn" class="top-capsule top-nav-brand">
         <div id="topBrandLogo" class="login-mark small">
           <svg></svg>
         </div>
-        <button id="topBackBtn" class="icon-btn ghost hidden">
+        <button id="topBackBtn" class="top-back-btn hidden">
           <svg></svg>
         </button>
         <span class="brand-title">Initial Brand</span>
       </div>
-      <div id="topNavActions" class="top-nav-actions">
+      <nav id="topNavActions" class="top-capsule top-nav-actions">
         <button id="topClassesBtn"></button>
         <button id="topHistoryBtn"></button>
         <button id="topSettingsBtn"></button>
-      </div>
+      </nav>
     `;
 
     mockState = {
@@ -36,7 +49,8 @@ describe('Top Bar Branding & 3-Tab Navigation', () => {
       },
       classes: {
         lists: [],
-          isLoading: false
+        groups: [sampleGroup],
+        isLoading: false
       },
       history: {
         records: [],
@@ -71,7 +85,7 @@ describe('Top Bar Branding & 3-Tab Navigation', () => {
   });
 
   describe('updateTopBar DOM behavior', () => {
-    it('shows logo and eYoklama title on classes home page', () => {
+    it('shows logo and eYoklama title on classes home page with right capsule visible', () => {
       mockState.session.currentTab = 'classes';
       updateTopBar(mockContext);
 
@@ -82,25 +96,38 @@ describe('Top Bar Branding & 3-Tab Navigation', () => {
       expect(document.getElementById('topClassesBtn')?.classList.contains('active')).toBe(true);
     });
 
-    it('shows a settings back action while the wizard is open', () => {
+    it('shows < icon and class name while taking attendance and returns on click', () => {
+      openTakeAttendanceForGroup(sampleGroup);
+      updateTopBar(mockContext);
+
+      expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
+      expect(document.querySelector('.brand-title')?.textContent).toBe('9-A Matematik');
+
+      initTopBarEvents(mockContext);
+      document.getElementById('topBackBtn')?.click();
+      expect(mockContext.refresh).toHaveBeenCalled();
+    });
+
+    it('shows Kurulum title and universal back while the wizard is open', () => {
       getWizardState().isOpen = true;
       updateTopBar(mockContext);
-      expect(document.querySelector('.brand-title')?.textContent).toBe('Ayarlar');
+      expect(document.querySelector('.brand-title')?.textContent).toBe('Kurulum');
       expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
-      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(false);
       initTopBarEvents(mockContext);
       document.getElementById('topBackBtn')?.click();
       expect(mockContext.navigate).toHaveBeenCalledWith('settings');
       expect(getWizardState().isOpen).toBe(false);
     });
 
-    it('hides logo and displays Ayarlar on settings page', () => {
+    it('hides logo and displays Ayarlar on settings page while keeping 3-icon capsule visible', () => {
       mockState.session.currentTab = 'settings';
       updateTopBar(mockContext);
 
       expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(true);
       expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
-      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(false);
       expect(document.querySelector('.brand-title')?.textContent).toBe('Ayarlar');
     });
   });
@@ -109,17 +136,15 @@ describe('Top Bar Branding & 3-Tab Navigation', () => {
     it('navigates between classes, history, and settings tabs', () => {
       initTopBarEvents(mockContext);
 
-      document.getElementById('topBrandBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('classes');
-
-      document.getElementById('topBackBtn')?.click();
-      expect(mockContext.navigate).toHaveBeenCalledWith('classes');
-
       document.getElementById('topHistoryBtn')?.click();
       expect(mockContext.navigate).toHaveBeenCalledWith('history');
 
       document.getElementById('topSettingsBtn')?.click();
       expect(mockContext.navigate).toHaveBeenCalledWith('settings');
+
+      mockState.session.currentTab = 'settings';
+      document.getElementById('topBackBtn')?.click();
+      expect(mockContext.navigate).toHaveBeenCalledWith('classes');
     });
   });
 });

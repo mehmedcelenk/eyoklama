@@ -174,7 +174,7 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     // Drill-down on notebook click opens its dedicated settings sub-screen
     await handleSettingsAction('settings-open-notebook-detail', { fileId: 'nb-1' }, document.createElement('button'), context);
     const detailHtml = document.getElementById('settingsPage')?.innerHTML || '';
-    expect(detailHtml).toContain('← Ayarlar');
+    expect(detailHtml).not.toContain('← Ayarlar');
     expect(detailHtml).toContain('Aktif Defter ✓');
     expect(detailHtml).toContain('Google Sheet’te Aç');
     expect(detailHtml).toContain('+ Bu Deftere Yeni Yoklama Ekle');

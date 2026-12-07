@@ -71,12 +71,12 @@
       </ol>
     </div>
 
-    <p class="login-version">v4.2</p>
+    <p class="login-version">v4.3</p>
   </section>
 
   <section id="appView" class="hidden">
     <header id="topNav" class="top-nav">
-      <div id="topBrandBtn" class="top-nav-brand">
+      <div id="topBrandBtn" class="top-capsule top-nav-brand" role="button" tabindex="0" aria-label="eYoklama">
         <div id="topBrandLogo" class="login-mark small" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <circle cx="9.2" cy="7.5" r="3.6" fill="currentColor" stroke="none"/>
@@ -85,38 +85,36 @@
             <path d="M12.4 9.1l2.8 2.9 6.3-6.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <button id="topBackBtn" type="button" class="icon-btn ghost hidden" aria-label="Geri" title="Geri">
-          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        <button id="topBackBtn" type="button" class="top-back-btn hidden" aria-label="Geri" title="Geri">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <span class="brand-title">eYoklama</span>
       </div>
-      <div class="top-nav-right">
-        <div id="topNavActions" class="top-nav-actions">
-          <button id="topClassesBtn" type="button" class="top-icon-btn active" title="Yoklamalar" aria-label="Yoklamalar">
-            <svg viewBox="0 0 24 24">
-              <rect x="4" y="3" width="16" height="18" rx="2.5"/>
-              <line x1="8" y1="8.5" x2="16" y2="8.5"/>
-              <line x1="8" y1="12.5" x2="16" y2="12.5"/>
-              <line x1="8" y1="16.5" x2="13" y2="16.5"/>
-            </svg>
-          </button>
-          <button id="topHistoryBtn" type="button" class="top-icon-btn" title="Çıktı Al" aria-label="Çıktı Al">
-            <svg viewBox="0 0 24 24">
-              <polyline points="6 9 6 3 18 3 18 9"/>
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-              <rect x="6" y="14" width="12" height="7" rx="1"/>
-            </svg>
-          </button>
-          <button id="topSettingsBtn" type="button" class="top-icon-btn" title="Ayarlar" aria-label="Ayarlar">
-            <svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
-      </div>
+      <nav id="topNavActions" class="top-capsule top-nav-actions" aria-label="Ana menü">
+        <button id="topClassesBtn" type="button" class="top-icon-btn active" title="Yoklamalar" aria-label="Yoklamalar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="2.5"/>
+            <line x1="8" y1="8.5" x2="16" y2="8.5"/>
+            <line x1="8" y1="12.5" x2="16" y2="12.5"/>
+            <line x1="8" y1="16.5" x2="13" y2="16.5"/>
+          </svg>
+        </button>
+        <button id="topHistoryBtn" type="button" class="top-icon-btn" title="Çıktı Al" aria-label="Çıktı Al">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="6 9 6 3 18 3 18 9"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="7" rx="1"/>
+          </svg>
+        </button>
+        <button id="topSettingsBtn" type="button" class="top-icon-btn" title="Ayarlar" aria-label="Ayarlar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </nav>
     </header>
 
-    <section id="classesPage" class="page"></section>
-    <section id="historyPage" class="page hidden"></section>
-    <section id="settingsPage" class="page hidden"></section>
+    <section id="classesPage" class="page" tabindex="-1"></section>
+    <section id="historyPage" class="page hidden" tabindex="-1"></section>
+    <section id="settingsPage" class="page hidden" tabindex="-1"></section>
   </section>
 </main>
 

@@ -42,14 +42,9 @@ export function renderStep5ReadyHtml(state: SetupWizardState): string {
             enterkeyhint="next"
           />
         </div>
-        <div class="stack" style="gap:10px">
-          <button type="button" class="btn wizard-primary-cta" data-action="wizard-ready-submit-email">
-            Devam Et
-          </button>
-          <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-ready-back">
-            ← Geri
-          </button>
-        </div>
+        <button type="button" class="btn wizard-primary-cta" data-action="wizard-ready-submit-email">
+          Devam Et
+        </button>
       </div>
     `;
   }
@@ -84,9 +79,6 @@ export function renderStep5ReadyHtml(state: SetupWizardState): string {
             <span class="ios-chevron" aria-hidden="true">›</span>
           </button>
         </div>
-        <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-ready-back">
-          ← Geri
-        </button>
       </div>
     `;
   }
@@ -100,19 +92,14 @@ export function renderStep5ReadyHtml(state: SetupWizardState): string {
           <strong>${escapeHtml(state.shareEmailDraft)}</strong>
           <span class="muted tiny">${roleLabel}</span>
         </div>
-        <div class="stack" style="gap:10px">
-          <button
-            type="button"
-            class="btn wizard-primary-cta ${state.isBusy ? 'loading' : ''}"
-            data-action="wizard-ready-confirm-add"
-            ${state.isBusy ? 'disabled' : ''}
-          >
-            ${state.isBusy ? 'Ekleniyor…' : 'Hocayı Ekle ✓'}
-          </button>
-          <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-ready-back" ${state.isBusy ? 'disabled' : ''}>
-            ← Geri
-          </button>
-        </div>
+        <button
+          type="button"
+          class="btn wizard-primary-cta ${state.isBusy ? 'loading' : ''}"
+          data-action="wizard-ready-confirm-add"
+          ${state.isBusy ? 'disabled' : ''}
+        >
+          ${state.isBusy ? 'Ekleniyor…' : 'Hocayı Ekle ✓'}
+        </button>
       </div>
     `;
   }

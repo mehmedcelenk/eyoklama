@@ -4,13 +4,8 @@ import type { SetupWizardState } from './wizard-manual-view';
 export const GOOGLE_SHEETS_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:0 0 18px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="#0F9D58"/><path d="M14 2v6h6l-6-6z" fill="#87CEAC"/><path d="M7.5 11.5h9v1.4h-9zm0 2.6h9v1.4h-9zm0 2.6h9v1.4h-9zM10.8 11.5h1.4v6.6h-1.4z" fill="#fff"/></svg>`;
 
 export function renderWizardTopBar(state: SetupWizardState): string {
-  const isFirstStep = (state.step === 1 && state.step1Phase === 'intro') ||
-    (Boolean(state.appendToNotebookId) && state.step === 2);
   const isReady = state.path === 'pathA' ? state.step >= 15 : state.path === 'pathB' && state.step >= 6;
-  return `<div class="row between">
-    ${isFirstStep || isReady ? '<span></span>' : `<button type="button" class="btn secondary small" data-action="wizard-prev-step" ${state.isBusy ? 'disabled' : ''}>← Geri</button>`}
-    <span class="tiny muted">${state.path === 'pathA' && state.step >= 15 ? 'Tamamlandı ✓' : 'Kurulum'}</span>
-  </div>`;
+  return isReady ? `<div class="row" style="justify-content:flex-end"><span class="tiny muted">Tamamlandı ✓</span></div>` : '';
 }
 
 /** Step 1: 2-Phase Interactive Mini Sheet Intro -> Glowing Notebook Title Input */

@@ -1,13 +1,62 @@
 /**
- * Top Navigation Bar Controller (3-Tab Architecture)
- * Thin Operator & Reporting Architecture
+ * Floating Dual-Capsule Top Navigation Bar & Universal Back Controller
+ * - Left capsule: Logo + "eYoklama" on home list; "<" + active screen/class name on any sub-screen.
+ * - Right capsule: 3-icon navigation group (Yoklamalar, Çıktı Al, Ayarlar).
+ * - Single source of truth for back navigation across all views.
  */
 
 import type { AppState, FeatureContext, TabName } from '../data/models/types';
-import { getWizardState, resetWizardState } from '../features/classes/classes-view';
+import {
+  getRosterUpdateState,
+  getTakeAttendanceState,
+  getWizardState,
+  moveWizardBack,
+  resetRosterUpdateState,
+  resetTakeAttendanceState,
+  resetWizardState
+} from '../features/classes/classes-view';
+import { getSettingsTopBarTitle, navigateSettingsBack } from '../features/settings/settings-view';
+import { releaseWakeLock } from '../shared/web-apis';
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
+
+function resolveTopBarModel(context: FeatureContext): {
+  isHome: boolean;
+  title: string;
+  backLabel: string;
+} {
+  const state = context.getState();
+  const tab = state.session.currentTab;
+
+  if (tab === 'classes') {
+    const wiz = getWizardState();
+    if (wiz.isOpen) {
+      const isReady = wiz.path === 'pathA' ? wiz.step >= 15 : wiz.path === 'pathB' && wiz.step >= 6;
+      return { isHome: false, title: isReady ? 'Hazır' : 'Kurulum', backLabel: 'Geri' };
+    }
+    const roster = getRosterUpdateState();
+    if (roster.isOpen) {
+      return { isHome: false, title: 'Liste Güncelle', backLabel: 'Geri' };
+    }
+    const take = getTakeAttendanceState();
+    if (take.isOpen) {
+      const grp = (state.classes.groups || []).find((g) => g.yoklamaId === take.yoklamaId);
+      return { isHome: false, title: grp?.name || 'Yoklama Al', backLabel: 'Sınıflara Dön' };
+    }
+    return { isHome: true, title: 'eYoklama', backLabel: 'Ana Sayfa' };
+  }
+
+  if (tab === 'settings') {
+    return { isHome: false, title: getSettingsTopBarTitle(context), backLabel: 'Geri' };
+  }
+
+  if (tab === 'history') {
+    return { isHome: false, title: 'Çıktı Al', backLabel: 'Ana Sayfaya Dön' };
+  }
+
+  return { isHome: true, title: 'eYoklama', backLabel: 'Ana Sayfa' };
+}
 
 /**
  * Returns human-readable page title according to active tab.
@@ -26,67 +75,142 @@ export function getPageTitle(tab: TabName, _state?: AppState): string {
 }
 
 /**
- * Updates top navigation bar brand/page title and active tab indicators.
+ * Updates floating dual-capsule top bar brand/subscreen title and active tab indicators.
  */
 export function updateTopBar(context: FeatureContext): void {
   if (typeof document === 'undefined') return;
 
   const state = context.getState();
   const currentTab = state.session.currentTab;
-  const isWizard = currentTab === 'classes' && getWizardState().isOpen;
-  const isHome = currentTab === 'classes' && !isWizard;
+  const { isHome, title, backLabel } = resolveTopBarModel(context);
 
   const logoEl = $('topBrandLogo') || document.querySelector('#topBrandBtn .login-mark');
-  if (logoEl) {
-    logoEl.classList.toggle('hidden', !isHome);
-  }
+  if (logoEl) logoEl.classList.toggle('hidden', !isHome);
 
   const backBtnEl = $('topBackBtn');
-  if (backBtnEl) {
-    backBtnEl.classList.toggle('hidden', isHome);
-  }
+  if (backBtnEl) backBtnEl.classList.toggle('hidden', isHome);
 
   const brandTitleEl = document.querySelector('.brand-title');
-  if (brandTitleEl) {
-    brandTitleEl.textContent = isWizard ? 'Ayarlar' : getPageTitle(currentTab, state);
-  }
+  if (brandTitleEl) brandTitleEl.textContent = title;
 
   const topBrandBtn = $('topBrandBtn');
   if (topBrandBtn) {
-    topBrandBtn.setAttribute('title', isWizard ? 'Ayarlara Dön' : isHome ? 'Ana Sayfa' : 'Ana Sayfaya Dön');
+    topBrandBtn.classList.toggle('is-subscreen', !isHome);
+    topBrandBtn.setAttribute('title', backLabel);
+    topBrandBtn.setAttribute('aria-label', isHome ? 'eYoklama' : `${backLabel} — ${title}`);
   }
 
-  const showGlobalActions = !isWizard && (currentTab === 'classes' || currentTab === 'history');
   const navActionsEl = $('topNavActions') || document.querySelector('.top-nav-actions');
-  if (navActionsEl) {
-    navActionsEl.classList.toggle('hidden', !showGlobalActions);
-  }
+  if (navActionsEl) navActionsEl.classList.remove('hidden');
 
   $('topClassesBtn')?.classList.toggle('active', currentTab === 'classes');
   $('topHistoryBtn')?.classList.toggle('active', currentTab === 'history');
   $('topSettingsBtn')?.classList.toggle('active', currentTab === 'settings');
 }
 
+function handleUniversalBack(context: FeatureContext): void {
+  const state = context.getState();
+  const tab = state.session.currentTab;
+
+  if (tab === 'classes') {
+    const wiz = getWizardState();
+    if (wiz.isOpen) {
+      if (wiz.isBusy) return;
+      if (wiz.readyPhase === 'confirm') {
+        wiz.readyPhase = 'role';
+        void context.refresh();
+        return;
+      }
+      if (wiz.readyPhase === 'role') {
+        wiz.readyPhase = 'email';
+        void context.refresh();
+        return;
+      }
+      if (wiz.readyPhase === 'email') {
+        wiz.readyPhase = 'ask';
+        void context.refresh();
+        return;
+      }
+      const isFirstStep =
+        (wiz.step === 1 && wiz.step1Phase === 'intro') ||
+        (Boolean(wiz.appendToNotebookId) && wiz.step === 2);
+      const isReady = wiz.path === 'pathA' ? wiz.step >= 15 : wiz.path === 'pathB' && wiz.step >= 6;
+      if (!isFirstStep && !isReady) {
+        moveWizardBack(wiz);
+        void context.refresh();
+        return;
+      }
+      resetWizardState(state.session.accessToken);
+      context.navigate('settings');
+      return;
+    }
+
+    const roster = getRosterUpdateState();
+    if (roster.isOpen) {
+      if (roster.isBusy) return;
+      resetRosterUpdateState();
+      context.navigate('settings');
+      return;
+    }
+
+    const take = getTakeAttendanceState();
+    if (take.isOpen) {
+      resetTakeAttendanceState();
+      releaseWakeLock();
+      void context.refresh();
+      return;
+    }
+
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  if (tab === 'settings') {
+    if (navigateSettingsBack(context)) return;
+    context.navigate('classes');
+    return;
+  }
+
+  context.navigate('classes');
+}
+
+function switchTopTab(target: TabName, context: FeatureContext): void {
+  const wiz = getWizardState();
+  if (wiz.isOpen) {
+    if (wiz.isBusy) return;
+    resetWizardState(context.getState().session.accessToken);
+  }
+  const roster = getRosterUpdateState();
+  if (roster.isOpen) {
+    if (roster.isBusy) return;
+    resetRosterUpdateState();
+  }
+  if (getTakeAttendanceState().isOpen) {
+    resetTakeAttendanceState();
+    releaseWakeLock();
+  }
+  context.navigate(target);
+}
+
 /**
- * Attaches event listeners for top navigation bar buttons.
+ * Attaches event listeners for floating top bar capsules.
  */
 export function initTopBarEvents(context: FeatureContext): void {
   if (typeof document === 'undefined') return;
 
-  const navigateBack = (): void => {
-    const wiz = getWizardState();
-    if (wiz.isOpen) {
-      if (wiz.isBusy) return;
-      resetWizardState(context.getState().session.accessToken);
-      context.navigate('settings');
-    } else context.navigate('classes');
-  };
-  $('topBrandBtn')?.addEventListener('click', navigateBack);
+  const brandEl = $('topBrandBtn');
+  brandEl?.addEventListener('click', () => handleUniversalBack(context));
+  brandEl?.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleUniversalBack(context);
+    }
+  });
   $('topBackBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    navigateBack();
+    handleUniversalBack(context);
   });
-  $('topClassesBtn')?.addEventListener('click', () => context.navigate('classes'));
-  $('topHistoryBtn')?.addEventListener('click', () => context.navigate('history'));
-  $('topSettingsBtn')?.addEventListener('click', () => context.navigate('settings'));
+  $('topClassesBtn')?.addEventListener('click', () => switchTopTab('classes', context));
+  $('topHistoryBtn')?.addEventListener('click', () => switchTopTab('history', context));
+  $('topSettingsBtn')?.addEventListener('click', () => switchTopTab('settings', context));
 }

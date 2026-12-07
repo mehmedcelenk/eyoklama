@@ -3,7 +3,13 @@
  * Thin Operator & Reporting Architecture — Phase 2D
  */
 
-import type { FeatureContext } from '../../data/index';
+import { type FeatureContext, getOfflineAttendanceQueue } from '../../data/index';
+import {
+  acquireWakeLock,
+  releaseWakeLock,
+  triggerHaptic,
+  updateOfflineAppBadge
+} from '../../shared/web-apis';
 import {
   addOneTimeStudentDirectly,
   applySelectedRosterDiff,
@@ -49,6 +55,7 @@ export async function handleTakeAndRosterAction(
     );
     if (grp) {
       openTakeAttendanceForGroup(grp);
+      acquireWakeLock();
       context.navigate('classes');
       await context.refresh();
     }
@@ -57,6 +64,7 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'close-take-attendance') {
     resetTakeAttendanceState();
+    releaseWakeLock();
     await context.refresh();
     return true;
   }
@@ -87,7 +95,8 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'tap-student-mark' && ds.studentNo) {
     syncTakeInputsFromDom();
-    cycleStudentAttendanceMark(ds.studentNo);
+    const nextMark = cycleStudentAttendanceMark(ds.studentNo);
+    triggerHaptic(nextMark === 'i' ? 'double' : 'tap');
     await context.refresh();
     return true;
   }
@@ -100,6 +109,7 @@ export async function handleTakeAndRosterAction(
     );
     if (grp) {
       setAllActiveStudentMarks(grp, ds.symbol as '+' | '-');
+      triggerHaptic('tap');
       await context.refresh();
     }
     return true;
@@ -107,18 +117,23 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'submit-take-attendance') {
     syncTakeInputsFromDom();
-    await submitTakeAttendance(context);
+    const ok = await submitTakeAttendance(context);
+    if (ok) triggerHaptic('success');
+    updateOfflineAppBadge(getOfflineAttendanceQueue().length);
     return true;
   }
 
   if (action === 'refresh-token-and-save') {
     syncTakeInputsFromDom();
-    await refreshSessionAndRetrySave(context);
+    const ok = await refreshSessionAndRetrySave(context);
+    if (ok) triggerHaptic('success');
+    updateOfflineAppBadge(getOfflineAttendanceQueue().length);
     return true;
   }
 
   if (action === 'flush-offline-queue') {
     await flushOfflineAttendanceQueue(context);
+    updateOfflineAppBadge(getOfflineAttendanceQueue().length);
     return true;
   }
 

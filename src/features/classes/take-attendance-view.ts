@@ -92,14 +92,14 @@ export function renderTakeAttendanceViewHtml(params: {
     ? `
       <div class="notice success row between post-save-bar" role="status">
         <strong>Kaydedildi ✓</strong>
-        <div class="row" style="gap:6px">
+        <div class="post-save-actions">
           <button
             type="button"
             class="btn small"
             data-action="copy-single-attendance"
             data-attendance-id="${escapeHtml(takeState.lastSavedRecordId)}"
           >
-            WhatsApp’a Kopyala
+            Paylaş / Kopyala
           </button>
           <button
             type="button"
@@ -107,7 +107,7 @@ export function renderTakeAttendanceViewHtml(params: {
             data-action="download-single-pdf"
             data-attendance-id="${escapeHtml(takeState.lastSavedRecordId)}"
           >
-            PDF İndir
+            PDF
           </button>
         </div>
       </div>
@@ -143,35 +143,41 @@ export function renderTakeAttendanceViewHtml(params: {
       : `${presentCount} Var, ${absentCount} Yok`;
 
   return `
-    <section class="stack" style="gap:12px" aria-labelledby="takeGroupTitle">
-      <div class="card stack" style="padding:12px 14px;gap:10px">
-        <div class="row between">
-          <div class="row" style="gap:10px">
-            <button type="button" class="btn secondary small" data-action="close-take-attendance">
-              ← Geri
-            </button>
-            <h2 id="takeGroupTitle" style="margin:0;font-size:1.15rem">${escapeHtml(group.name)}</h2>
-          </div>
-
-          <div class="row" style="gap:6px">
+    <section class="stack" style="gap:12px" aria-label="${escapeHtml(group.name)} yoklama alma">
+      <div class="card stack" style="padding:12px;gap:10px">
+        <div class="take-meta-bar">
+          <div class="take-meta-pills">
             <button
               type="button"
-              class="pill"
-              style="cursor:pointer"
+              class="take-pill-btn"
               data-action="take-toggle-date-pill"
+              aria-label="Tarih ve saati düzenle"
               title="Tarih ve saati düzenle"
             >
-              ${escapeHtml(readableTimeLabel)}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              <span>${escapeHtml(readableTimeLabel)}</span>
             </button>
             <button
               type="button"
-              class="pill"
-              style="cursor:pointer"
+              class="take-pill-btn"
               data-action="take-toggle-course-pill"
+              aria-label="Ders veya not ekle"
+              title="Ders veya not ekle"
             >
-              ${takeState.courseName ? escapeHtml(takeState.courseName) : '+ Ders/Not'}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>${takeState.courseName ? escapeHtml(takeState.courseName) : 'Ders/Not'}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            class="icon-btn ghost"
+            data-action="take-toggle-search-box"
+            aria-label="Öğrenci ara"
+            title="Öğrenci ara"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
         </div>
 
         ${
@@ -220,16 +226,7 @@ export function renderTakeAttendanceViewHtml(params: {
           >
             ${allPresent ? 'Tümünü Sıfırla (-)' : 'Tümünü Var (+)'}
           </button>
-
-          <button
-            type="button"
-            class="icon-btn ghost"
-            data-action="take-toggle-search-box"
-            aria-label="Öğrenci ara"
-            title="Öğrenci ara"
-          >
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </button>
+          <span class="tiny muted tabular-nums">${escapeHtml(counterSummary)}</span>
         </div>
 
         ${
@@ -273,7 +270,7 @@ export function renderTakeAttendanceViewHtml(params: {
 
       ${
         canEdit
-          ? `<div style="position:sticky;bottom:10px;z-index:20">
+          ? `<div class="take-sticky-save">
               <button
                 type="button"
                 class="btn wizard-primary-cta ${takeState.isSaving ? 'loading' : ''}"
@@ -281,11 +278,11 @@ export function renderTakeAttendanceViewHtml(params: {
                 data-action="submit-take-attendance"
                 ${takeState.isSaving ? 'disabled' : ''}
               >
-                ${takeState.isSaving ? 'Kaydediliyor...' : `Yoklamayı Kaydet · ${counterSummary}`}
+                ${takeState.isSaving ? 'Kaydediliyor...' : `Kaydet · ${counterSummary}`}
               </button>
             </div>`
           : `<div class="notice" role="status">
-              Bu defterde <strong>Görüntüleyici (Salt-Okunur)</strong> yetkiniz bulunduğu için kayıt düğmesi gizlenmiştir. Raporları <strong>Çıktı Al</strong> sekmesinden indirebilirsiniz.
+              Bu defterde <strong>Sadece İzleyebilir</strong> yetkiniz var. Raporları <strong>Çıktı Al</strong> sekmesinden indirebilirsiniz.
             </div>`
       }
     </section>
