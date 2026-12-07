@@ -1,5 +1,10 @@
 import type { FeatureContext } from '../../data/models/types';
-import { getGoogleSession, requestGoogleToken } from '../../data/google/auth';
+import {
+  getGoogleSession,
+  getRememberedGoogleAccount,
+  requestGoogleToken,
+  saveRememberedGoogleAccount
+} from '../../data/google/auth';
 import { toast } from '../../shared/toast';
 import { logout } from './logout';
 import { initPwaInstall, handlePwaInstallClick } from './pwa-install';
@@ -11,18 +16,51 @@ const $ = (id: string): HTMLElement | null =>
 
 export function renderLoginMode(): void {
   $('loginMsg')?.classList.add('hidden');
+  const remembered = getRememberedGoogleAccount();
+  const rememberedWrap = $('rememberedAccountWrap');
+  const defaultBtn = $('googleLoginBtn');
+  const loginHintText = $('loginHintText');
+
+  if (remembered && rememberedWrap && defaultBtn) {
+    const avatarEl = $('rememberedAvatar');
+    const nameEl = $('rememberedName');
+    const emailEl = $('rememberedEmail');
+    const label = remembered.displayName || remembered.email;
+    if (avatarEl) avatarEl.textContent = label.charAt(0).toUpperCase();
+    if (nameEl) nameEl.textContent = remembered.displayName || 'Kayıtlı Hesap';
+    if (emailEl) emailEl.textContent = remembered.email;
+    rememberedWrap.classList.remove('hidden');
+    defaultBtn.classList.add('hidden');
+    if (loginHintText) loginHintText.textContent = 'Kayıtlı hesabınla tek tıkla devam et.';
+  } else {
+    rememberedWrap?.classList.add('hidden');
+    defaultBtn?.classList.remove('hidden');
+    if (loginHintText) loginHintText.textContent = 'Google hesabınızla devam edin.';
+  }
   initPwaInstall();
 }
 
-export async function handleGoogleSignIn(context: FeatureContext): Promise<void> {
-  const button = $('googleLoginBtn') as HTMLButtonElement | null;
+export async function handleGoogleSignIn(
+  context: FeatureContext,
+  mode: 'default' | 'remembered' | 'switch' = 'default'
+): Promise<void> {
+  const activeBtn = (mode === 'remembered'
+    ? $('rememberedLoginBtn')
+    : mode === 'switch'
+      ? $('switchAccountBtn')
+      : $('googleLoginBtn')) as HTMLButtonElement | null;
   const message = $('loginMsg');
-  if (button?.disabled) return;
-  if (button) button.disabled = true;
+  if (activeBtn?.disabled) return;
+  if (activeBtn) activeBtn.disabled = true;
   message?.classList.add('hidden');
   try {
-    const token = await requestGoogleToken();
+    const remembered = mode === 'remembered' ? getRememberedGoogleAccount() : null;
+    const token = await requestGoogleToken({
+      loginHint: remembered?.email,
+      forceAccountSelect: mode === 'switch'
+    });
     const session = await getGoogleSession(token);
+    saveRememberedGoogleAccount({ displayName: session.displayName, email: session.email });
     context.setState({ session: { ...session, isAuthenticated: true } });
     $('loginView')?.classList.add('hidden');
     $('appView')?.classList.remove('hidden');
@@ -34,6 +72,6 @@ export async function handleGoogleSignIn(context: FeatureContext): Promise<void>
       message.classList.remove('hidden');
     }
   } finally {
-    if (button) button.disabled = false;
+    if (activeBtn) activeBtn.disabled = false;
   }
 }

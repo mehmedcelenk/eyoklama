@@ -88,6 +88,39 @@ function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
   `;
 }
 
+let activeReadDelayTimer: ReturnType<typeof setInterval> | null = null;
+
+function activateReadDelayButtons(container: HTMLElement): void {
+  if (activeReadDelayTimer !== null) {
+    clearInterval(activeReadDelayTimer);
+    activeReadDelayTimer = null;
+  }
+  const btn = container.querySelector<HTMLButtonElement>('button[data-read-delay]');
+  if (!btn) return;
+  const delayMs = Number.parseInt(btn.dataset.readDelay || '0', 10);
+  if (!Number.isFinite(delayMs) || delayMs <= 0) {
+    btn.disabled = false;
+    return;
+  }
+  const baseLabel = (btn.textContent || 'Devam Et').trim();
+  const unlockAt = Date.now() + delayMs;
+  const tick = () => {
+    const remaining = Math.ceil((unlockAt - Date.now()) / 1000);
+    if (remaining <= 0) {
+      btn.textContent = baseLabel;
+      btn.disabled = false;
+      if (activeReadDelayTimer !== null) {
+        clearInterval(activeReadDelayTimer);
+        activeReadDelayTimer = null;
+      }
+    } else {
+      btn.textContent = `${baseLabel} (${remaining})`;
+    }
+  };
+  tick();
+  activeReadDelayTimer = setInterval(tick, 250);
+}
+
 export function renderClassesView(context: FeatureContext): void {
   const page = document.getElementById('classesPage');
   if (!page) return;
@@ -98,6 +131,7 @@ export function renderClassesView(context: FeatureContext): void {
     const savedScrollTop = prevGrid ? prevGrid.scrollTop : 0;
     const savedScrollLeft = prevGrid ? prevGrid.scrollLeft : 0;
     page.innerHTML = renderSetupWizardHtml(wiz);
+    activateReadDelayButtons(page);
     const nextGrid = page.querySelector('.range-grid-wrapper') as HTMLElement | null;
     if (nextGrid && (savedScrollTop > 0 || savedScrollLeft > 0)) {
       nextGrid.scrollTop = savedScrollTop;

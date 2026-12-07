@@ -162,17 +162,26 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
     `;
   }
 
-  if (state.step === 8.5) {
-    const excluded = new Set([state.firstNameCol, ...(state.nameMode === 'split' ? [state.lastNameCol] : []), state.labelCol]);
+  // Step 8: Student No Column (Asked BEFORE optional extra info/label)
+  if (state.step === 8) {
+    const excluded = new Set([state.firstNameCol, ...(state.nameMode === 'split' ? [state.lastNameCol] : [])]);
     return `<div class="stack wizard-focus-stage"><h2 id="wizTitle" class="wizard-hero-question">Öğrenci numarası hangi sütunda?</h2>
       <p class="muted tiny">Numara varsa sütununu seç. Yoksa bu listeyi tek seferlik aktarabilirsin.</p>
       ${renderSheetColumnCardsHtml(cols, 'wizard-pick-studentno-col', excluded)}
       <button type="button" class="btn secondary" data-action="wizard-initial-no-skip">Numara yok</button></div>`;
   }
 
-  // Step 8: Optional Class / Section Label Column (Excludes Ad & Soyad columns)
-  const labelExcluded = new Set<number>(
-    state.nameMode === 'split' ? [state.firstNameCol, state.lastNameCol] : [state.firstNameCol]
+  // Step 8.5: Optional Class / Extra Info Label Column (+ Pull from Another Tab or Spreadsheet)
+  const labelExcluded = new Set<number>([
+    state.firstNameCol,
+    ...(state.nameMode === 'split' ? [state.lastNameCol] : []),
+    ...(state.studentNoCol >= 0 ? [state.studentNoCol] : [])
+  ]);
+  const extraCount = state.extraSources?.sources.length || 0;
+  const hasOtherTabsInSameFile = state.sourceTabs.some(
+    (t) => t.title !== state.selectedTabName && !(state.extraSources?.sources || []).some(
+      (s) => s.sourceFileId === state.sourceFileId && s.tabName === t.title
+    )
   );
 
   return `
@@ -181,14 +190,20 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
         <h2 id="wizTitle" class="wizard-hero-question">
           Öğrencilerin yanında bir bilgi gösterilsin mi?
         </h2>
-        <p class="muted tiny" style="margin:0">Herhangi bir sütunu etiket olarak seçebilirsin. Liste bölünmez.</p>
+        <p class="muted tiny" style="margin:0">Herhangi bir sütunu etiket olarak seçebilir veya başka sayfa/tablodan bilgi çekebilirsin. Liste bölünmez.</p>
       </div>
+
+      ${extraCount > 0 ? `<div class="notice success tiny">✓ ${extraCount} ek kaynaktan sütunlar eklendi. Aşağıdan göstermek istediğin sütunu seçebilirsin.</div>` : ''}
 
       ${renderSheetColumnCardsHtml(cols, 'wizard-pick-label-col', labelExcluded)}
 
-      <button type="button" class="btn secondary" data-action="wizard-skip-label-col">
-        Gerek yok, atla
-      </button>
+      <div class="stack" style="gap:8px">
+        ${hasOtherTabsInSameFile ? `<button type="button" class="btn secondary" data-action="wizard-open-extra-same-file" ${state.isBusy ? 'disabled' : ''}>Bu Dosyadan Başka Sayfadan Çek</button>` : ''}
+        <button type="button" class="btn secondary" data-action="wizard-open-extra-other-file" ${state.isBusy ? 'disabled' : ''}>Başka Tablodan Bilgi Çek</button>
+        <button type="button" class="btn secondary" data-action="wizard-skip-label-col">
+          Gerek yok, atla
+        </button>
+      </div>
     </div>
   `;
 }

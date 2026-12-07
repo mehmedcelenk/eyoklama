@@ -352,9 +352,11 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
     const step2Intro = renderSetupWizardHtml(wiz);
     expect(step2Intro).toContain('mini-sheet-mockup');
     expect(step2Intro).toContain('İBKK 2026 Bahar');
-    expect(step2Intro).toContain('Öğrenci Özeti');
-    expect(step2Intro).toContain('İlk Yoklaman');
-    expect(step2Intro).toContain('+ Yeni Sekme');
+    expect(step2Intro).toContain('Yoklama Ekle');
+    expect(step2Intro).toContain('Matematik');
+    expect(step2Intro).toContain('Kimya');
+    expect(step2Intro).not.toContain('Öğrenci Özeti');
+    expect(step2Intro).not.toContain('+ Yeni Sekme');
     expect(step2Intro).toContain('Anladım, Devam Et');
     expect(step2Intro).not.toContain('mini-dimmed');
     expect(step2Intro).not.toContain('id="wizCurrentGroupName"');
@@ -467,15 +469,28 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
 
     wiz.step = 8;
     const step8 = renderSetupWizardHtml(wiz);
-    expect(step8).toContain('Öğrencilerin yanında bir bilgi gösterilsin mi?');
+    expect(step8).toContain('Öğrenci numarası hangi sütunda?');
     expect(step8).toContain('sheet-col-card');
     expect(step8).not.toContain('data-col="1"'); // Ad hidden
     expect(step8).not.toContain('data-col="2"'); // Soyad hidden
     expect(step8).toContain('Sütun A');
-    expect(step8).toContain('Gerek yok, atla');
-    expect(step8).not.toContain('Sütun D');
+    expect(step8).toContain('Numara yok');
     expect(step8).not.toContain('<select');
     expect(step8).not.toMatch(/\bon[a-z]+=/i);
+
+    wiz.studentNoCol = -1;
+    wiz.step = 8.5;
+    const step85 = renderSetupWizardHtml(wiz);
+    expect(step85).toContain('Öğrencilerin yanında bir bilgi gösterilsin mi?');
+    expect(step85).toContain('sheet-col-card');
+    expect(step85).not.toContain('data-col="1"'); // Ad hidden
+    expect(step85).not.toContain('data-col="2"'); // Soyad hidden
+    expect(step85).toContain('Sütun A');
+    expect(step85).toContain('Başka Tablodan Bilgi Çek');
+    expect(step85).toContain('Gerek yok, atla');
+    expect(step85).not.toContain('Sütun D');
+    expect(step85).not.toContain('<select');
+    expect(step85).not.toMatch(/\bon[a-z]+=/i);
 
     wiz.step = 9;
     const step9 = renderSetupWizardHtml(wiz);

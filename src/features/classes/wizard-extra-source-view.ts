@@ -24,10 +24,14 @@ export function renderExtraSourceHtml(wiz: SetupWizardState): string {
   const draft = extra.draft;
   if (draft.phase === 'ask') {
     const selected = extra.sources.map((s) => `<li>${escapeHtml(s.sourceFileName)} · ${escapeHtml(s.tabName)}</li>`).join('');
-    return `<div class="stack wizard-focus-stage"><h2 id="wizTitle" class="wizard-hero-question">Öğrencilerin başka bir tabloda bilgisi var mı?</h2>
-      <p class="muted tiny">Varsa tabloyu ekle. Aynı öğrencileri iki tabloda da bulunan, değişmeyen ve benzersiz bir bilgiyle eşleştireceğiz.</p>
-      ${selected ? `<ul>${selected}</ul><p class="muted tiny">Satır seçimine geri dönersen ek tabloları yeniden seçmen gerekir.</p>` : ''}
-      <button type="button" class="btn wizard-primary-cta" data-action="wizard-extra-pick" ${wiz.isBusy ? 'disabled' : ''}>${selected ? 'Başka Tablo Ekle' : 'Başka Tablo Seç'}</button>
+    const hasSameFileTabs = wiz.sourceTabs.some(
+      (t) => t.title !== wiz.selectedTabName && !extra.sources.some((s) => s.sourceFileId === wiz.sourceFileId && s.tabName === t.title)
+    );
+    return `<div class="stack wizard-focus-stage"><h2 id="wizTitle" class="wizard-hero-question">Öğrencilerin başka bir sayfa veya tabloda bilgisi var mı?</h2>
+      <p class="muted tiny">Varsa sayfa veya tablo ekle. Aynı öğrencileri iki kaynakta da bulunan, değişmeyen ve benzersiz bir bilgiyle eşleştireceğiz.</p>
+      ${selected ? `<ul>${selected}</ul>` : ''}
+      ${hasSameFileTabs ? `<button type="button" class="btn wizard-primary-cta" data-action="wizard-extra-same-file" ${wiz.isBusy ? 'disabled' : ''}>Bu Dosyadan Başka Sayfa Seç</button>` : ''}
+      <button type="button" class="btn ${hasSameFileTabs ? 'secondary' : ''} wizard-primary-cta" data-action="wizard-extra-pick" ${wiz.isBusy ? 'disabled' : ''}>${selected ? 'Başka Tablo Ekle' : 'Başka Tablo Seç'}</button>
       <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-extra-done" ${wiz.isBusy ? 'disabled' : ''}>${selected ? 'Devam Et' : 'Hayır, Devam Et'}</button></div>`;
   }
   if (draft.phase === 'tabs') return `<div class="stack wizard-focus-stage"><span class="muted tiny">${escapeHtml(draft.fileName)}</span><h2 id="wizTitle" class="wizard-hero-question">Bilgiler hangi sayfada?</h2><div class="ios-option-list">${draft.tabs.map((t) => `<button type="button" class="ios-option-card" data-action="wizard-extra-tab" data-tab-title="${escapeHtml(t.title)}" ${wiz.isBusy ? 'disabled' : ''}><strong>${escapeHtml(t.title)}</strong><span class="ios-chevron" aria-hidden="true">›</span></button>`).join('')}</div></div>`;

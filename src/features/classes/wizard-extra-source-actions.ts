@@ -1,6 +1,6 @@
 import { getSourceSheetTabs, openGooglePicker, readSheetGridRange, withReadableSourceSheet, type FeatureContext } from '../../data/index';
 import type { SetupWizardState } from './wizard-manual-view';
-import { clearExtraSources, ensureExtraSourceState, newExtraSourceDraft, selectedPrimaryRows } from './wizard-extra-source-state';
+import { ensureExtraSourceState, newExtraSourceDraft, selectedPrimaryRows } from './wizard-extra-source-state';
 import { formatSourceMatchProblems, mergeSourceGrid, SOURCE_COLUMN_WIDTH } from './source-grid-merge';
 
 export async function handleExtraSourceAction(action: string, ds: DOMStringMap, wiz: SetupWizardState, context: FeatureContext): Promise<boolean> {
@@ -12,19 +12,36 @@ export async function handleExtraSourceAction(action: string, ds: DOMStringMap, 
   wiz.errorMsg = '';
   try {
     if (action === 'wizard-extra-done') {
-      wiz.step = 6;
+      wiz.step = 8.5;
+    } else if (action === 'wizard-extra-same-file') {
+      const availableTabs = wiz.sourceTabs.filter(
+        (t) => t.title !== wiz.selectedTabName && !extra.sources.some((s) => s.sourceFileId === wiz.sourceFileId && s.tabName === t.title)
+      );
+      if (!availableTabs.length) throw new Error('Bu dosyada seçilebilecek başka sayfa kalmadı.');
+      Object.assign(draft, newExtraSourceDraft(), {
+        fileId: wiz.sourceFileId,
+        fileName: wiz.sourceFileName,
+        mimeType: wiz.sourceMimeType,
+        tabs: availableTabs,
+        phase: 'tabs'
+      });
     } else if (action === 'wizard-extra-pick') {
       wiz.isBusy = true;
       const pickPromise = openGooglePicker(token, 'select-source');
       await context.refresh();
       const picked = await pickPromise;
       if (picked) {
-        if (picked.id === wiz.sourceFileId || extra.sources.some((s) => s.sourceFileId === picked.id)) throw new Error('Bu tablo zaten seçildi. Başka bir tablo seçin.');
         wiz.isBusy = true;
         await context.refresh();
-        const tabs = await withReadableSourceSheet(token, picked.id, picked.mimeType, (id) => getSourceSheetTabs(token, id));
-        if (!tabs.length) throw new Error('Seçilen tabloda görünür sayfa bulunamadı.');
+        const rawTabs = await withReadableSourceSheet(token, picked.id, picked.mimeType, (id) => getSourceSheetTabs(token, id));
+        const tabs = rawTabs.filter(
+          (t) => !(picked.id === wiz.sourceFileId && t.title === wiz.selectedTabName) &&
+            !extra.sources.some((s) => s.sourceFileId === picked.id && s.tabName === t.title)
+        );
+        if (!tabs.length) throw new Error('Seçilen tabloda eklenebilecek başka görünür sayfa bulunamadı.');
         Object.assign(draft, newExtraSourceDraft(), { fileId: picked.id, fileName: picked.name, mimeType: picked.mimeType, tabs, phase: 'tabs' });
+      } else {
+        wiz.step = 8.5;
       }
     } else if (action === 'wizard-extra-tab' && ds.tabTitle) {
       if (!draft.tabs.some((t) => t.title === ds.tabTitle)) throw new Error('Seçilen sayfa bulunamadı.');
@@ -71,6 +88,7 @@ export async function handleExtraSourceAction(action: string, ds: DOMStringMap, 
       wiz.endCell = { ...wiz.endCell, col: config.outputStartCol + SOURCE_COLUMN_WIDTH - 1 };
       extra.sources.push(config);
       extra.draft = newExtraSourceDraft();
+      wiz.step = 8.5;
     }
   } catch (err) {
     wiz.errorMsg = err instanceof Error ? err.message : 'Tablo okunamadı.';
@@ -86,6 +104,8 @@ export function goBackExtraSource(wiz: SetupWizardState): void {
   if (draft.phase === 'additional-key') draft.phase = 'primary-key';
   else if (draft.phase === 'primary-key') draft.phase = 'rows';
   else if (draft.phase === 'rows') draft.phase = 'tabs';
-  else if (draft.phase === 'tabs') draft.phase = 'ask';
-  else { clearExtraSources(wiz); wiz.step = 5; }
+  else {
+    ensureExtraSourceState(wiz).draft = newExtraSourceDraft();
+    wiz.step = 8.5;
+  }
 }

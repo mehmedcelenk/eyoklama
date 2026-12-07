@@ -6,6 +6,8 @@
 
 import { type FeatureContext, type StudentSortMode } from '../../data/index';
 import { handleWizardReadyAction } from './wizard-ready-actions';
+import { ensureExtraSourceState, newExtraSourceDraft } from './wizard-extra-source-state';
+import { handleExtraSourceAction } from './wizard-extra-source-actions';
 import type { SetupWizardState } from './wizard-view';
 
 /** Handles Path A column picks, name-mode cards, preference switches, and advanced toggles. */
@@ -50,9 +52,9 @@ export async function handlePathAStepActions(
 
   if (action === 'wizard-pick-sort-next' && (ds.sort === 'kaynak_sira' || ds.sort === 'alfabetik' || ds.sort === 'ogrenci_no')) {
     wiz.sortMode = ds.sort;
-    wiz.extrasPhase = 'ask';
-    wiz.extrasExpanded = false;
-    wiz.step = 13;
+    wiz.importLegacyHistory = false;
+    wiz.legacyHistoryCols.clear();
+    wiz.step = 14;
     await context.refresh();
     return true;
   }
@@ -149,32 +151,62 @@ export async function handlePathAStepActions(
     return true;
   }
 
-  if (action === 'wizard-pick-label-col' && ds.col !== undefined) {
-    wiz.labelCol = Number.parseInt(ds.col, 10);
-    wiz.step = 8.5;
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'wizard-skip-label-col') {
-    wiz.labelCol = -1;
-    wiz.step = 8.5;
-    await context.refresh();
-    return true;
-  }
-
   if (action === 'wizard-pick-studentno-col' && ds.col !== undefined) {
     wiz.studentNoCol = Number.parseInt(ds.col, 10);
-    wiz.step = 9;
+    wiz.step = 8.5;
     await context.refresh();
     return true;
   }
 
   if (action === 'wizard-initial-no-skip') {
     wiz.studentNoCol = -1;
+    wiz.step = 8.5;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-pick-label-col' && ds.col !== undefined) {
+    wiz.labelCol = Number.parseInt(ds.col, 10);
     wiz.step = 9;
     await context.refresh();
     return true;
+  }
+
+  if (action === 'wizard-skip-label-col') {
+    wiz.labelCol = -1;
+    wiz.step = 9;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-open-extra-same-file') {
+    const extra = ensureExtraSourceState(wiz);
+    const availableTabs = wiz.sourceTabs.filter(
+      (t) => t.title !== wiz.selectedTabName && !extra.sources.some((s) => s.sourceFileId === wiz.sourceFileId && s.tabName === t.title)
+    );
+    if (!availableTabs.length) {
+      wiz.errorMsg = 'Bu dosyada seçilebilecek başka sayfa kalmadı.';
+      await context.refresh();
+      return true;
+    }
+    wiz.errorMsg = '';
+    Object.assign(extra.draft, newExtraSourceDraft(), {
+      fileId: wiz.sourceFileId,
+      fileName: wiz.sourceFileName,
+      mimeType: wiz.sourceMimeType,
+      tabs: availableTabs,
+      phase: 'tabs'
+    });
+    wiz.step = 5.5;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-open-extra-other-file') {
+    const extra = ensureExtraSourceState(wiz);
+    extra.draft = newExtraSourceDraft();
+    wiz.step = 5.5;
+    return handleExtraSourceAction('wizard-extra-pick', {}, wiz, context);
   }
 
   if (action === 'wizard-toggle-bottom-rows') {

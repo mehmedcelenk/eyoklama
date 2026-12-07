@@ -5,7 +5,7 @@
 
 import type { FeatureContext, TabName } from '../data/models/types';
 import { toast } from '../shared/toast';
-import { handleGoogleSignIn, handlePwaInstallClick, logout } from '../features/auth/auth-view';
+import { handleGoogleSignIn, handlePwaInstallClick, logout, renderLoginMode } from '../features/auth/auth-view';
 import {
   handleTakeAndRosterAction,
   handleTakeAttendanceSearchInput
@@ -91,8 +91,9 @@ export function initEventDelegation(context: FeatureContext): void {
     const a = el.dataset.action;
     const ds = el.dataset;
 
-    if (a === 'google-login') {
-      await handleGoogleSignIn(context);
+    if (a === 'google-login' || a === 'google-login-remembered' || a === 'google-login-switch') {
+      const mode = a === 'google-login-remembered' ? 'remembered' : a === 'google-login-switch' ? 'switch' : 'default';
+      await handleGoogleSignIn(context, mode);
       if (context.getState().session.isAuthenticated) {
         await discoverAndLoadInitialNotebooks(context);
       }
@@ -100,6 +101,7 @@ export function initEventDelegation(context: FeatureContext): void {
       await handlePwaInstallClick();
     } else if (a === 'settings-logout') {
       await logout(context);
+      renderLoginMode();
     } else if (await handleClassesWizardAction(a, ds, el, context)) {
       // handled by classes & setup wizard subsystem
     } else if (await handleTakeAndRosterAction(a, ds, el, context)) {

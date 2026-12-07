@@ -26,6 +26,8 @@ describe('additional source wizard', () => {
     await handleExtraSourceAction('wizard-extra-primary-key', { col: '0' }, wiz, context);
     await handleExtraSourceAction('wizard-extra-additional-key', { col: '0' }, wiz, context);
     expect(wiz.extraSources?.sources).toHaveLength(1);
+    expect(wiz.step).toBe(8.5);
+    wiz.step = 5.5;
     const secondDraft = wiz.extraSources!.draft;
     Object.assign(secondDraft, { phase: 'rows', fileId: 'third', fileName: 'Şubeler', tabName: 'Sınıflar',
       grid: [['No', 'Şube'], ['102', 'B'], ['101', 'A']] });

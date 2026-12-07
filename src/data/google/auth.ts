@@ -19,9 +19,10 @@ interface GoogleOAuth {
   initTokenClient(config: {
     client_id: string;
     scope: string;
+    hint?: string;
     callback: (response: TokenResponse) => void;
     error_callback: (error?: TokenError) => void;
-  }): { requestAccessToken(): void };
+  }): { requestAccessToken(overrideConfig?: { prompt?: string; hint?: string }): void };
 }
 
 declare global {
@@ -47,7 +48,53 @@ export interface GoogleSession {
   accessToken: string;
 }
 
-export function requestGoogleToken(): Promise<string> {
+export interface RememberedGoogleAccount {
+  displayName: string;
+  email: string;
+}
+
+const REMEMBERED_ACCOUNT_KEY = 'eyoklama_last_google_account';
+
+export function getRememberedGoogleAccount(): RememberedGoogleAccount | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RememberedGoogleAccount>;
+    if (!parsed.email) return null;
+    return { displayName: parsed.displayName || '', email: parsed.email };
+  } catch {
+    return null;
+  }
+}
+
+export function saveRememberedGoogleAccount(account: RememberedGoogleAccount): void {
+  if (typeof localStorage === 'undefined' || !account.email) return;
+  try {
+    localStorage.setItem(REMEMBERED_ACCOUNT_KEY, JSON.stringify({
+      displayName: account.displayName || '',
+      email: account.email
+    }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearRememberedGoogleAccount(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export interface GoogleTokenOptions {
+  loginHint?: string;
+  forceAccountSelect?: boolean;
+}
+
+export function requestGoogleToken(options?: GoogleTokenOptions): Promise<string> {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   if (!clientId || clientId.startsWith('your-')) {
     return Promise.reject(new Error('Google giriş ayarı eksik.'));
@@ -60,6 +107,7 @@ export function requestGoogleToken(): Promise<string> {
       const client = oauth.initTokenClient({
         client_id: clientId,
         scope: SCOPES.join(' '),
+        ...(options?.loginHint ? { hint: options.loginHint } : {}),
         callback: (response) => {
           const granted = new Set((response.scope || '').split(' '));
           const hasDriveScope = granted.has('https://www.googleapis.com/auth/drive.file');
@@ -81,7 +129,13 @@ export function requestGoogleToken(): Promise<string> {
           reject(new Error('Google giriş penceresi açılamadı veya kapatıldı.'));
         }
       });
-      client.requestAccessToken();
+      if (options?.forceAccountSelect) {
+        client.requestAccessToken({ prompt: 'select_account' });
+      } else if (options?.loginHint) {
+        client.requestAccessToken({ hint: options.loginHint });
+      } else {
+        client.requestAccessToken();
+      }
     } catch {
       reject(new Error('Google girişi başlatılamadı. Tekrar deneyin.'));
     }

@@ -8,20 +8,21 @@
 
 import { escapeHtml } from '../../shared/sanitization';
 import { type ColumnOption, renderVisualRangePickerHtml } from './range-picker';
+import { GOOGLE_SHEETS_ICON_SVG } from './wizard-intro-view';
 import type { SetupWizardState } from './wizard-manual-view';
 
 /** Step 2: 2-Phase Interactive Mini Sheet Mockup & First/Next Attendance Name */
 export function renderStep2AttendanceNameHtml(state: SetupWizardState): string {
   const isAdditional = state.stagedBlocks.length > 0;
   const isNamePhase = isAdditional || Boolean(state.appendToNotebookId) || state.step2Phase === 'name';
-  const fallbackTab = isAdditional ? 'Yeni Yoklama' : 'İlk Yoklaman';
+  const fallbackTab = 'Yoklama Ekle';
   const activeTabName = state.fixedGroupName.trim() || fallbackTab;
   const dimClass = isNamePhase ? 'mini-dimmed' : '';
 
   const mockupHtml = `
     <div class="mini-sheet-mockup" aria-hidden="true">
       <div class="mini-sheet-topbar ${dimClass}">
-        <span>📊</span>
+        ${GOOGLE_SHEETS_ICON_SVG}
         <span>${escapeHtml(state.notebookName || 'Yoklamalar Tablosu')}</span>
       </div>
       <div class="mini-sheet-grid-hint ${dimClass}">
@@ -29,13 +30,13 @@ export function renderStep2AttendanceNameHtml(state: SetupWizardState): string {
         <div class="mini-grid-bar" style="width:54%"></div>
       </div>
       <div class="mini-sheet-tabs">
-        <span class="mini-tab ${dimClass}">Öğrenci Özeti</span>
         <span
           id="wizMiniTabActiveName"
           class="mini-tab active ${isNamePhase ? 'glow' : ''}"
           data-fallback="${escapeHtml(fallbackTab)}"
         >${escapeHtml(activeTabName)}</span>
-        <span class="mini-tab ${dimClass}">+ Yeni Sekme</span>
+        <span class="mini-tab ${dimClass}">Matematik</span>
+        <span class="mini-tab ${dimClass}">Kimya</span>
       </div>
     </div>
   `;
@@ -47,7 +48,7 @@ export function renderStep2AttendanceNameHtml(state: SetupWizardState): string {
         <p id="wizTitle" style="margin:0;line-height:1.5;font-size:0.95rem">
           <strong>${escapeHtml(state.notebookName || 'Yoklamalar Tablosu')}</strong> tek bir Google E-Tablo dosyan olacak. Her sınıf/ders yoklaman içinde ayrı bir sekme olarak duracak.
         </p>
-        <button type="button" class="btn wizard-primary-cta" data-action="wizard-step2-ack">
+        <button type="button" class="btn wizard-primary-cta" data-action="wizard-step2-ack" data-read-delay="1800" disabled>
           Anladım, Devam Et
         </button>
       </div>
@@ -154,7 +155,6 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
   const attendanceTitle = state.fixedGroupName || state.notebookName || 'Yoklama';
 
   if (state.step === 4) {
-    const scrollCls = state.sourceTabs.length >= 6 ? 'scrollable' : '';
     return `
       <div class="stack wizard-focus-stage">
         <div class="stack" style="gap:6px">
@@ -164,7 +164,7 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
           </h2>
         </div>
 
-        <div class="ios-option-list ${scrollCls}">
+        <div class="ios-option-list">
           ${state.sourceTabs
             .map(
               (t) => `
@@ -185,6 +185,10 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
             )
             .join('')}
         </div>
+
+        <button type="button" class="btn secondary" data-action="wizard-pick-source" ${state.isBusy ? 'disabled' : ''}>
+          Başka Dosya Seç
+        </button>
       </div>
     `;
   }

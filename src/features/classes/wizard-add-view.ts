@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../shared/sanitization';
+import { GOOGLE_SHEETS_ICON_SVG } from './wizard-intro-view';
 import type { SetupWizardState } from './wizard-manual-view';
 
 /** Step 11: "Tabloya bir yoklama daha eklemek ister misin?" */
@@ -20,7 +21,7 @@ export function renderStep11AddAnotherHtml(state: SetupWizardState): string {
     <div class="stack wizard-focus-stage">
       <div class="mini-sheet-mockup" aria-hidden="true">
         <div class="mini-sheet-topbar mini-dimmed">
-          <span>📊</span>
+          ${GOOGLE_SHEETS_ICON_SVG}
           <span>${escapeHtml(nbTitle)}</span>
         </div>
         <div class="mini-sheet-grid-hint mini-dimmed">

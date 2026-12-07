@@ -33,7 +33,10 @@ export function advanceWizardState(
     if (wizardState.manualGroups[0]) {
       wizardState.manualGroups[0].name = wizardState.fixedGroupName;
     }
-    if (wizardState.sourceFileId && wizardState.previewGrid.length > 0) {
+    if (wizardState.sourceFileId && wizardState.sourceTabs.length > 1) {
+      wizardState.path = 'pathA';
+      wizardState.step = 4;
+    } else if (wizardState.sourceFileId && wizardState.previewGrid.length > 0) {
       wizardState.path = 'pathA';
       wizardState.step = 5;
     } else {
@@ -65,7 +68,7 @@ export function advanceWizardState(
       wizardState.firstNameCol = Math.max(bounds.startCol, Math.min(wizardState.firstNameCol, bounds.endCol));
       wizardState.lastNameCol = Math.min(wizardState.firstNameCol + 1, bounds.endCol);
       wizardState.namePickPhase = 'first';
-      wizardState.step = 5.5;
+      wizardState.step = 6;
       return;
     }
     if (wizardState.step === 9) {

@@ -33,9 +33,22 @@
       </div>
     </div>
     <div class="login-panel stack">
-      <p class="muted tiny" style="margin:0;text-align:center">
+      <p id="loginHintText" class="muted tiny" style="margin:0;text-align:center">
         Google hesabınızla devam edin.
       </p>
+      <div id="rememberedAccountWrap" class="stack hidden" style="gap:10px">
+        <button id="rememberedLoginBtn" type="button" class="remembered-account-btn" data-action="google-login-remembered">
+          <span id="rememberedAvatar" class="remembered-avatar" aria-hidden="true">E</span>
+          <span class="remembered-meta">
+            <strong id="rememberedName"></strong>
+            <span id="rememberedEmail" class="muted tiny"></span>
+          </span>
+          <span class="remembered-chevron" aria-hidden="true">›</span>
+        </button>
+        <button id="switchAccountBtn" type="button" class="btn secondary small" data-action="google-login-switch">
+          Başka hesapla giriş yap
+        </button>
+      </div>
       <button id="googleLoginBtn" type="button" class="btn" data-action="google-login">
         Google ile Giriş Yap
       </button>
