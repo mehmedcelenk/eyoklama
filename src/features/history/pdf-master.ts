@@ -63,7 +63,7 @@ function extractProminentDateLabel(
  * Creates course header cell: all vertical if any exceeds width, else all horizontal.
  */
 function makeCourseHeaderCell(name: string, spanCols: number, colWidth: number, allVertical: boolean) {
-  const cellW = spanCols * colWidth;
+  const cellW = Math.max(6, spanCols * colWidth - 1);
   if (allVertical) {
     const fs = Math.min(6.8, Math.max(5.0, 52 / (name.length * 0.75)));
     const esc = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -196,8 +196,8 @@ export async function downloadMasterRangePdf(
   const isLandscape = !canFitPortrait;
   const pageWidth = isLandscape ? 841.89 : 595.28;
   const printableWidth = pageWidth - 32; // 8 left margin + 24 right margin
-  const nameColWidth = isLandscape ? 120 : 110;
-  const colWidth = Math.max(11, Math.min(totalCols > 15 ? 13 : 18, Math.floor((printableWidth - nameColWidth) / totalCols)));
+  const nameColWidth = isLandscape ? (totalCols > 55 ? 105 : 120) : 110;
+  const colWidth = Math.max(7.5, Math.min(totalCols > 15 ? 13 : 18, Number(((printableWidth - nameColWidth) / totalCols).toFixed(2))));
 
   const N = allStudents.length;
   let bodyFont = 7.2;
@@ -211,6 +211,10 @@ export async function downloadMasterRangePdf(
     bodyFont = 6.4; markFont = 7.2; sessionFont = 5.2; rowPad = 0.4;
   } else {
     bodyFont = 5.4; markFont = 6.2; sessionFont = 4.8; rowPad = 0.1;
+  }
+  if (colWidth < 10) {
+    markFont = Math.min(markFont, Math.max(5.5, colWidth * 0.72));
+    sessionFont = Math.min(sessionFont, Math.max(4.0, colWidth * 0.48));
   }
 
   // 4) Build table headers with vertical orientation check

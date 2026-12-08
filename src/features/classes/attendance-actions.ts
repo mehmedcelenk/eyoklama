@@ -11,7 +11,7 @@ import {
   triggerHaptic,
   updateOfflineAppBadge
 } from '../../shared/web-apis';
-import { getTakeToolbarUiState, resetTakeToolbarUiState } from './take-attendance-view';
+import { getTakeToolbarUiState, isTakeDateNotToday, resetTakeToolbarUiState } from './take-attendance-view';
 import {
   addOneTimeStudentDirectly,
   applySelectedRosterDiff,
@@ -194,7 +194,13 @@ export async function handleTakeAndRosterAction(
     ui.showAllSubmenu = false;
     if (!ui.confirmSavePending) {
       ui.confirmSavePending = true;
-      triggerHaptic('tap');
+      if (isTakeDateNotToday(take.dateTimeLocal)) {
+        const [y, m, d] = take.dateTimeLocal.slice(0, 10).split('-');
+        triggerHaptic('double');
+        toast(`Dikkat: Tarih bugüne ait değil (${d}.${m}.${y}). Kaydetmek için tekrar dokunun.`);
+      } else {
+        triggerHaptic('tap');
+      }
       await context.refresh();
       return true;
     }

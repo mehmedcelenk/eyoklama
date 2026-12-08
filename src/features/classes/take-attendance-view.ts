@@ -43,8 +43,16 @@ const LUCIDE_LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width
 const SEARCH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
 const MORE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>`;
 
+export function isTakeDateNotToday(dateTimeLocal: string, now = new Date()): boolean {
+  if (!dateTimeLocal || dateTimeLocal.length < 10) return false;
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return dateTimeLocal.slice(0, 10) !== `${yyyy}-${mm}-${dd}`;
+}
+
 /**
- * Renders the top-right floating capsule for Take Attendance:
+ * Renders the bottom-center floating capsule for Take Attendance:
  * [Lock Kaydet / Emin misin?] [Search] [...] + dropdown
  */
 export function renderTakePageActionsHtml(params: {
@@ -54,16 +62,22 @@ export function renderTakePageActionsHtml(params: {
   const { notebook, takeState } = params;
   const canEdit = notebook ? notebook.canEdit : true;
   const readableTime = formatSessionHeaderTitle(takeState.dateTimeLocal || new Date());
+  const isDiffDate = isTakeDateNotToday(takeState.dateTimeLocal);
   const saveLabel = takeState.isSaving
     ? 'Kaydediliyor...'
     : toolbarUi.confirmSavePending
       ? 'Emin misin?'
       : 'Kaydet';
+  const confirmClass = toolbarUi.confirmSavePending
+    ? isDiffDate
+      ? 'is-confirming-danger'
+      : 'is-confirming'
+    : '';
 
   const saveBtnHtml = canEdit
     ? `<button
         type="button"
-        class="top-save-btn ${toolbarUi.confirmSavePending ? 'is-confirming' : ''} ${takeState.isSaving ? 'loading' : ''}"
+        class="top-save-btn ${confirmClass} ${takeState.isSaving ? 'loading' : ''}"
         data-action="submit-take-attendance"
         ${takeState.isSaving ? 'disabled' : ''}
       >
@@ -275,7 +289,7 @@ export function renderTakeAttendanceViewHtml(params: {
       ${
         !canEdit
           ? `<div class="notice" role="status">
-              Bu defterde <strong>Sadece İzleyebilir</strong> yetkiniz var. Raporları <strong>Çıktı Al</strong> sekmesinden indirebilirsiniz.
+              Bu defterde <strong>Sadece İzleyebilir</strong> yetkiniz var. Raporları <strong>İşlemler</strong> sekmesinden indirebilirsiniz.
             </div>`
           : ''
       }

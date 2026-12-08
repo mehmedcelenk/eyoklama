@@ -88,8 +88,8 @@ export async function buildPdfClassSection(
       if (!m.has(s.key)) return { text: '·', color: '#aaaaaa', alignment: 'center', margin: [0, 2, 0, 2] };
       const st = m.get(s.key);
       if (st === 'excused') return { text: 'i', color: '#d97706', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
-      if (st === 'absent') return { text: '-', color: '#d32f2f', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
-      return { text: '+', color: '#247a43', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
+      if (st === 'absent') return { text: '-', color: '#dc2626', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
+      return { text: '+', color: '#16a34a', bold: true, fontSize: 9, alignment: 'center', margin: [0, 2, 0, 2] };
     })
   ]);
 
@@ -101,8 +101,8 @@ export async function buildPdfClassSection(
     listName,
     day: dayKey(first.h.takenAt),
     content: [
-      { text: listName, fontSize: 12, bold: true, color: '#111111', margin: [0, 0, 0, 2] },
-      { text: teachers, fontSize: 7.5, color: '#777777', margin: [0, 0, 0, 5] },
+      { text: listName, fontSize: 11.5, bold: true, color: '#0f172a', margin: [0, 0, 0, 2] },
+      { text: teachers, fontSize: 7.5, color: '#64748b', margin: [0, 0, 0, 5] },
       rows.length
         ? {
             table: {
@@ -112,21 +112,21 @@ export async function buildPdfClassSection(
               dontBreakRows: true
             },
             layout: {
-              hLineWidth: (i: number, node: any) => (i === 0 || i === 1 || i === node.table.body.length ? 0.6 : 0.2),
+              hLineWidth: (i: number, node: any) => (i === 0 || i === 1 || i === node.table.body.length ? 0.65 : 0.2),
               vLineWidth: () => 0,
-              hLineColor: () => '#d0d0d0',
+              hLineColor: () => '#cbd5e1',
               paddingLeft: (i: number) => (i === 0 ? 4 : 2),
               paddingRight: (i: number) => (i === 0 ? 8 : 2),
               paddingTop: () => 2,
               paddingBottom: () => 2,
-              fillColor: (rowIndex: number) => (rowIndex === 0 ? '#f2f2f2' : null)
+              fillColor: (rowIndex: number) => (rowIndex === 0 ? '#f1f5f9' : rowIndex % 2 === 0 ? '#f8fafc' : null)
             }
           }
         : {
             text: 'Tüm öğrenciler mevcuttur (Devamsızlık/izin yok).',
             italics: true,
             fontSize: 8,
-            color: '#247a43',
+            color: '#16a34a',
             margin: [0, 4, 0, 8]
           }
     ]
@@ -151,9 +151,18 @@ export async function downloadSingleAttendancePdf(
 
     const doc = {
       pageSize: 'A4',
-      pageMargins: [30, 30, 30, 38],
-      defaultStyle: { font: 'Roboto', fontSize: 9, color: '#202020' },
-      content: section.content
+      pageMargins: [28, 26, 28, 34],
+      defaultStyle: { font: 'Roboto', fontSize: 9, color: '#0f172a' },
+      content: [
+        {
+          columns: [
+            { text: formatHistoryDay(section.day), fontSize: 12, bold: true, color: '#0f172a' },
+            { text: `Basım: ${new Date().toLocaleDateString('tr-TR')}`, alignment: 'right', fontSize: 7, color: '#64748b', margin: [0, 3, 0, 0] }
+          ],
+          margin: [0, 0, 0, 8]
+        },
+        ...section.content
+      ]
     };
     pdfMake.createPdf(doc).download(`${safeFileName(section.listName)}-${section.day}-ders.pdf`);
     toast('PDF dosyası indirildi.');
@@ -226,9 +235,12 @@ export async function downloadAllClassPdf(
     const lastDay = lastSession ? dayKey(lastSession.h.takenAt) : '';
     const rangeLabel = firstDay === lastDay ? formatHistoryDay(firstDay) : `${formatHistoryDay(firstDay)} – ${formatHistoryDay(lastDay)}`;
 
-    const colWidth = Math.max(7.5, Math.min(12.5, (814 - 135) / sessions.length));
-    const bodyFont = Math.max(6.5, Math.min(8, colWidth * 0.65));
-    const markFont = Math.max(7, Math.min(9.5, colWidth * 0.75));
+    const isLandscape = sessions.length > 14;
+    const printableWidth = (isLandscape ? 841.89 : 595.28) - 32;
+    const nameColBudget = isLandscape ? 135 : 120;
+    const colWidth = Math.max(8, Math.min(16, (printableWidth - nameColBudget) / sessions.length));
+    const bodyFont = Math.max(6.2, Math.min(8, colWidth * 0.65));
+    const markFont = Math.max(6.8, Math.min(9.5, colWidth * 0.75));
     const rowPad = sessions.length > 35 ? 0.2 : sessions.length > 20 ? 0.5 : 0.8;
 
     const dateGroups: Array<{ date: string; count: number; indices: number[] }> = [];
@@ -268,27 +280,28 @@ export async function downloadAllClassPdf(
       ...statusMaps.map((m) => {
         if (!m.has(s.key)) return { text: '·', color: '#aaaaaa', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
         const st = m.get(s.key);
-        if (st === 'present') return { text: '+', color: '#247a43', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
+        if (st === 'present') return { text: '+', color: '#16a34a', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
         if (st === 'excused') return { text: 'i', color: '#d97706', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
-        return { text: '-', color: '#d32f2f', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
+        return { text: '-', color: '#dc2626', bold: true, fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] };
       })
     ]);
 
     const doc = {
       pageSize: 'A4',
-      pageOrientation: 'portrait',
+      pageOrientation: isLandscape ? 'landscape' : 'portrait',
       pageMargins: [16, 14, 16, 16],
-      defaultStyle: { font: 'Roboto', fontSize: bodyFont, color: '#202020' },
+      defaultStyle: { font: 'Roboto', fontSize: bodyFont, color: '#0f172a' },
       content: [
         {
           columns: [
             {
               stack: [
-                { text: list.name, fontSize: 12, bold: true },
-                { text: rangeLabel, fontSize: 6.5, color: '#666666', margin: [0, 1, 0, 0] },
-                { text: `${sessions.length} ders · - Yok  i İzinli`, fontSize: 6, color: '#777777', margin: [0, 2, 0, 0] }
+                { text: list.name, fontSize: 12, bold: true, color: '#0f172a' },
+                { text: rangeLabel, fontSize: 6.8, color: '#475569', margin: [0, 1, 0, 0] },
+                { text: `${sessions.length} ders · - Yok  i İzinli`, fontSize: 6.2, color: '#64748b', margin: [0, 2, 0, 0] }
               ]
-            }
+            },
+            { text: `Basım: ${new Date().toLocaleDateString('tr-TR')}`, alignment: 'right', fontSize: 6.5, color: '#64748b' }
           ],
           margin: [0, 0, 0, 5]
         },
@@ -301,21 +314,21 @@ export async function downloadAllClassPdf(
                 dontBreakRows: true
               },
               layout: {
-                hLineWidth: (i: number, node: any) => (i === 0 || i === 2 || i === node.table.body.length ? 0.55 : 0.18),
+                hLineWidth: (i: number, node: any) => (i === 0 || i === 2 || i === node.table.body.length ? 0.65 : 0.2),
                 vLineWidth: () => 0,
-                hLineColor: () => '#d8d8d8',
+                hLineColor: () => '#cbd5e1',
                 paddingLeft: (i: number) => (i === 0 ? 3 : 0),
                 paddingRight: (i: number) => (i === 0 ? 6 : 0),
                 paddingTop: () => 0,
                 paddingBottom: () => 0,
-                fillColor: (rowIndex: number) => (rowIndex < 2 ? '#f4f4f4' : null)
+                fillColor: (rowIndex: number) => (rowIndex < 2 ? '#f1f5f9' : rowIndex % 2 === 0 ? '#f8fafc' : null)
               }
             }
           : {
               text: 'Tüm öğrenciler derste mevcuttur (Yok veya izinli öğrenci bulunmamaktadır).',
               italics: true,
               fontSize: 8,
-              color: '#247a43',
+              color: '#16a34a',
               margin: [0, 6, 0, 8]
             }
       ]

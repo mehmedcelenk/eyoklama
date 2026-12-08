@@ -55,35 +55,39 @@ export async function downloadDayPdf(day: string, context: FeatureContext): Prom
       return;
     }
 
+    const pairedRows = [];
+    for (let i = 0; i < sections.length; i += 2) {
+      const pair = sections.slice(i, i + 2);
+      pairedRows.push({
+        columns: pair.map((sec) => ({ width: '*', stack: sec.content })),
+        columnGap: 18,
+        margin: [0, 0, 0, 12]
+      });
+    }
+
     const doc = {
       pageSize: 'A4',
       pageOrientation: 'portrait',
       pageMargins: [24, 22, 24, 26],
-      defaultStyle: { font: 'Roboto', fontSize: 8.5, color: '#202020' },
+      defaultStyle: { font: 'Roboto', fontSize: 8.5, color: '#0f172a' },
       footer: (currentPage: number, pageCount: number) => ({
         text: `${currentPage} / ${pageCount}`,
         alignment: 'center',
         fontSize: 7,
-        color: '#909090',
+        color: '#64748b',
         margin: [0, 6, 0, 0]
       }),
       content: [
         {
           columns: [
-            { text: formatHistoryDay(day), fontSize: 13, bold: true },
-            { text: '- Yok   i İzinli', alignment: 'right', fontSize: 8, color: '#666666', margin: [0, 2, 0, 0] }
+            { text: formatHistoryDay(day), fontSize: 13, bold: true, color: '#0f172a' },
+            { text: '- Yok   i İzinli', alignment: 'right', fontSize: 8, color: '#64748b', margin: [0, 2, 0, 0] }
           ],
           margin: [0, 0, 0, 10]
         },
-        {
-          columns: sections.map((sec) => ({
-            width: 'auto',
-            stack: sec.content
-          })),
-          columnGap: 24
-        },
-        { text: 'İmza', alignment: 'right', fontSize: 8, color: '#666666', margin: [0, 18, 28, 2] },
-        { text: '________________________', alignment: 'right', fontSize: 8, color: '#888888' }
+        ...pairedRows,
+        { text: 'İmza', alignment: 'right', fontSize: 8, color: '#64748b', margin: [0, 14, 28, 2] },
+        { text: '________________________', alignment: 'right', fontSize: 8, color: '#94a3b8' }
       ]
     };
 

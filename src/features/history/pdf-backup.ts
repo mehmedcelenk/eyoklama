@@ -221,6 +221,10 @@ export async function downloadClassBlankPdf(classList: ClassList): Promise<void>
   const sortedStudents = [...classList.students].sort((a, b) =>
     `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'tr')
   );
+  if (!sortedStudents.length) {
+    toast('Öğrenci bulunamadı.');
+    return;
+  }
 
   const layout = computeBlankLayout(sortedStudents.length);
 
@@ -239,6 +243,13 @@ export async function downloadClassBlankPdf(classList: ClassList): Promise<void>
     pageOrientation: layout.isLandscape ? 'landscape' : 'portrait',
     pageMargins: [layout.margin, layout.margin, layout.margin, layout.margin],
     defaultStyle: { font: 'Roboto', fontSize: layout.bodyFont, color: '#0f172a' },
+    header: (currentPage: number, pageCount: number) => {
+      if (pageCount <= 1) return null;
+      return {
+        svg: `<svg width="24" height="110"><text x="12" y="55" transform="rotate(90 12,55)" font-family="Roboto" font-size="15" font-weight="bold" fill="#090909" text-anchor="middle">${currentPage}/${pageCount}. SAYFA</text></svg>`,
+        absolutePosition: { x: layout.pageWidth - 24, y: 38 }
+      };
+    },
     content: [
       {
         columns: [

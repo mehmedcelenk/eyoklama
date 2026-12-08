@@ -77,8 +77,8 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
       expect(getPageTitle('classes', mockState)).toBe('eyoklama');
     });
 
-    it('returns Çıktı Al for history tab', () => {
-      expect(getPageTitle('history', mockState)).toBe('Çıktı Al');
+    it('returns İşlemler for history tab', () => {
+      expect(getPageTitle('history', mockState)).toBe('İşlemler');
     });
 
     it('returns Profil for settings tab', () => {

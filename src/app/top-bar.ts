@@ -54,7 +54,7 @@ function resolveTopBarModel(context: FeatureContext): {
   }
 
   if (tab === 'history') {
-    return { isHome: false, title: 'Çıktı Al', backLabel: 'Ana Sayfaya Dön' };
+    return { isHome: false, title: 'İşlemler', backLabel: 'Ana Sayfaya Dön' };
   }
 
   return { isHome: true, title: 'eyoklama', backLabel: 'Ana Sayfa' };
@@ -68,7 +68,7 @@ export function getPageTitle(tab: TabName, _state?: AppState): string {
     case 'classes':
       return 'eyoklama';
     case 'history':
-      return 'Çıktı Al';
+      return 'İşlemler';
     case 'settings':
       return 'Profil';
     default:

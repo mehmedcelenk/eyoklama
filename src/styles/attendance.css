@@ -189,6 +189,11 @@ tr.row-invalid td {
   color: var(--green);
   border-color: #2c6e40;
 }
+.top-save-btn.is-confirming-danger {
+  background: #3b1114;
+  color: var(--red);
+  border-color: #7a262c;
+}
 .top-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .take-more-dropdown {
