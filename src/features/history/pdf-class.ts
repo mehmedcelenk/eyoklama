@@ -8,6 +8,7 @@ import { safeFileName } from '../../shared/formatters';
 import { dayKey, pdfCleanDate, formatHistoryDay } from '../../shared/date';
 import { toast } from '../../shared/toast';
 import { ensurePdfMake } from '../../shared/pdf-loader';
+import { shareFileOrDownload } from '../../shared/web-apis';
 
 export interface PdfClassSectionResult {
   listName: string;
@@ -74,11 +75,7 @@ export async function buildPdfClassSection(
   const headerRow: any[] = [{ text: 'Öğrenci', bold: true, fontSize: 8.5, margin: [0, 2, 0, 2] }];
   sessions.forEach((_, i) => {
     headerRow.push({
-      text: n > 1 ? `${i + 1}/${n}` : '1/1',
-      bold: true,
-      fontSize: 8,
-      alignment: 'center',
-      margin: [0, 2, 0, 2]
+      text: n > 1 ? `${i + 1}/${n}` : '1/1', bold: true, fontSize: 8, alignment: 'center', margin: [0, 2, 0, 2]
     });
   });
 
@@ -138,17 +135,20 @@ export async function buildPdfClassSection(
  */
 export async function downloadSingleAttendancePdf(
   attendanceId: string,
-  context: FeatureContext
+  context: FeatureContext,
+  mode: 'download' | 'share' = 'download'
 ): Promise<void> {
   try {
     const pdfMake = await ensurePdfMake();
     const state = context.getState();
     const h = state.history.records.find((x) => x.id === attendanceId);
     if (!h) throw new Error('Yoklama bulunamadı.');
-
     const section = await buildPdfClassSection([h], context);
     if (!section) return;
-
+    const dt = new Date(h.takenAt);
+    const hh = String(dt.getHours()).padStart(2, '0');
+    const mm = String(dt.getMinutes()).padStart(2, '0');
+    const fileName = `${safeFileName(section.listName)}_${section.day}_${hh}-${mm}.pdf`;
     const doc = {
       pageSize: 'A4',
       pageMargins: [28, 26, 28, 34],
@@ -164,11 +164,18 @@ export async function downloadSingleAttendancePdf(
         ...section.content
       ]
     };
-    pdfMake.createPdf(doc).download(`${safeFileName(section.listName)}-${section.day}-ders.pdf`);
+    const pdfObj = pdfMake.createPdf(doc) as { download: (n: string) => void; getBlob?: (cb: (b: Blob) => void) => void };
+    if (mode === 'share' && typeof pdfObj.getBlob === 'function') {
+      const blob = await new Promise<Blob>((resolve) => pdfObj.getBlob!((b) => resolve(b)));
+      const res = await shareFileOrDownload({ blob, fileName, title: `${section.listName} · ${formatHistoryDay(section.day)}` });
+      if (res === 'downloaded') toast('PDF dosyası indirildi.');
+      return;
+    }
+    pdfObj.download(fileName);
     toast('PDF dosyası indirildi.');
   } catch (e: unknown) {
     const err = e as { message?: string };
-    toast(err.message || 'PDF oluşturulamadı.');
+    toast(err.message || 'PDF oluşturulamadı.', 'err');
   }
 }
 
@@ -266,11 +273,7 @@ export async function downloadAllClassPdf(
       g.indices.forEach((_, localIdx) => {
         headerRow2.push({
           text: g.count > 1 ? `${localIdx + 1}/${g.count}` : '1',
-          bold: true,
-          fontSize: 5.8,
-          alignment: 'center',
-          color: '#444444',
-          margin: [0, 0, 0, 1]
+          bold: true, fontSize: 5.8, alignment: 'center', color: '#444444', margin: [0, 0, 0, 1]
         });
       });
     });

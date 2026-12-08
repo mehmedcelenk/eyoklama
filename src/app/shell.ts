@@ -75,10 +75,12 @@ export function initEventDelegation(context: FeatureContext): void {
   initTopBarEvents(context);
 
   window.addEventListener('offline', () => {
-    toast('Şu an çevrimdışısınız.');
+    toast('Şu an çevrimdışısınız.', 'err');
+    updateTopBar(context);
   });
   window.addEventListener('online', () => {
     toast('İnternet bağlantısı yeniden kuruldu.');
+    updateTopBar(context);
     void flushOfflineAttendanceQueue(context).finally(() => {
       updateOfflineAppBadge(getOfflineAttendanceQueue().length);
     });
@@ -171,6 +173,12 @@ export function initEventDelegation(context: FeatureContext): void {
         const val = (target as HTMLInputElement).value.trim();
         tabEl.textContent = val || tabEl.dataset.fallback || 'İlk Yoklaman';
       }
+    } else if (target?.id === 'settingsDeleteConfirmInput') {
+      const inp = target as HTMLInputElement;
+      const required = (inp.dataset.requiredPhrase || '').trim().toLocaleLowerCase('tr-TR');
+      const typed = inp.value.trim().toLocaleLowerCase('tr-TR');
+      const btn = document.getElementById('settingsConfirmDeleteBtn') as HTMLButtonElement | null;
+      if (btn) btn.disabled = !required || typed !== required;
     }
   });
 

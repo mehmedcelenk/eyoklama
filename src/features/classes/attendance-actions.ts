@@ -167,6 +167,10 @@ export async function handleTakeAndRosterAction(
   }
 
   if (action === 'submit-take-attendance') {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      toast('İnternet bağlantısı yok. Bağlantı gelince kaydedebilirsiniz.', 'err');
+      return true;
+    }
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
     const state = context.getState();
@@ -174,7 +178,7 @@ export async function handleTakeAndRosterAction(
       (n) => n.fileId === (state.classes.activeNotebookId || state.classes.notebooks?.[0]?.fileId)
     );
     if (activeNb?.meta?.requireCourseNote && !take.courseName.trim()) {
-      toast('Lütfen ders veya not girin.');
+      toast('Lütfen ders veya not girin.', 'err');
       ($('takeCourseInput') as HTMLInputElement | null)?.focus();
       return true;
     }
@@ -183,7 +187,7 @@ export async function handleTakeAndRosterAction(
     ui.showAllSubmenu = false;
     if (!ui.dateConfirmed) {
       triggerHaptic('tap');
-      toast('Önce üstteki tarihi onaylayın (✓).');
+      toast('Önce üstteki tarihi onaylayın (✓).', 'err');
       return true;
     }
     if (!ui.confirmSavePending) {
@@ -191,7 +195,7 @@ export async function handleTakeAndRosterAction(
       if (isTakeDateNotToday(take.dateTimeLocal)) {
         const [y, m, d] = take.dateTimeLocal.slice(0, 10).split('-');
         triggerHaptic('double');
-        toast(`Dikkat: Tarih bugüne ait değil (${d}.${m}.${y}). Kaydetmek için tekrar dokunun.`);
+        toast(`Dikkat: Tarih bugüne ait değil (${d}.${m}.${y}).`, 'err');
       } else {
         triggerHaptic('tap');
       }
@@ -200,7 +204,23 @@ export async function handleTakeAndRosterAction(
     }
     ui.confirmSavePending = false;
     const ok = await submitTakeAttendance(context);
-    if (ok) triggerHaptic('success');
+    if (ok) {
+      const savedId = getTakeAttendanceState().lastSavedRecordId;
+      triggerHaptic('success');
+      resetTakeToolbarUiState();
+      resetTakeAttendanceState();
+      releaseWakeLock();
+      await context.refresh();
+      if (savedId) {
+        const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`;
+        toast('Kaydedildi', 'ok', {
+          label: 'Hemen paylaş',
+          action: 'share-single-pdf',
+          dataset: { 'attendance-id': savedId },
+          iconSvg: shareIcon
+        });
+      }
+    }
     updateOfflineAppBadge(getOfflineAttendanceQueue().length);
     return true;
   }

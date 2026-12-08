@@ -120,10 +120,26 @@ th, td { padding: 9px 7px; border-bottom: 1px solid var(--line); text-align: lef
 th { color: #aaa; }
 
 .toast {
-  position: fixed; left: 50%; bottom: max(80px, calc(env(safe-area-inset-bottom) + 74px)); transform: translateX(-50%);
-  z-index: 100; width: min(92vw, 520px); padding: 11px 13px; border: 1px solid var(--line2);
-  border-radius: 9px; background: #151515; color: #fff; box-shadow: var(--shadow); font-weight: 700;
+  position: fixed; left: 50%; bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px));
+  transform: translateX(-50%); z-index: 100; max-width: min(92vw, 440px); width: max-content;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border-radius: 16px;
+  background: var(--capsule-bg); border: 1px solid var(--capsule-border);
+  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+  color: var(--text); box-shadow: var(--capsule-shadow); font-size: 0.84rem; font-weight: 650;
 }
+.toast.error {
+  background: rgba(59, 17, 20, 0.94); border-color: rgba(255, 155, 152, 0.38); color: #ffd4d2;
+}
+.toast-msg { line-height: 1.35; }
+.toast-action-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.12); color: #ffffff; font-size: 0.78rem; font-weight: 720;
+  white-space: nowrap; transition: transform 140ms var(--ease-out), background-color 140ms ease;
+}
+.toast-action-btn:active { transform: scale(0.95); }
+.toast-action-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

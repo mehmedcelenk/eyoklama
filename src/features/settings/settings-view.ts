@@ -22,7 +22,6 @@ import {
   renderDeleteConfirmSubViewHtml,
   renderMainSettingsHtml,
   renderNewNotebookChoiceSubViewHtml,
-  renderNotebookDetailDockHtml,
   renderNotebookDetailSubViewHtml
 } from './settings-subviews';
 import {
@@ -38,6 +37,7 @@ type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' 
 
 let subView: SettingsSubView = 'main';
 let inspectedNotebookId = '';
+let newNotebookOpen = false;
 let sortDraft: StudentSortMode | null = null;
 let requireCourseDraft: boolean | null = null;
 let isTrashing = false;
@@ -47,6 +47,7 @@ export function resetSharingState(): void {
   resetSharingViewState();
   subView = 'main';
   inspectedNotebookId = '';
+  newNotebookOpen = false;
   sortDraft = null;
   requireCourseDraft = null;
   isTrashing = false;
@@ -68,14 +69,8 @@ export function getSettingsTopBarTitle(context: FeatureContext): string {
   return 'Profil';
 }
 
-export function renderSettingsPageActionsHtml(context: FeatureContext): string {
-  if (subView !== 'notebook-detail') return '';
-  const state = context.getState();
-  const notebooks = state.classes.notebooks || [];
-  const targetId = inspectedNotebookId || state.classes.activeNotebookId || notebooks[0]?.fileId || '';
-  const targetNb = notebooks.find((n) => n.fileId === targetId);
-  if (!targetNb) return '';
-  return renderNotebookDetailDockHtml(targetNb, Boolean(targetNb.ownedByMe));
+export function renderSettingsPageActionsHtml(_context: FeatureContext): string {
+  return '';
 }
 
 export function navigateSettingsBack(context: FeatureContext): boolean {
@@ -90,12 +85,7 @@ export function navigateSettingsBack(context: FeatureContext): boolean {
     void context.refresh();
     return true;
   }
-  if (subView === 'advanced' || subView === 'delete-confirm') {
-    subView = 'notebook-detail';
-    void context.refresh();
-    return true;
-  }
-  if (subView === 'notebook-detail' || subView === 'new-notebook') {
+  if (subView !== 'main') {
     inspectedNotebookId = '';
     subView = 'main';
     void context.refresh();
@@ -159,7 +149,7 @@ export function renderSettingsView(context: FeatureContext): void {
     subView = 'main';
     inspectedNotebookId = '';
     const { displayName, email } = state.session;
-    page.innerHTML = renderMainSettingsHtml(displayName, email, activeNotebookId, notebooks);
+    page.innerHTML = renderMainSettingsHtml(displayName, email, activeNotebookId, notebooks, newNotebookOpen);
   }
   if (activeHelpGuide) {
     page.innerHTML += renderPrefGuideModalHtml(activeHelpGuide);
@@ -195,8 +185,14 @@ export async function handleSettingsAction(
     return true;
   }
 
+  if (action === 'settings-toggle-new-notebook') {
+    newNotebookOpen = !newNotebookOpen;
+    await context.refresh();
+    return true;
+  }
+
   if (action === 'settings-open-new-notebook') {
-    subView = 'new-notebook';
+    newNotebookOpen = true;
     await context.refresh();
     return true;
   }
@@ -229,9 +225,11 @@ export async function handleSettingsAction(
   }
 
   if (action === 'settings-open-advanced') {
-    if (!activeNb?.ownedByMe) return true;
-    sortDraft = activeNb.meta?.sortMode || 'kaynak_sira';
-    requireCourseDraft = Boolean(activeNb.meta?.requireCourseNote);
+    if (ds.fileId) inspectedNotebookId = ds.fileId;
+    const nb = notebooks.find((n) => n.fileId === (ds.fileId || targetId)) || activeNb;
+    if (!nb?.ownedByMe) return true;
+    sortDraft = nb.meta?.sortMode || 'kaynak_sira';
+    requireCourseDraft = Boolean(nb.meta?.requireCourseNote);
     subView = 'advanced';
     await context.refresh();
     return true;
@@ -245,7 +243,9 @@ export async function handleSettingsAction(
   }
 
   if (action === 'settings-open-delete') {
-    if (!activeNb) return true;
+    if (ds.fileId) inspectedNotebookId = ds.fileId;
+    const nb = notebooks.find((n) => n.fileId === (ds.fileId || targetId)) || activeNb;
+    if (!nb) return true;
     subView = 'delete-confirm';
     await context.refresh();
     return true;

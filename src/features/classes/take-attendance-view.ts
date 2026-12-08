@@ -64,18 +64,16 @@ export function renderTakePageActionsHtml(params: {
 }): string {
   const { notebook, takeState } = params;
   const canEdit = notebook ? notebook.canEdit : true;
-  const isDiffDate = isTakeDateNotToday(takeState.dateTimeLocal);
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const saveLabel = takeState.isSaving
     ? 'Kaydediliyor...'
     : toolbarUi.confirmSavePending
-      ? 'Emin misin?'
+      ? 'Eminim'
       : 'Kaydet';
-  const confirmClass = !toolbarUi.dateConfirmed
+  const confirmClass = isOffline || !toolbarUi.dateConfirmed
     ? 'is-locked-unconfirmed'
     : toolbarUi.confirmSavePending
-      ? isDiffDate
-        ? 'is-confirming-danger'
-        : 'is-confirming'
+      ? 'is-confirming'
       : '';
 
   const saveBtnHtml = canEdit
@@ -83,7 +81,7 @@ export function renderTakePageActionsHtml(params: {
         type="button"
         class="top-save-btn ${confirmClass} ${takeState.isSaving ? 'loading' : ''}"
         data-action="submit-take-attendance"
-        ${takeState.isSaving ? 'disabled' : ''}
+        ${takeState.isSaving || isOffline ? 'disabled' : ''}
       >
         ${LUCIDE_LOCK_SVG}
         <span>${saveLabel}</span>
@@ -197,32 +195,6 @@ export function renderTakeAttendanceViewHtml(params: {
 
   const pendingQueueCount = getOfflineAttendanceQueue().length;
 
-  const postSaveMiniBarHtml = takeState.lastSavedRecordId
-    ? `
-      <div class="notice success row between post-save-bar" role="status">
-        <strong>Kaydedildi ✓</strong>
-        <div class="post-save-actions">
-          <button
-            type="button"
-            class="btn small"
-            data-action="copy-single-attendance"
-            data-attendance-id="${escapeHtml(takeState.lastSavedRecordId)}"
-          >
-            Paylaş / Kopyala
-          </button>
-          <button
-            type="button"
-            class="btn secondary small"
-            data-action="download-single-pdf"
-            data-attendance-id="${escapeHtml(takeState.lastSavedRecordId)}"
-          >
-            PDF
-          </button>
-        </div>
-      </div>
-    `
-    : '';
-
   const tokenRefreshBannerHtml = takeState.needsTokenRefresh
     ? `
       <div class="notice error row between" role="alert">
@@ -302,7 +274,6 @@ export function renderTakeAttendanceViewHtml(params: {
     <section class="stack" style="gap:10px" aria-label="${escapeHtml(group.name)} yoklama alma">
       ${dateRowHtml}
       ${courseFieldHtml}
-      ${postSaveMiniBarHtml}
       ${tokenRefreshBannerHtml}
       ${offlineQueueBannerHtml}
       ${

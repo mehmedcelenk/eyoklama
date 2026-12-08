@@ -3,7 +3,7 @@ import { shouldSkipClickDelegation } from '../../src/app/shell';
 import { syncUpdatedGroupsToSheets } from '../../src/data/google/sheets-diff';
 import type { AppState, FeatureContext, NotebookGroup } from '../../src/data/models/types';
 import { filterHistoryRecords, resetHistoryFilterState } from '../../src/features/history/history-filter';
-import { handleSettingsAction, renderSettingsPageActionsHtml, renderSettingsView, resetSharingState } from '../../src/features/settings/settings-view';
+import { handleSettingsAction, renderSettingsView, resetSharingState } from '../../src/features/settings/settings-view';
 
 function makeContext(ownedByMe: boolean, canEdit = true): { state: AppState; context: FeatureContext } {
   const state: AppState = {
@@ -164,24 +164,23 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     expect(mainHtml).toContain('Hesabım');
     expect(mainHtml).toContain('Ayşe Müdür');
     expect(mainHtml).toContain('Yoklama Defterlerim');
-    expect(mainHtml).toContain('Aktif ✓');
+    expect(mainHtml).toContain('Aktif');
+    expect(mainHtml).toContain('Google Sheet’te Aç');
+    expect(mainHtml).toContain('Yeni Yoklama Ekle');
+    expect(mainHtml).toContain('Ayarlar');
+    expect(mainHtml).toContain('Defteri Sil');
     expect(mainHtml).toContain('+ Yeni Defter');
     expect(mainHtml).not.toContain('Seçili Defter');
     expect(mainHtml).not.toContain('<input');
     expect(mainHtml).not.toContain('<select');
 
-    // Drill-down on notebook click opens its dedicated settings sub-screen
-    await handleSettingsAction('settings-open-notebook-detail', { fileId: 'nb-1' }, document.createElement('button'), context);
-    const detailHtml = document.getElementById('settingsPage')?.innerHTML || '';
-    const dockHtml = renderSettingsPageActionsHtml(context);
-    expect(detailHtml).not.toContain('← Ayarlar');
-    expect(detailHtml).toContain('Aktif Defter ✓');
-    expect(dockHtml).toContain('Google Sheet’te Aç');
-    expect(dockHtml).toContain('Yeni Yoklama Ekle');
-    expect(dockHtml).toContain('Ayarlar');
-    expect(dockHtml).toContain('Defteri Sil');
+    // Inline + Yeni Defter reveals Oluştur / Katıl right below
+    await handleSettingsAction('settings-toggle-new-notebook', {}, document.createElement('button'), context);
+    const expandedHtml = document.getElementById('settingsPage')?.innerHTML || '';
+    expect(expandedHtml).toContain('Oluştur');
+    expect(expandedHtml).toContain('Katıl');
 
-    await handleSettingsAction('settings-open-advanced', {}, document.createElement('button'), context);
+    await handleSettingsAction('settings-open-advanced', { fileId: 'nb-1' }, document.createElement('button'), context);
     const advHtml = document.getElementById('settingsPage')?.innerHTML || '';
     expect(advHtml).toContain('Hocalar ve Erişim');
     expect(advHtml).toContain('Öğrenci Listesini Güncelle');
@@ -233,10 +232,11 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
       renderSettingsView(context);
     });
 
-    await handleSettingsAction('settings-open-delete', {}, document.createElement('button'), context);
+    await handleSettingsAction('settings-open-delete', { fileId: 'nb-1' }, document.createElement('button'), context);
     const confirmHtml = document.getElementById('settingsPage')?.innerHTML || '';
+    expect(confirmHtml).toContain('ATATÜRK LİSESİ yoklamasını sil');
+    expect(confirmHtml).toContain('Onaylıyorum, silinsin');
     expect(confirmHtml).toContain('Sadece bu uygulamadan kaldır');
-    expect(confirmHtml).toContain('Google Drive’da da çöp kutusuna taşı');
 
     await handleSettingsAction('settings-trash-notebook', {}, document.createElement('button'), context);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -249,19 +249,17 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     expect(state.classes.notebooks).toEqual([]);
   });
 
-  it('shows only Leave Notebook and hides owner actions in detail sub-screen when ownedByMe=false', async () => {
+  it('shows only Leave Notebook and hides owner actions on main row when ownedByMe=false', async () => {
     const { state, context } = makeContext(false, true);
     context.refresh = vi.fn().mockImplementation(async () => {
       renderSettingsView(context);
     });
-    await handleSettingsAction('settings-open-notebook-detail', { fileId: 'nb-1' }, document.createElement('button'), context);
+    renderSettingsView(context);
     const html = document.getElementById('settingsPage')?.innerHTML || '';
-    const dockHtml = renderSettingsPageActionsHtml(context);
 
-    expect(html).toContain('Paylaşılan defter');
-    expect(dockHtml).toContain('Listemden Kaldır');
-    expect(dockHtml).not.toContain('Yeni Yoklama Ekle');
-    expect(dockHtml).not.toContain('settings-open-advanced');
+    expect(html).toContain('Listemden Kaldır');
+    expect(html).not.toContain('Yeni Yoklama Ekle');
+    expect(html).not.toContain('settings-open-advanced');
 
     await handleSettingsAction('settings-leave-notebook', {}, document.createElement('button'), context);
     expect(state.classes.notebooks).toEqual([]);

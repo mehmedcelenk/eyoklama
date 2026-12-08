@@ -1,38 +1,50 @@
 /**
- * Notification Toast Utility
+ * Modern Floating Glass Notification Toast Utility
  * Vibecoding-Safe Native DOM Architecture
- * Lightweight, DOM-resilient notification messenger
  */
+
+import { escapeHtml } from './sanitization';
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
+export interface ToastAction {
+  label: string;
+  action: string;
+  dataset?: Record<string, string>;
+  iconSvg?: string;
+}
+
 /**
- * Displays a transient notification toast message in the UI.
- * Safely guards against non-DOM / test environments.
- *
- * @param msg Message text to display
- * @param type Optional styling type ('err' or 'ok')
+ * Displays a transient glass notification toast in the UI.
+ * Supports optional error styling ('err') and an inline action button.
  */
-export function toast(msg: string, type?: 'err' | 'ok'): void {
+export function toast(msg: string, type?: 'err' | 'ok', action?: ToastAction): void {
   if (typeof document === 'undefined') return;
 
   const toastEl = document.getElementById('toast');
   if (!toastEl) return;
 
-  toastEl.textContent = msg;
-  toastEl.classList.remove('hidden');
-
-  if (type === 'err') {
-    toastEl.classList.add('error');
+  if (action) {
+    const dataAttrs = Object.entries(action.dataset || {})
+      .map(([k, v]) => `data-${k}="${escapeHtml(v)}"`)
+      .join(' ');
+    toastEl.innerHTML = `
+      <span class="toast-msg">${escapeHtml(msg)}</span>
+      <button type="button" class="toast-action-btn" data-action="${escapeHtml(action.action)}" ${dataAttrs}>
+        <span>${escapeHtml(action.label)}</span>
+        ${action.iconSvg || ''}
+      </button>
+    `;
   } else {
-    toastEl.classList.remove('error');
+    toastEl.textContent = msg;
   }
 
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-  }
+  toastEl.classList.remove('hidden');
+  toastEl.classList.toggle('error', type === 'err');
+  toastEl.classList.toggle('has-action', Boolean(action));
 
+  if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.classList.add('hidden');
-  }, 3000);
+  }, action ? 6500 : 3200);
 }

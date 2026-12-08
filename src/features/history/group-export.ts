@@ -113,6 +113,11 @@ export async function handleHistoryExportAction(
     await downloadSingleAttendancePdf(ds.attendanceId, context);
     return true;
   }
+  if (action === 'share-single-pdf' && ds.attendanceId) {
+    const { downloadSingleAttendancePdf } = await import('./pdf-class');
+    await downloadSingleAttendancePdf(ds.attendanceId, context, 'share');
+    return true;
+  }
   if (action === 'download-day-pdf' && ds.day) {
     const { downloadDayPdf } = await import('./pdf-day');
     await downloadDayPdf(ds.day, context);

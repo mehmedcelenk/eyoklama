@@ -12,7 +12,8 @@ export function renderMainSettingsHtml(
   displayName: string,
   email: string,
   activeNotebookId: string,
-  notebooks: ConnectedNotebook[]
+  notebooks: ConnectedNotebook[],
+  newNotebookOpen = false
 ): string {
   const accountHtml = `
     <div class="stack" style="gap:6px">
@@ -32,22 +33,46 @@ export function renderMainSettingsHtml(
   const notebookRowsHtml = notebooks
     .map((nb) => {
       const isActive = nb.fileId === activeNotebookId;
+      const isOwner = Boolean(nb.ownedByMe);
       const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
-      const roleSub = nb.ownedByMe ? 'Senin defterin' : 'Paylaşılan defter';
+      const fid = escapeHtml(nb.fileId);
+      const sheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(nb.fileId)}/edit`;
       return `
-        <button type="button" class="ios-list-row" data-action="settings-open-notebook-detail" data-file-id="${escapeHtml(nb.fileId)}">
-          <div class="ios-list-row-copy">
-            <span class="ios-list-row-title">${escapeHtml(label)}</span>
-            <span class="ios-list-row-sub">${roleSub}</span>
+        <div class="ios-settings-row" style="gap:8px">
+          <button type="button" class="ios-settings-copy" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;min-width:0;flex:1" data-action="switch-active-notebook" data-file-id="${fid}">
+            <span class="ios-settings-title" style="display:inline-flex;align-items:center;gap:6px">
+              <span>${escapeHtml(label)}</span>
+              ${isActive ? '<span class="ios-active-badge" style="font-size:0.68rem">Aktif</span>' : ''}
+            </span>
+          </button>
+          <div class="row" style="gap:2px;flex-wrap:nowrap;flex-shrink:0">
+            <a href="${sheetUrl}" target="_blank" rel="noopener noreferrer" class="top-icon-btn" title="Google Sheet’te Aç" aria-label="Google Sheet’te Aç">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+            ${isOwner ? `
+            <button type="button" class="top-icon-btn" data-action="open-add-attendance-to-notebook" data-file-id="${fid}" title="Yeni Yoklama Ekle" aria-label="Yeni Yoklama Ekle">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button type="button" class="top-icon-btn" data-action="settings-open-advanced" data-file-id="${fid}" title="Ayarlar" aria-label="Ayarlar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>` : ''}
+            <button type="button" class="top-icon-btn danger" style="color:var(--red)" data-action="settings-open-delete" data-file-id="${fid}" title="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}" aria-label="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            </button>
           </div>
-          <div class="row" style="gap:8px;align-items:center">
-            ${isActive ? '<span class="ios-active-badge">Aktif ✓</span>' : ''}
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </div>
-        </button>
+        </div>
       `;
     })
     .join('');
+
+  const inlineNewChoicesHtml = newNotebookOpen
+    ? `
+      <div class="ios-settings-row" style="gap:8px;padding-top:6px;padding-bottom:10px">
+        <button type="button" class="btn small" style="flex:1" data-action="open-create-wizard">Oluştur</button>
+        <button type="button" class="btn secondary small" style="flex:1" data-action="connect-shared-notebook">Katıl</button>
+      </div>
+    `
+    : '';
 
   return `
     <div class="stack" style="gap:20px">
@@ -56,10 +81,11 @@ export function renderMainSettingsHtml(
         <span class="ios-section-label">Yoklama Defterlerim</span>
         <div class="ios-settings-group">
           ${notebookRowsHtml || '<div class="ios-settings-row"><span class="muted tiny">Henüz bağlı defter yok.</span></div>'}
-          <button type="button" class="ios-list-row" data-action="settings-open-new-notebook">
+          <button type="button" class="ios-list-row" data-action="settings-toggle-new-notebook" aria-expanded="${newNotebookOpen}">
             <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter</span>
-            <span class="ios-chevron" aria-hidden="true">›</span>
+            <span class="ios-chevron" aria-hidden="true">${newNotebookOpen ? '▾' : '›'}</span>
           </button>
+          ${inlineNewChoicesHtml}
         </div>
       </div>
     </div>
@@ -113,29 +139,6 @@ export function renderNotebookDetailSubViewHtml(
         </div>
         <span class="muted tiny">${roleLabel}</span>
       </div>
-    </div>
-  `;
-}
-
-/** Renders bottom-center icon-only dock for notebook detail screen. */
-export function renderNotebookDetailDockHtml(notebook: ConnectedNotebook, isOwner: boolean): string {
-  const fid = escapeHtml(notebook.fileId);
-  const sheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(notebook.fileId)}/edit`;
-  return `
-    <div class="top-capsule top-page-actions">
-      <a href="${sheetUrl}" target="_blank" rel="noopener noreferrer" class="top-icon-btn" title="Google Sheet’te Aç" aria-label="Google Sheet’te Aç">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-      </a>
-      ${isOwner ? `
-      <button type="button" class="top-icon-btn" data-action="open-add-attendance-to-notebook" data-file-id="${fid}" title="Yeni Yoklama Ekle" aria-label="Yeni Yoklama Ekle">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </button>
-      <button type="button" class="top-icon-btn" data-action="settings-open-advanced" title="Ayarlar" aria-label="Ayarlar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>` : ''}
-      <button type="button" class="top-icon-btn danger" data-action="settings-open-delete" title="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}" aria-label="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-      </button>
     </div>
   `;
 }
@@ -294,33 +297,49 @@ export function renderDeleteConfirmSubViewHtml(
     `;
   }
 
+  const requiredPhrase = `${cleanName} yoklamasını sil`;
   return `
     <div class="stack" style="gap:16px">
-      <div class="ios-preview-card">
+      <div class="ios-preview-card" style="gap:8px">
         <strong>${escapeHtml(cleanName)}</strong>
         <span class="muted tiny">
-          Defteri yalnızca uygulamadan gizleyebilir ya da Google Drive’daki dosyasını çöp kutusuna taşıyabilirsin.
+          Silmeyi onaylamak için aşağıya <strong>${escapeHtml(requiredPhrase)}</strong> yazın.
         </span>
+      </div>
+
+      <div class="field">
+        <label for="settingsDeleteConfirmInput" class="visually-hidden">Silme onay metni</label>
+        <input
+          type="text"
+          id="settingsDeleteConfirmInput"
+          data-required-phrase="${escapeHtml(requiredPhrase)}"
+          placeholder="${escapeHtml(requiredPhrase)}"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          ${isBusy ? 'disabled' : ''}
+        />
       </div>
 
       <div class="stack" style="gap:8px">
         <button
           type="button"
-          class="btn secondary wizard-primary-cta"
+          id="settingsConfirmDeleteBtn"
+          class="btn danger wizard-primary-cta ${isBusy ? 'loading' : ''}"
+          data-action="settings-trash-notebook"
+          disabled
+        >
+          ${isBusy ? 'Siliniyor…' : 'Onaylıyorum, silinsin'}
+        </button>
+        <button
+          type="button"
+          class="btn secondary"
           data-action="settings-leave-notebook"
           ${isBusy ? 'disabled' : ''}
         >
           Sadece bu uygulamadan kaldır
         </button>
-        <button
-          type="button"
-          class="btn danger wizard-primary-cta ${isBusy ? 'loading' : ''}"
-          data-action="settings-trash-notebook"
-          ${isBusy ? 'disabled' : ''}
-        >
-          ${isBusy ? 'Siliniyor…' : 'Google Drive’da da çöp kutusuna taşı'}
-        </button>
-        <button type="button" class="btn secondary" data-action="settings-back-detail" ${isBusy ? 'disabled' : ''}>
+        <button type="button" class="btn secondary" data-action="settings-back-main" ${isBusy ? 'disabled' : ''}>
           Vazgeç
         </button>
       </div>
