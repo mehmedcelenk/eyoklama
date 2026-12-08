@@ -33,11 +33,13 @@
 }
 .top-nav-brand {
   gap: 8px; padding: 0 13px 0 7px; cursor: pointer; user-select: none;
-  min-width: 0; max-width: 100%; flex: 0 1 auto;
+  min-width: 0; max-width: calc(100% - 134px); flex: 0 1 auto;
   transition: transform 150ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
 }
 .top-nav-brand:active { transform: scale(0.97); }
 .top-nav-brand.is-subscreen { padding-left: 5px; }
+.top-nav-brand.is-searching { flex: 1 1 auto; padding: 0 10px 0 5px; cursor: default; }
+.top-nav-brand.is-searching:active { transform: none; }
 .login-mark.small { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; }
 .login-mark.small svg { width: 16px; height: 16px; }
 .top-back-btn {
@@ -56,15 +58,21 @@
   padding: 2px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.06);
   letter-spacing: 0.01em;
 }
-.top-page-actions-wrap { position: relative; pointer-events: auto; flex: 0 0 auto; }
-.top-page-actions { gap: 3px; padding: 4px; }
-.bottom-dock {
-  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
-  transform: translateX(-50%); z-index: 85; gap: 4px; padding: 5px;
-  height: 50px; border-radius: 18px;
-  view-transition-name: bottom-dock;
+.top-search-wrap {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0;
 }
-.top-nav-actions { flex: 0 0 auto; }
+.top-inline-search {
+  flex: 1 1 0; min-width: 0; width: 100%; height: 34px; border: 0; background: transparent;
+  color: var(--text); font-size: 0.86rem; font-weight: 500; outline: none; padding: 0 4px;
+}
+.top-inline-search::placeholder { color: #7a7a80; }
+.top-nav-actions { gap: 2px; padding: 4px; flex: 0 0 auto; }
+.page-actions-dock {
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 85;
+  view-transition-name: page-actions-dock;
+}
+.top-page-actions { gap: 4px; padding: 5px; height: 50px; border-radius: 18px; }
 
 .top-icon-btn {
   position: relative; width: 38px; height: 38px; border: 0 !important;

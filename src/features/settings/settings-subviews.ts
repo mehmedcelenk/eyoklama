@@ -56,15 +56,35 @@ export function renderMainSettingsHtml(
         <span class="ios-section-label">Yoklama Defterlerim</span>
         <div class="ios-settings-group">
           ${notebookRowsHtml || '<div class="ios-settings-row"><span class="muted tiny">Henüz bağlı defter yok.</span></div>'}
-          <button type="button" class="ios-list-row" data-action="open-create-wizard">
-            <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter Oluştur</span>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-list-row" data-action="connect-shared-notebook">
-            <span class="ios-list-row-title">Bir Deftere Hoca Olarak Katıl</span>
+          <button type="button" class="ios-list-row" data-action="settings-open-new-notebook">
+            <span class="ios-list-row-title" style="color:var(--accent)">+ Yeni Defter</span>
             <span class="ios-chevron" aria-hidden="true">›</span>
           </button>
         </div>
+      </div>
+    </div>
+  `;
+}
+
+/** Renders "Yeni Defter" choice sub-screen: Oluştur vs Katıl. */
+export function renderNewNotebookChoiceSubViewHtml(): string {
+  return `
+    <div class="stack" style="gap:16px">
+      <div class="ios-option-list" style="gap:10px">
+        <button type="button" class="ios-option-card" data-action="open-create-wizard">
+          <div class="ios-option-copy">
+            <span class="ios-option-title">Oluştur</span>
+            <span class="ios-option-sub">Yeni bir yoklama defteri kur veya öğrenci listeni aktar.</span>
+          </div>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="ios-option-card" data-action="connect-shared-notebook">
+          <div class="ios-option-copy">
+            <span class="ios-option-title">Katıl</span>
+            <span class="ios-option-sub">Başka bir hocanın seninle paylaştığı deftere bağlan.</span>
+          </div>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
   `;
@@ -148,7 +168,8 @@ export function renderNotebookDetailSubViewHtml(
 /** Renders "Gelişmiş Ayarlar" sub-screen (Sort, Course Tags, One-Time Student Add, Edit Columns). */
 export function renderAdvancedSubViewHtml(
   notebook: ConnectedNotebook,
-  sortMode: StudentSortMode
+  sortMode: StudentSortMode,
+  requireCourseNote: boolean
 ): string {
   const currentTags = (notebook.meta?.courseTags || []).join(', ');
   const sortButtons: Array<{ mode: StudentSortMode; label: string }> = [
@@ -216,6 +237,14 @@ export function renderAdvancedSubViewHtml(
             : ''
         }
 
+        <div class="ios-settings-row">
+          <div class="ios-settings-copy">
+            <span class="ios-settings-title">Ders / Not zorunlu olsun</span>
+            <span class="ios-settings-sub">Açıkken yoklama ekranında ders/not alanı görünür ve boş geçilemez.</span>
+          </div>
+          <button type="button" role="switch" class="ios-switch" aria-checked="${requireCourseNote}" aria-label="Ders veya not zorunlu olsun" data-action="settings-toggle-require-course"></button>
+        </div>
+
         <div class="ios-settings-row-stack">
           <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
           <input
@@ -232,22 +261,11 @@ export function renderAdvancedSubViewHtml(
       </div>
 
       <div class="ios-settings-group">
-        <button
-          type="button"
-          class="ios-list-row"
-          data-action="open-roster-update"
-          data-mode="one-time-add"
-        >
+        <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="one-time-add">
           <span class="ios-list-row-title">+ Tek Öğrenci Ekle</span>
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>
-
-        <button
-          type="button"
-          class="ios-list-row"
-          data-action="open-roster-update"
-          data-mode="edit-columns"
-        >
+        <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="edit-columns">
           <span class="ios-list-row-title">Sütun Değiştir</span>
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>

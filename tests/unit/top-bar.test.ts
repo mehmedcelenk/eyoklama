@@ -81,8 +81,8 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
       expect(getPageTitle('history', mockState)).toBe('Çıktı Al');
     });
 
-    it('returns Ayarlar for settings tab', () => {
-      expect(getPageTitle('settings', mockState)).toBe('Ayarlar');
+    it('returns Profil for settings tab', () => {
+      expect(getPageTitle('settings', mockState)).toBe('Profil');
     });
   });
 
@@ -128,14 +128,14 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
       expect(getWizardState().isOpen).toBe(false);
     });
 
-    it('hides logo and displays Ayarlar on settings page while keeping 3-icon capsule visible', () => {
+    it('hides logo and displays Profil on settings page while keeping 3-icon capsule visible', () => {
       mockState.session.currentTab = 'settings';
       updateTopBar(mockContext);
 
       expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(true);
       expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
       expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(false);
-      expect(document.querySelector('.brand-title')?.textContent).toBe('Ayarlar');
+      expect(document.querySelector('.brand-title')?.textContent).toBe('Profil');
     });
   });
 

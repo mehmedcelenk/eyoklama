@@ -91,13 +91,9 @@ export function renderTakePageActionsHtml(params: {
 
   const dropdownHtml = toolbarUi.showMoreMenu
     ? `<div class="take-more-dropdown" role="menu">
-        <button type="button" class="take-menu-item ${takeState.showDatePicker ? 'active' : ''}" data-action="take-toggle-date-pill">
-          <span>Tarih / Saat</span>
+        <button type="button" class="take-menu-item" data-action="take-open-native-date">
+          <span>Tarih</span>
           <span class="take-menu-hint">${escapeHtml(readableTime)}</span>
-        </button>
-        <button type="button" class="take-menu-item ${takeState.showCourseInput ? 'active' : ''}" data-action="take-toggle-course-pill">
-          <span>Ders / Not</span>
-          <span class="take-menu-hint">${takeState.courseName ? escapeHtml(takeState.courseName) : 'Ekle'}</span>
         </button>
         <button type="button" class="take-menu-item ${toolbarUi.showAllSubmenu ? 'active' : ''}" data-action="take-toggle-all-submenu">
           <span>Tümü</span>
@@ -108,6 +104,16 @@ export function renderTakePageActionsHtml(params: {
     : '';
 
   return `
+    ${dropdownHtml}
+    <input
+      type="datetime-local"
+      id="takeDateTimeInput"
+      class="take-hidden-date-input"
+      data-action="take-date-change"
+      value="${escapeHtml(takeState.dateTimeLocal)}"
+      aria-label="Yoklama tarihi"
+      tabindex="-1"
+    />
     <div class="top-capsule top-page-actions">
       ${saveBtnHtml}
       <button
@@ -130,7 +136,6 @@ export function renderTakePageActionsHtml(params: {
         ${MORE_SVG}
       </button>
     </div>
-    ${dropdownHtml}
   `;
 }
 
@@ -236,65 +241,25 @@ export function renderTakeAttendanceViewHtml(params: {
     `
       : '';
 
-  const hasOpenPanels =
-    takeState.showDatePicker ||
-    takeState.showCourseInput ||
-    takeState.showSearchInput ||
-    Boolean(takeState.searchQuery);
-
-  const openPanelsHtml = hasOpenPanels
+  const requireCourseNote = Boolean(notebook?.meta?.requireCourseNote);
+  const courseFieldHtml = requireCourseNote
     ? `
-      <div class="card stack" style="padding:10px 12px;gap:10px">
+      <div class="card" style="padding:9px 11px">
+        <label for="takeCourseInput" class="visually-hidden">Ders veya Kısa Not</label>
+        <input
+          type="text"
+          id="takeCourseInput"
+          list="takeCourseTagsList"
+          value="${escapeHtml(takeState.courseName)}"
+          placeholder="Ders veya not yazın (zorunlu)..."
+          required
+          style="min-height:38px;padding:7px 10px"
+        />
         ${
-          takeState.showSearchInput || takeState.searchQuery
-            ? `<search>
-                <input
-                  type="search"
-                  id="takeStudentSearchInput"
-                  name="takeStudentSearchInput"
-                  value="${escapeHtml(takeState.searchQuery)}"
-                  placeholder="Öğrenci ara..."
-                  aria-label="Öğrenci ara"
-                  autocorrect="off"
-                  spellcheck="false"
-                  style="min-height:38px;padding:7px 11px"
-                />
-              </search>`
-            : ''
-        }
-        ${
-          takeState.showDatePicker
-            ? `<div class="field">
-                <label for="takeDateTimeInput" class="tiny muted">Yoklama Tarihi ve Saati</label>
-                <input
-                  type="datetime-local"
-                  id="takeDateTimeInput"
-                  value="${escapeHtml(takeState.dateTimeLocal)}"
-                  style="min-height:38px;padding:7px 10px"
-                />
-              </div>`
-            : ''
-        }
-        ${
-          takeState.showCourseInput
-            ? `<div class="field">
-                <label for="takeCourseInput" class="tiny muted">Ders veya Kısa Not</label>
-                <input
-                  type="text"
-                  id="takeCourseInput"
-                  list="takeCourseTagsList"
-                  value="${escapeHtml(takeState.courseName)}"
-                  placeholder="Örn: Matematik"
-                  style="min-height:38px;padding:7px 10px"
-                />
-                ${
-                  courseTags.length
-                    ? `<datalist id="takeCourseTagsList">
-                        ${courseTags.map((t) => `<option value="${escapeHtml(t)}"></option>`).join('')}
-                      </datalist>`
-                    : ''
-                }
-              </div>`
+          courseTags.length
+            ? `<datalist id="takeCourseTagsList">
+                ${courseTags.map((t) => `<option value="${escapeHtml(t)}"></option>`).join('')}
+              </datalist>`
             : ''
         }
       </div>
@@ -303,7 +268,7 @@ export function renderTakeAttendanceViewHtml(params: {
 
   return `
     <section class="stack" style="gap:10px" aria-label="${escapeHtml(group.name)} yoklama alma">
-      ${openPanelsHtml}
+      ${courseFieldHtml}
       ${postSaveMiniBarHtml}
       ${tokenRefreshBannerHtml}
       ${offlineQueueBannerHtml}

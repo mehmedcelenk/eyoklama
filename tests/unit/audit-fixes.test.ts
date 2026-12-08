@@ -165,8 +165,7 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     expect(mainHtml).toContain('Ayşe Müdür');
     expect(mainHtml).toContain('Yoklama Defterlerim');
     expect(mainHtml).toContain('Aktif ✓');
-    expect(mainHtml).toContain('+ Yeni Defter Oluştur');
-    expect(mainHtml).toContain('Bir Deftere Hoca Olarak Katıl');
+    expect(mainHtml).toContain('+ Yeni Defter');
     expect(mainHtml).not.toContain('Seçili Defter');
     expect(mainHtml).not.toContain('<input');
     expect(mainHtml).not.toContain('<select');

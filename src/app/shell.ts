@@ -141,11 +141,14 @@ export function initEventDelegation(context: FeatureContext): void {
   document.addEventListener('change', async (event: Event) => {
     const target = event.target as HTMLElement | null;
     if (!target) return;
-    const el = target.closest('select[data-action], input[type="date"][data-action]') as HTMLElement | null;
+    const el = target.closest(
+      'select[data-action], input[type="date"][data-action], input[type="datetime-local"][data-action]'
+    ) as HTMLElement | null;
     if (!el || !el.dataset.action) return;
     const a = el.dataset.action;
     const ds = el.dataset;
     if (await handleClassesWizardAction(a, ds, el, context)) return;
+    if (await handleTakeAndRosterAction(a, ds, el, context)) return;
     if (await handleSettingsAction(a, ds, el, context)) return;
     await handleHistoryFilterAction(a, ds, el, context);
   });

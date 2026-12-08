@@ -4,6 +4,7 @@
  */
 
 import { type AttendanceSymbol, type FeatureContext, getOfflineAttendanceQueue } from '../../data/index';
+import { toast } from '../../shared/toast';
 import {
   acquireWakeLock,
   releaseWakeLock,
@@ -89,26 +90,42 @@ export async function handleTakeAndRosterAction(
     return true;
   }
 
-  if (action === 'take-toggle-date-pill') {
+  if (action === 'take-open-native-date') {
     syncTakeInputsFromDom();
-    const take = getTakeAttendanceState();
     const ui = getTakeToolbarUiState();
     ui.showMoreMenu = false;
     ui.showAllSubmenu = false;
     ui.confirmSavePending = false;
-    take.showDatePicker = !take.showDatePicker;
+    const dtInput = $('takeDateTimeInput') as (HTMLInputElement & { showPicker?: () => void }) | null;
+    if (dtInput) {
+      try {
+        if (typeof dtInput.showPicker === 'function') dtInput.showPicker();
+        else {
+          dtInput.focus();
+          dtInput.click();
+        }
+      } catch {
+        dtInput.focus();
+        dtInput.click();
+      }
+    }
+    return true;
+  }
+
+  if (action === 'take-date-change') {
+    const dtInput = el as HTMLInputElement;
+    if (dtInput.value) getTakeAttendanceState().dateTimeLocal = dtInput.value;
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
     await context.refresh();
     return true;
   }
 
-  if (action === 'take-toggle-course-pill') {
-    syncTakeInputsFromDom();
+  if (action === 'take-close-search') {
     const take = getTakeAttendanceState();
-    const ui = getTakeToolbarUiState();
-    ui.showMoreMenu = false;
-    ui.showAllSubmenu = false;
-    ui.confirmSavePending = false;
-    take.showCourseInput = !take.showCourseInput;
+    take.searchQuery = '';
+    take.showSearchInput = false;
     await context.refresh();
     return true;
   }
@@ -121,7 +138,12 @@ export async function handleTakeAndRosterAction(
     ui.showAllSubmenu = false;
     ui.confirmSavePending = false;
     take.showSearchInput = !take.showSearchInput;
+    if (!take.showSearchInput) take.searchQuery = '';
     await context.refresh();
+    if (take.showSearchInput) {
+      const input = $('takeStudentSearchInput') as HTMLInputElement | null;
+      input?.focus();
+    }
     return true;
   }
 
@@ -157,6 +179,16 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'submit-take-attendance') {
     syncTakeInputsFromDom();
+    const take = getTakeAttendanceState();
+    const state = context.getState();
+    const activeNb = (state.classes.notebooks || []).find(
+      (n) => n.fileId === (state.classes.activeNotebookId || state.classes.notebooks?.[0]?.fileId)
+    );
+    if (activeNb?.meta?.requireCourseNote && !take.courseName.trim()) {
+      toast('Lütfen ders veya not girin.');
+      ($('takeCourseInput') as HTMLInputElement | null)?.focus();
+      return true;
+    }
     const ui = getTakeToolbarUiState();
     ui.showMoreMenu = false;
     ui.showAllSubmenu = false;

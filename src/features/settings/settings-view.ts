@@ -21,6 +21,7 @@ import {
   renderAdvancedSubViewHtml,
   renderDeleteConfirmSubViewHtml,
   renderMainSettingsHtml,
+  renderNewNotebookChoiceSubViewHtml,
   renderNotebookDetailSubViewHtml
 } from './settings-subviews';
 import {
@@ -32,11 +33,12 @@ import {
   stepBackSharingView
 } from './sharing-view';
 
-type SettingsSubView = 'main' | 'notebook-detail' | 'teachers' | 'advanced' | 'delete-confirm';
+type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' | 'advanced' | 'delete-confirm';
 
 let subView: SettingsSubView = 'main';
 let inspectedNotebookId = '';
 let sortDraft: StudentSortMode | null = null;
+let requireCourseDraft: boolean | null = null;
 let isTrashing = false;
 let activeHelpGuide: PrefGuideKey | null = null;
 
@@ -45,6 +47,7 @@ export function resetSharingState(): void {
   subView = 'main';
   inspectedNotebookId = '';
   sortDraft = null;
+  requireCourseDraft = null;
   isTrashing = false;
   activeHelpGuide = null;
 }
@@ -56,11 +59,12 @@ export function getSettingsTopBarTitle(context: FeatureContext): string {
   const targetNb = notebooks.find((n) => n.fileId === targetId);
   const cleanName = targetNb ? targetNb.name.replace(/^eYoklama\s*[—-]\s*/i, '') : 'Defter';
 
+  if (subView === 'new-notebook') return 'Yeni Defter';
   if (subView === 'notebook-detail') return cleanName;
   if (subView === 'teachers') return getSharingStep() === 'list' ? 'Hocalar ve Erişim' : 'Hoca Ekle';
   if (subView === 'advanced') return 'Gelişmiş Ayarlar';
   if (subView === 'delete-confirm') return targetNb?.ownedByMe ? 'Defteri Sil' : 'Listemden Kaldır';
-  return 'Ayarlar';
+  return 'Profil';
 }
 
 export function navigateSettingsBack(context: FeatureContext): boolean {
@@ -80,7 +84,7 @@ export function navigateSettingsBack(context: FeatureContext): boolean {
     void context.refresh();
     return true;
   }
-  if (subView === 'notebook-detail') {
+  if (subView === 'notebook-detail' || subView === 'new-notebook') {
     inspectedNotebookId = '';
     subView = 'main';
     void context.refresh();
@@ -124,7 +128,9 @@ export function renderSettingsView(context: FeatureContext): void {
   const targetNotebook = notebooks.find((n) => n.fileId === targetId) || notebooks[0];
   const isOwner = Boolean(targetNotebook?.ownedByMe);
 
-  if (subView === 'notebook-detail' && targetNotebook) {
+  if (subView === 'new-notebook') {
+    page.innerHTML = renderNewNotebookChoiceSubViewHtml();
+  } else if (subView === 'notebook-detail' && targetNotebook) {
     page.innerHTML = renderNotebookDetailSubViewHtml(
       targetNotebook,
       targetNotebook.fileId === activeNotebookId,
@@ -134,7 +140,8 @@ export function renderSettingsView(context: FeatureContext): void {
     page.innerHTML = renderTeachersSubViewHtml(targetNotebook.fileId);
   } else if (subView === 'advanced' && targetNotebook && isOwner) {
     const activeSort = sortDraft || targetNotebook.meta?.sortMode || 'kaynak_sira';
-    page.innerHTML = renderAdvancedSubViewHtml(targetNotebook, activeSort);
+    const activeReq = requireCourseDraft ?? Boolean(targetNotebook.meta?.requireCourseNote);
+    page.innerHTML = renderAdvancedSubViewHtml(targetNotebook, activeSort, activeReq);
   } else if (subView === 'delete-confirm' && targetNotebook) {
     page.innerHTML = renderDeleteConfirmSubViewHtml(targetNotebook, isOwner, isTrashing);
   } else {
@@ -177,6 +184,12 @@ export async function handleSettingsAction(
     return true;
   }
 
+  if (action === 'settings-open-new-notebook') {
+    subView = 'new-notebook';
+    await context.refresh();
+    return true;
+  }
+
   if (action === 'settings-open-notebook-detail' && ds.fileId) {
     inspectedNotebookId = ds.fileId;
     subView = 'notebook-detail';
@@ -207,7 +220,15 @@ export async function handleSettingsAction(
   if (action === 'settings-open-advanced') {
     if (!activeNb?.ownedByMe) return true;
     sortDraft = activeNb.meta?.sortMode || 'kaynak_sira';
+    requireCourseDraft = Boolean(activeNb.meta?.requireCourseNote);
     subView = 'advanced';
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'settings-toggle-require-course') {
+    const current = requireCourseDraft ?? Boolean(activeNb?.meta?.requireCourseNote);
+    requireCourseDraft = !current;
     await context.refresh();
     return true;
   }
@@ -237,7 +258,8 @@ export async function handleSettingsAction(
       createdAt: activeNb.meta?.createdAt || new Date().toISOString(),
       sourceMapping: activeNb.meta?.sourceMapping,
       sortMode,
-      courseTags
+      courseTags,
+      requireCourseNote: requireCourseDraft ?? Boolean(activeNb.meta?.requireCourseNote)
     };
     const groups = state.classes.groups || [];
     const existingIds = new Set(groups.map((g) => g.sheetId));

@@ -57,6 +57,7 @@ export interface NotebookMeta {
   version: number;
   sortMode: StudentSortMode;
   courseTags: string[];
+  requireCourseNote?: boolean;
   sourceMapping?: SourceMappingConfig;
   createdAt: string;
 }

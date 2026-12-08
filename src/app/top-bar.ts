@@ -70,7 +70,7 @@ export function getPageTitle(tab: TabName, _state?: AppState): string {
     case 'history':
       return 'Çıktı Al';
     case 'settings':
-      return 'Ayarlar';
+      return 'Profil';
     default:
       return 'eyoklama';
   }
@@ -85,30 +85,45 @@ export function updateTopBar(context: FeatureContext): void {
   const state = context.getState();
   const currentTab = state.session.currentTab;
   const { isHome, title, backLabel } = resolveTopBarModel(context);
+  const take = getTakeAttendanceState();
+  const isTaking =
+    currentTab === 'classes' && !getWizardState().isOpen && !getRosterUpdateState().isOpen && take.isOpen;
+  const isInlineSearch = isTaking && (take.showSearchInput || Boolean(take.searchQuery));
 
   const logoEl = $('topBrandLogo') || document.querySelector('#topBrandBtn .login-mark');
-  if (logoEl) logoEl.classList.toggle('hidden', !isHome);
+  if (logoEl) logoEl.classList.toggle('hidden', !isHome || isInlineSearch);
 
   const backBtnEl = $('topBackBtn');
-  if (backBtnEl) backBtnEl.classList.toggle('hidden', isHome);
+  if (backBtnEl) backBtnEl.classList.toggle('hidden', isHome || isInlineSearch);
 
   const brandTitleEl = document.querySelector('.brand-title');
-  if (brandTitleEl) brandTitleEl.textContent = title;
+  if (brandTitleEl) {
+    brandTitleEl.textContent = title;
+    brandTitleEl.classList.toggle('hidden', isInlineSearch);
+  }
 
   const versionEl = $('topBrandVersion');
-  if (versionEl) versionEl.classList.toggle('hidden', !isHome);
+  if (versionEl) versionEl.classList.toggle('hidden', !isHome || isInlineSearch);
+
+  const searchWrapEl = $('topSearchWrap');
+  if (searchWrapEl) {
+    searchWrapEl.classList.toggle('hidden', !isInlineSearch);
+    const searchInput = $('takeStudentSearchInput') as HTMLInputElement | null;
+    if (searchInput && searchInput.value !== take.searchQuery) {
+      searchInput.value = take.searchQuery;
+    }
+  }
 
   const topBrandBtn = $('topBrandBtn');
   if (topBrandBtn) {
     topBrandBtn.classList.toggle('is-subscreen', !isHome);
-    topBrandBtn.setAttribute('title', backLabel);
+    topBrandBtn.classList.toggle('is-searching', isInlineSearch);
+    topBrandBtn.setAttribute('title', isInlineSearch ? 'Öğrenci ara' : backLabel);
     topBrandBtn.setAttribute('aria-label', isHome ? 'eyoklama' : `${backLabel} — ${title}`);
   }
 
   const pageActionsEl = $('topPageActions');
   if (pageActionsEl) {
-    const take = getTakeAttendanceState();
-    const isTaking = currentTab === 'classes' && !getWizardState().isOpen && !getRosterUpdateState().isOpen && take.isOpen;
     if (isTaking) {
       const notebooks = state.classes.notebooks || [];
       const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
@@ -222,8 +237,14 @@ export function initTopBarEvents(context: FeatureContext): void {
   if (typeof document === 'undefined') return;
 
   const brandEl = $('topBrandBtn');
-  brandEl?.addEventListener('click', () => handleUniversalBack(context));
+  brandEl?.addEventListener('click', (e: MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('#topSearchWrap')) return;
+    handleUniversalBack(context);
+  });
   brandEl?.addEventListener('keydown', (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('#topSearchWrap')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       handleUniversalBack(context);
