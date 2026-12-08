@@ -2,57 +2,68 @@ import { escapeHtml } from '../../shared/sanitization';
 import { GOOGLE_SHEETS_ICON_SVG } from './wizard-intro-view';
 import type { SetupWizardState } from './wizard-manual-view';
 
-/** Step 11: "Tabloya bir yoklama daha eklemek ister misin?" */
+/** Step 11: "Tabloya bir yoklama daha eklemek ister misin?" (Evet / Hayır + Final Confirmation) */
 export function renderStep11AddAnotherHtml(state: SetupWizardState): string {
-  const nbTitle = state.notebookName.trim() || 'Yoklamalar Tablosu';
-  const existingNames = [
+  const nbTitle = (state.notebookName.trim() || 'Yoklamalar Tablosu').toLocaleUpperCase('tr-TR');
+  const addedNames = [
     ...state.stagedBlocks.map((b) => b.groupName),
     ...(state.fixedGroupName.trim() ? [state.fixedGroupName.trim()] : [])
   ];
-  const uniqueNames = existingNames.length > 0 ? existingNames : ['İlk Yoklaman'];
-  const totalBlocks = uniqueNames.length;
-  const finishLabel = state.isBusy
-    ? 'Kaydediliyor…'
-    : state.appendToNotebookId
-      ? `Hayır, Tabloya Ekle${totalBlocks > 1 ? ` (${totalBlocks})` : ''}`
-      : `Hayır, Tabloyu Oluştur${totalBlocks > 1 ? ` (${totalBlocks})` : ''}`;
+  const previewTabs = [
+    ...(state.existingGroupNames || []),
+    ...addedNames
+  ].slice(0, 4);
+  const uniqueNames = previewTabs.length > 0 ? previewTabs : ['İlk Yoklaman'];
+  const totalAdded = Math.max(1, addedNames.length);
+
+  const mockupHtml = `
+    <div class="mini-sheet-mockup" aria-hidden="true">
+      <div class="mini-sheet-topbar mini-dimmed">
+        ${GOOGLE_SHEETS_ICON_SVG}
+        <span>${escapeHtml(nbTitle)}</span>
+      </div>
+      <div class="mini-sheet-grid-hint mini-dimmed">
+        <div class="mini-grid-bar" style="width:72%"></div>
+        <div class="mini-grid-bar" style="width:54%"></div>
+      </div>
+      <div class="mini-sheet-tabs">
+        <span class="mini-tab mini-dimmed">Öğrenci Özeti</span>
+        ${uniqueNames.map((n) => `<span class="mini-tab mini-dimmed">${escapeHtml(n)}</span>`).join('')}
+        ${state.confirmFinish ? '' : '<span class="mini-tab active glow">+ Yeni</span>'}
+      </div>
+    </div>
+  `;
+
+  if (state.confirmFinish) {
+    const confirmQuestion = state.appendToNotebookId
+      ? `${totalAdded} yoklamayı ${nbTitle} tablosuna ekleyeyim mi?`
+      : `${nbTitle} tablosunu oluşturayım mı?`;
+    return `
+      <div class="stack wizard-focus-stage">
+        ${mockupHtml}
+        <h2 id="wizTitle" class="wizard-hero-question">${escapeHtml(confirmQuestion)}</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button type="button" class="btn secondary" data-action="wizard-confirm-finish-cancel" ${state.isBusy ? 'disabled' : ''}>
+            Vazgeç
+          </button>
+          <button type="button" class="btn ${state.isBusy ? 'loading' : ''}" data-action="wizard-submit-create" ${state.isBusy ? 'disabled' : ''}>
+            ${state.isBusy ? 'Kaydediliyor…' : '✓ Onayla'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
 
   return `
     <div class="stack wizard-focus-stage">
-      <div class="mini-sheet-mockup" aria-hidden="true">
-        <div class="mini-sheet-topbar mini-dimmed">
-          ${GOOGLE_SHEETS_ICON_SVG}
-          <span>${escapeHtml(nbTitle)}</span>
-        </div>
-        <div class="mini-sheet-grid-hint mini-dimmed">
-          <div class="mini-grid-bar" style="width:72%"></div>
-          <div class="mini-grid-bar" style="width:54%"></div>
-        </div>
-        <div class="mini-sheet-tabs">
-          <span class="mini-tab mini-dimmed">Öğrenci Özeti</span>
-          ${uniqueNames.map((n) => `<span class="mini-tab mini-dimmed">${escapeHtml(n)}</span>`).join('')}
-          <span class="mini-tab active glow">+ Yeni Yoklama</span>
-        </div>
-      </div>
-
+      ${mockupHtml}
       <h2 id="wizTitle" class="wizard-hero-question">Tabloya bir yoklama daha eklemek ister misin?</h2>
-
-      <div class="stack" style="gap:10px">
-        <button
-          type="button"
-          class="btn secondary wizard-primary-cta"
-          data-action="wizard-add-another-block"
-          ${state.isBusy ? 'disabled' : ''}
-        >
-          + Yeni Yoklama Ekle
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button type="button" class="btn secondary" data-action="wizard-add-another-block" ${state.isBusy ? 'disabled' : ''}>
+          Evet
         </button>
-        <button
-          type="button"
-          class="btn wizard-primary-cta ${state.isBusy ? 'loading' : ''}"
-          data-action="wizard-submit-create"
-          ${state.isBusy ? 'disabled' : ''}
-        >
-          ${finishLabel}
+        <button type="button" class="btn" data-action="wizard-confirm-finish-ask" ${state.isBusy ? 'disabled' : ''}>
+          Hayır
         </button>
       </div>
     </div>

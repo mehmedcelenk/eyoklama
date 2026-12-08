@@ -90,25 +90,12 @@ export async function handleTakeAndRosterAction(
     return true;
   }
 
-  if (action === 'take-open-native-date') {
-    syncTakeInputsFromDom();
+  if (action === 'take-confirm-date') {
     const ui = getTakeToolbarUiState();
-    ui.showMoreMenu = false;
-    ui.showAllSubmenu = false;
+    ui.dateConfirmed = !ui.dateConfirmed;
     ui.confirmSavePending = false;
-    const dtInput = $('takeDateTimeInput') as (HTMLInputElement & { showPicker?: () => void }) | null;
-    if (dtInput) {
-      try {
-        if (typeof dtInput.showPicker === 'function') dtInput.showPicker();
-        else {
-          dtInput.focus();
-          dtInput.click();
-        }
-      } catch {
-        dtInput.focus();
-        dtInput.click();
-      }
-    }
+    triggerHaptic('tap');
+    await context.refresh();
     return true;
   }
 
@@ -116,6 +103,8 @@ export async function handleTakeAndRosterAction(
     const dtInput = el as HTMLInputElement;
     if (dtInput.value) getTakeAttendanceState().dateTimeLocal = dtInput.value;
     const ui = getTakeToolbarUiState();
+    ui.dateConfirmed = false;
+    ui.confirmSavePending = false;
     ui.showMoreMenu = false;
     ui.showAllSubmenu = false;
     await context.refresh();
@@ -192,6 +181,11 @@ export async function handleTakeAndRosterAction(
     const ui = getTakeToolbarUiState();
     ui.showMoreMenu = false;
     ui.showAllSubmenu = false;
+    if (!ui.dateConfirmed) {
+      triggerHaptic('tap');
+      toast('Önce üstteki tarihi onaylayın (✓).');
+      return true;
+    }
     if (!ui.confirmSavePending) {
       ui.confirmSavePending = true;
       if (isTakeDateNotToday(take.dateTimeLocal)) {

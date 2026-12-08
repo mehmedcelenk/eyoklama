@@ -21,12 +21,14 @@ export interface TakeToolbarUiState {
   showMoreMenu: boolean;
   showAllSubmenu: boolean;
   confirmSavePending: boolean;
+  dateConfirmed: boolean;
 }
 
 const toolbarUi: TakeToolbarUiState = {
   showMoreMenu: false,
   showAllSubmenu: false,
-  confirmSavePending: false
+  confirmSavePending: false,
+  dateConfirmed: false
 };
 
 export function getTakeToolbarUiState(): TakeToolbarUiState {
@@ -37,6 +39,7 @@ export function resetTakeToolbarUiState(): void {
   toolbarUi.showMoreMenu = false;
   toolbarUi.showAllSubmenu = false;
   toolbarUi.confirmSavePending = false;
+  toolbarUi.dateConfirmed = false;
 }
 
 const LUCIDE_LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
@@ -61,18 +64,19 @@ export function renderTakePageActionsHtml(params: {
 }): string {
   const { notebook, takeState } = params;
   const canEdit = notebook ? notebook.canEdit : true;
-  const readableTime = formatSessionHeaderTitle(takeState.dateTimeLocal || new Date());
   const isDiffDate = isTakeDateNotToday(takeState.dateTimeLocal);
   const saveLabel = takeState.isSaving
     ? 'Kaydediliyor...'
     : toolbarUi.confirmSavePending
       ? 'Emin misin?'
       : 'Kaydet';
-  const confirmClass = toolbarUi.confirmSavePending
-    ? isDiffDate
-      ? 'is-confirming-danger'
-      : 'is-confirming'
-    : '';
+  const confirmClass = !toolbarUi.dateConfirmed
+    ? 'is-locked-unconfirmed'
+    : toolbarUi.confirmSavePending
+      ? isDiffDate
+        ? 'is-confirming-danger'
+        : 'is-confirming'
+      : '';
 
   const saveBtnHtml = canEdit
     ? `<button
@@ -105,10 +109,6 @@ export function renderTakePageActionsHtml(params: {
 
   const dropdownHtml = toolbarUi.showMoreMenu
     ? `<div class="take-more-dropdown" role="menu">
-        <button type="button" class="take-menu-item" data-action="take-open-native-date">
-          <span>Tarih</span>
-          <span class="take-menu-hint">${escapeHtml(readableTime)}</span>
-        </button>
         <button type="button" class="take-menu-item ${toolbarUi.showAllSubmenu ? 'active' : ''}" data-action="take-toggle-all-submenu">
           <span>Tümü</span>
           <span aria-hidden="true">${toolbarUi.showAllSubmenu ? '▾' : '›'}</span>
@@ -119,15 +119,6 @@ export function renderTakePageActionsHtml(params: {
 
   return `
     ${dropdownHtml}
-    <input
-      type="datetime-local"
-      id="takeDateTimeInput"
-      class="take-hidden-date-input"
-      data-action="take-date-change"
-      value="${escapeHtml(takeState.dateTimeLocal)}"
-      aria-label="Yoklama tarihi"
-      tabindex="-1"
-    />
     <div class="top-capsule top-page-actions">
       ${saveBtnHtml}
       <button
@@ -280,8 +271,36 @@ export function renderTakeAttendanceViewHtml(params: {
     `
     : '';
 
+  const readableTime = formatSessionHeaderTitle(takeState.dateTimeLocal || new Date());
+  const dateRowHtml = `
+    <div class="take-date-row ${toolbarUi.dateConfirmed ? 'is-confirmed' : ''}">
+      <div class="take-date-trigger" title="Tarih ve saati değiştir">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>${escapeHtml(readableTime)}</span>
+        <input
+          type="datetime-local"
+          id="takeDateTimeInput"
+          class="take-date-native-overlay"
+          data-action="take-date-change"
+          value="${escapeHtml(takeState.dateTimeLocal)}"
+          aria-label="Yoklama tarihi ve saati"
+        />
+      </div>
+      <button
+        type="button"
+        class="take-date-confirm-btn ${toolbarUi.dateConfirmed ? 'is-confirmed' : ''}"
+        data-action="take-confirm-date"
+        aria-pressed="${toolbarUi.dateConfirmed}"
+        aria-label="Tarihi onayla"
+      >
+        ${toolbarUi.dateConfirmed ? '✓ Onaylı' : '✓ Onayla'}
+      </button>
+    </div>
+  `;
+
   return `
     <section class="stack" style="gap:10px" aria-label="${escapeHtml(group.name)} yoklama alma">
+      ${dateRowHtml}
       ${courseFieldHtml}
       ${postSaveMiniBarHtml}
       ${tokenRefreshBannerHtml}

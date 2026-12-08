@@ -18,12 +18,18 @@ export function renderStep2AttendanceNameHtml(state: SetupWizardState): string {
   const fallbackTab = 'Yoklama Ekle';
   const activeTabName = state.fixedGroupName.trim() || fallbackTab;
   const dimClass = isNamePhase ? 'mini-dimmed' : '';
+  const nbDisplay = (state.notebookName || 'Yoklamalar Tablosu').toLocaleUpperCase('tr-TR');
+  const otherTabs = state.existingGroupNames?.length
+    ? state.existingGroupNames.slice(0, 3)
+    : state.stagedBlocks.length
+      ? state.stagedBlocks.map((b) => b.groupName).slice(0, 3)
+      : ['Matematik', 'Kimya'];
 
   const mockupHtml = `
     <div class="mini-sheet-mockup" aria-hidden="true">
       <div class="mini-sheet-topbar ${dimClass}">
         ${GOOGLE_SHEETS_ICON_SVG}
-        <span>${escapeHtml(state.notebookName || 'Yoklamalar Tablosu')}</span>
+        <span>${escapeHtml(nbDisplay)}</span>
       </div>
       <div class="mini-sheet-grid-hint ${dimClass}">
         <div class="mini-grid-bar" style="width:72%"></div>
@@ -35,8 +41,7 @@ export function renderStep2AttendanceNameHtml(state: SetupWizardState): string {
           class="mini-tab active ${isNamePhase ? 'glow' : ''}"
           data-fallback="${escapeHtml(fallbackTab)}"
         >${escapeHtml(activeTabName)}</span>
-        <span class="mini-tab ${dimClass}">Matematik</span>
-        <span class="mini-tab ${dimClass}">Kimya</span>
+        ${otherTabs.map((t) => `<span class="mini-tab ${dimClass}">${escapeHtml(t)}</span>`).join('')}
       </div>
     </div>
   `;

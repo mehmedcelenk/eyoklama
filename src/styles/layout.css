@@ -63,9 +63,11 @@
 }
 .top-inline-search {
   flex: 1 1 0; min-width: 0; width: 100%; height: 34px; border: 0; background: transparent;
-  color: var(--text); font-size: 0.86rem; font-weight: 500; outline: none; padding: 0 4px;
+  color: var(--text); font-size: 16px; font-weight: 500; outline: none; padding: 0 4px;
+  box-shadow: none;
 }
-.top-inline-search::placeholder { color: #7a7a80; }
+.top-inline-search:focus { border: 0; outline: none; box-shadow: none; }
+.top-inline-search::placeholder { color: #7a7a80; font-size: 0.88rem; }
 .top-nav-actions { gap: 2px; padding: 4px; flex: 0 0 auto; }
 .page-actions-dock {
   position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));

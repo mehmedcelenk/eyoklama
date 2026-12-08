@@ -28,6 +28,8 @@ export interface SetupWizardState {
   notebookName: string;
   createdNotebookId: string;
   appendToNotebookId: string;
+  existingGroupNames?: string[];
+  confirmFinish?: boolean;
   step1Phase: 'intro' | 'name';
   step2Phase: 'intro' | 'name';
   // Path A state

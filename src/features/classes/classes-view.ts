@@ -211,7 +211,7 @@ export function renderClassesView(context: FeatureContext): void {
   const starredGroups = filteredGroups.filter((g) => starredSet.has(g.yoklamaId));
   const otherGroups = filteredGroups.filter((g) => !starredSet.has(g.yoklamaId));
 
-  const cleanTitle = (activeNotebook?.name || 'Yoklamalar').replace(/^eYoklama\s*[—-]\s*/i, '');
+  const cleanTitle = (activeNotebook?.name || 'Yoklamalar').replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
 
   const notebookHeaderHtml =
     notebooks.length > 1
@@ -225,7 +225,7 @@ export function renderClassesView(context: FeatureContext): void {
         ${notebooks
           .map(
             (nb) =>
-              `<option value="${escapeHtml(nb.fileId)}" ${nb.fileId === activeNotebookId ? 'selected' : ''}>${escapeHtml(nb.name.replace(/^eYoklama\s*[—-]\s*/i, ''))}</option>`
+              `<option value="${escapeHtml(nb.fileId)}" ${nb.fileId === activeNotebookId ? 'selected' : ''}>${escapeHtml(nb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR'))}</option>`
           )
           .join('')}
       </select>

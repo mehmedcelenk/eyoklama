@@ -3,7 +3,7 @@ import { shouldSkipClickDelegation } from '../../src/app/shell';
 import { syncUpdatedGroupsToSheets } from '../../src/data/google/sheets-diff';
 import type { AppState, FeatureContext, NotebookGroup } from '../../src/data/models/types';
 import { filterHistoryRecords, resetHistoryFilterState } from '../../src/features/history/history-filter';
-import { handleSettingsAction, renderSettingsView, resetSharingState } from '../../src/features/settings/settings-view';
+import { handleSettingsAction, renderSettingsPageActionsHtml, renderSettingsView, resetSharingState } from '../../src/features/settings/settings-view';
 
 function makeContext(ownedByMe: boolean, canEdit = true): { state: AppState; context: FeatureContext } {
   const state: AppState = {
@@ -173,14 +173,18 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     // Drill-down on notebook click opens its dedicated settings sub-screen
     await handleSettingsAction('settings-open-notebook-detail', { fileId: 'nb-1' }, document.createElement('button'), context);
     const detailHtml = document.getElementById('settingsPage')?.innerHTML || '';
+    const dockHtml = renderSettingsPageActionsHtml(context);
     expect(detailHtml).not.toContain('← Ayarlar');
     expect(detailHtml).toContain('Aktif Defter ✓');
-    expect(detailHtml).toContain('Google Sheet’te Aç');
-    expect(detailHtml).toContain('+ Bu Deftere Yeni Yoklama Ekle');
-    expect(detailHtml).toContain('Hocalar ve Erişim');
-    expect(detailHtml).toContain('Öğrenci Listesini Güncelle');
-    expect(detailHtml).toContain('Gelişmiş Ayarlar');
-    expect(detailHtml).toContain('Bu Defteri Kaldır / Sil');
+    expect(dockHtml).toContain('Google Sheet’te Aç');
+    expect(dockHtml).toContain('Yeni Yoklama Ekle');
+    expect(dockHtml).toContain('Ayarlar');
+    expect(dockHtml).toContain('Defteri Sil');
+
+    await handleSettingsAction('settings-open-advanced', {}, document.createElement('button'), context);
+    const advHtml = document.getElementById('settingsPage')?.innerHTML || '';
+    expect(advHtml).toContain('Hocalar ve Erişim');
+    expect(advHtml).toContain('Öğrenci Listesini Güncelle');
   });
 
   it('auto-loads teachers in Hocalar ve Erişim and walks through 2-step add flow', async () => {
@@ -252,11 +256,12 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     });
     await handleSettingsAction('settings-open-notebook-detail', { fileId: 'nb-1' }, document.createElement('button'), context);
     const html = document.getElementById('settingsPage')?.innerHTML || '';
+    const dockHtml = renderSettingsPageActionsHtml(context);
 
-    expect(html).toContain('Listemden Kaldır (Defterden Ayrıl)');
-    expect(html).not.toContain('Öğrenci Listesini Güncelle');
-    expect(html).not.toContain('Hocalar ve Erişim');
-    expect(html).not.toContain('+ Bu Deftere Yeni Yoklama Ekle');
+    expect(html).toContain('Paylaşılan defter');
+    expect(dockHtml).toContain('Listemden Kaldır');
+    expect(dockHtml).not.toContain('Yeni Yoklama Ekle');
+    expect(dockHtml).not.toContain('settings-open-advanced');
 
     await handleSettingsAction('settings-leave-notebook', {}, document.createElement('button'), context);
     expect(state.classes.notebooks).toEqual([]);

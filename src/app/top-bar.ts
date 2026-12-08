@@ -17,7 +17,7 @@ import {
   resetTakeToolbarUiState,
   resetWizardState
 } from '../features/classes/classes-view';
-import { getSettingsTopBarTitle, navigateSettingsBack } from '../features/settings/settings-view';
+import { getSettingsTopBarTitle, navigateSettingsBack, renderSettingsPageActionsHtml } from '../features/settings/settings-view';
 import { releaseWakeLock } from '../shared/web-apis';
 
 const $ = (id: string): HTMLElement | null =>
@@ -35,7 +35,8 @@ function resolveTopBarModel(context: FeatureContext): {
     const wiz = getWizardState();
     if (wiz.isOpen) {
       const isReady = wiz.path === 'pathA' ? wiz.step >= 15 : wiz.path === 'pathB' && wiz.step >= 6;
-      return { isHome: false, title: isReady ? 'Hazır' : 'Kurulum', backLabel: 'Geri' };
+      const wizTitle = isReady ? 'Hazır' : wiz.appendToNotebookId ? 'Yoklama Ekle' : 'Kurulum';
+      return { isHome: false, title: wizTitle, backLabel: 'Geri' };
     }
     const roster = getRosterUpdateState();
     if (roster.isOpen) {
@@ -130,6 +131,10 @@ export function updateTopBar(context: FeatureContext): void {
       const activeNb = notebooks.find((n) => n.fileId === activeId);
       pageActionsEl.innerHTML = renderTakePageActionsHtml({ notebook: activeNb, takeState: take });
       pageActionsEl.classList.remove('hidden');
+    } else if (currentTab === 'settings') {
+      const settingsDockHtml = renderSettingsPageActionsHtml(context);
+      pageActionsEl.innerHTML = settingsDockHtml;
+      pageActionsEl.classList.toggle('hidden', !settingsDockHtml);
     } else {
       pageActionsEl.innerHTML = '';
       pageActionsEl.classList.add('hidden');

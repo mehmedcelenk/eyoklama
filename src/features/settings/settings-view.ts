@@ -22,6 +22,7 @@ import {
   renderDeleteConfirmSubViewHtml,
   renderMainSettingsHtml,
   renderNewNotebookChoiceSubViewHtml,
+  renderNotebookDetailDockHtml,
   renderNotebookDetailSubViewHtml
 } from './settings-subviews';
 import {
@@ -57,14 +58,24 @@ export function getSettingsTopBarTitle(context: FeatureContext): string {
   const notebooks = state.classes.notebooks || [];
   const targetId = inspectedNotebookId || state.classes.activeNotebookId || notebooks[0]?.fileId || '';
   const targetNb = notebooks.find((n) => n.fileId === targetId);
-  const cleanName = targetNb ? targetNb.name.replace(/^eYoklama\s*[—-]\s*/i, '') : 'Defter';
+  const cleanName = targetNb ? targetNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR') : 'DEFTER';
 
   if (subView === 'new-notebook') return 'Yeni Defter';
   if (subView === 'notebook-detail') return cleanName;
   if (subView === 'teachers') return getSharingStep() === 'list' ? 'Hocalar ve Erişim' : 'Hoca Ekle';
-  if (subView === 'advanced') return 'Gelişmiş Ayarlar';
+  if (subView === 'advanced') return 'Ayarlar';
   if (subView === 'delete-confirm') return targetNb?.ownedByMe ? 'Defteri Sil' : 'Listemden Kaldır';
   return 'Profil';
+}
+
+export function renderSettingsPageActionsHtml(context: FeatureContext): string {
+  if (subView !== 'notebook-detail') return '';
+  const state = context.getState();
+  const notebooks = state.classes.notebooks || [];
+  const targetId = inspectedNotebookId || state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+  const targetNb = notebooks.find((n) => n.fileId === targetId);
+  if (!targetNb) return '';
+  return renderNotebookDetailDockHtml(targetNb, Boolean(targetNb.ownedByMe));
 }
 
 export function navigateSettingsBack(context: FeatureContext): boolean {
@@ -75,7 +86,7 @@ export function navigateSettingsBack(context: FeatureContext): boolean {
     return true;
   }
   if (subView === 'teachers') {
-    if (!stepBackSharingView()) subView = 'notebook-detail';
+    if (!stepBackSharingView()) subView = 'advanced';
     void context.refresh();
     return true;
   }

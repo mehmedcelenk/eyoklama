@@ -32,7 +32,7 @@ export function renderMainSettingsHtml(
   const notebookRowsHtml = notebooks
     .map((nb) => {
       const isActive = nb.fileId === activeNotebookId;
-      const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+      const label = nb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
       const roleSub = nb.ownedByMe ? 'Senin defterin' : 'Paylaşılan defter';
       return `
         <button type="button" class="ios-list-row" data-action="settings-open-notebook-detail" data-file-id="${escapeHtml(nb.fileId)}">
@@ -90,87 +90,63 @@ export function renderNewNotebookChoiceSubViewHtml(): string {
   `;
 }
 
-/** Renders drill-down settings screen for a single clicked notebook. */
+/** Renders drill-down screen for a single notebook (actions live in bottom icon dock). */
 export function renderNotebookDetailSubViewHtml(
   notebook: ConnectedNotebook,
   isActive: boolean,
   isOwner: boolean
 ): string {
+  const cleanName = notebook.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
   const fid = escapeHtml(notebook.fileId);
+  const roleLabel = isOwner ? 'Senin defterin' : 'Paylaşılan defter';
 
-  const activeRowHtml = isActive
-    ? `<div class="ios-settings-row">
-        <span class="ios-settings-title">Durum</span>
-        <span class="ios-active-badge">Aktif Defter ✓</span>
-      </div>`
-    : `<button type="button" class="ios-list-row" data-action="switch-active-notebook" data-file-id="${fid}">
-        <span class="ios-list-row-title" style="color:var(--accent)">Aktif Defter Yap</span>
-        <span class="ios-chevron" aria-hidden="true">›</span>
-      </button>`;
-
-  const ownerRowsHtml = isOwner
-    ? `
-      <button type="button" class="ios-list-row" data-action="open-add-attendance-to-notebook" data-file-id="${fid}">
-        <span class="ios-list-row-title">+ Bu Deftere Yeni Yoklama Ekle</span>
-        <span class="ios-chevron" aria-hidden="true">›</span>
-      </button>
-      <button type="button" class="ios-list-row" data-action="settings-open-teachers">
-        <span class="ios-list-row-title">Hocalar ve Erişim</span>
-        <span class="ios-chevron" aria-hidden="true">›</span>
-      </button>
-      <div class="ios-list-row-with-help">
-        <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="diff" data-file-id="${fid}">
-          <span class="ios-list-row-title">Öğrenci Listesini Güncelle</span>
-          <span class="ios-chevron" aria-hidden="true">›</span>
-        </button>
-        <button
-          type="button"
-          class="help-q-btn"
-          data-action="settings-open-help-guide"
-          data-guide="source-sync"
-          aria-label="Liste güncelleme nedir"
-        >
-          ?
-        </button>
-      </div>
-      <button type="button" class="ios-list-row" data-action="settings-open-advanced">
-        <span class="ios-list-row-title">Gelişmiş Ayarlar</span>
-        <span class="ios-chevron" aria-hidden="true">›</span>
-      </button>
-    `
-    : '';
+  const statusHtml = isActive
+    ? `<span class="ios-active-badge">Aktif Defter ✓</span>`
+    : `<button type="button" class="btn small" data-action="switch-active-notebook" data-file-id="${fid}">Aktif Defter Yap</button>`;
 
   return `
     <div class="stack" style="gap:16px">
-      <div class="ios-settings-group">
-        ${activeRowHtml}
-        <a
-          href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(notebook.fileId)}/edit"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="ios-list-row"
-        >
-          <span class="ios-list-row-title">Google Sheet’te Aç</span>
-          <span class="ios-chevron" aria-hidden="true">↗</span>
-        </a>
-        ${ownerRowsHtml}
-        <button type="button" class="ios-list-row danger" data-action="settings-open-delete">
-          <span class="ios-list-row-title">
-            ${isOwner ? 'Bu Defteri Kaldır / Sil' : 'Listemden Kaldır (Defterden Ayrıl)'}
-          </span>
-          <span class="ios-chevron" aria-hidden="true">›</span>
-        </button>
+      <div class="ios-preview-card" style="gap:10px">
+        <div class="row between" style="gap:8px">
+          <strong style="font-size:1.05rem">${escapeHtml(cleanName)}</strong>
+          ${statusHtml}
+        </div>
+        <span class="muted tiny">${roleLabel}</span>
       </div>
     </div>
   `;
 }
 
-/** Renders "Gelişmiş Ayarlar" sub-screen (Sort, Course Tags, One-Time Student Add, Edit Columns). */
+/** Renders bottom-center icon-only dock for notebook detail screen. */
+export function renderNotebookDetailDockHtml(notebook: ConnectedNotebook, isOwner: boolean): string {
+  const fid = escapeHtml(notebook.fileId);
+  const sheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(notebook.fileId)}/edit`;
+  return `
+    <div class="top-capsule top-page-actions">
+      <a href="${sheetUrl}" target="_blank" rel="noopener noreferrer" class="top-icon-btn" title="Google Sheet’te Aç" aria-label="Google Sheet’te Aç">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </a>
+      ${isOwner ? `
+      <button type="button" class="top-icon-btn" data-action="open-add-attendance-to-notebook" data-file-id="${fid}" title="Yeni Yoklama Ekle" aria-label="Yeni Yoklama Ekle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button type="button" class="top-icon-btn" data-action="settings-open-advanced" title="Ayarlar" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>` : ''}
+      <button type="button" class="top-icon-btn danger" data-action="settings-open-delete" title="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}" aria-label="${isOwner ? 'Defteri Sil' : 'Listemden Kaldır'}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </button>
+    </div>
+  `;
+}
+
+/** Renders "Ayarlar" sub-screen (Hocalar, Liste Güncelle, Sıralama, Ders/Not, Tek Öğrenci, Sütun Değiştir). */
 export function renderAdvancedSubViewHtml(
   notebook: ConnectedNotebook,
   sortMode: StudentSortMode,
   requireCourseNote: boolean
 ): string {
+  const fid = escapeHtml(notebook.fileId);
   const currentTags = (notebook.meta?.courseTags || []).join(', ');
   const sortButtons: Array<{ mode: StudentSortMode; label: string }> = [
     { mode: 'kaynak_sira', label: 'Tablodaki sıra' },
@@ -180,6 +156,20 @@ export function renderAdvancedSubViewHtml(
 
   return `
     <div class="stack" style="gap:16px">
+      <div class="ios-settings-group">
+        <button type="button" class="ios-list-row" data-action="settings-open-teachers">
+          <span class="ios-list-row-title">Hocalar ve Erişim</span>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="ios-list-row-with-help">
+          <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="diff" data-file-id="${fid}">
+            <span class="ios-list-row-title">Öğrenci Listesini Güncelle</span>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="help-q-btn" data-action="settings-open-help-guide" data-guide="source-sync" aria-label="Liste güncelleme nedir">?</button>
+        </div>
+      </div>
+
       <div class="ios-settings-group">
         <div class="ios-settings-row-stack">
           <div class="row between" style="gap:8px">
@@ -280,7 +270,7 @@ export function renderDeleteConfirmSubViewHtml(
   isOwner: boolean,
   isBusy: boolean
 ): string {
-  const cleanName = notebook.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+  const cleanName = notebook.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
 
   if (!isOwner) {
     return `

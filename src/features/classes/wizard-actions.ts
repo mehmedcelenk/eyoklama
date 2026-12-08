@@ -60,7 +60,9 @@ export async function handleClassesWizardAction(
     const nextWiz = getWizardState();
     nextWiz.isOpen = true;
     nextWiz.appendToNotebookId = activeNb.fileId;
-    nextWiz.notebookName = activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '');
+    nextWiz.notebookName = activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
+    nextWiz.existingGroupNames = (state.classes.groups || []).map((g) => g.name);
+    nextWiz.confirmFinish = false;
     nextWiz.step2Phase = 'name';
     nextWiz.step = 2;
     context.navigate('classes');
@@ -86,6 +88,18 @@ export async function handleClassesWizardAction(
     const next = Array.from(current);
     saveStarredGroups(next);
     context.setState({ classes: { starredIds: next } });
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-confirm-finish-ask') {
+    wiz.confirmFinish = true;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-confirm-finish-cancel') {
+    wiz.confirmFinish = false;
     await context.refresh();
     return true;
   }

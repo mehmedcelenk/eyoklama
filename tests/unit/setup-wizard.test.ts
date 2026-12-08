@@ -551,9 +551,9 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
     wiz.step = 14;
     const step14Single = renderSetupWizardHtml(wiz);
     expect(step14Single).toContain('Tabloya bir yoklama daha eklemek ister misin?');
-    expect(step14Single).toContain('mini-tab active glow">+ Yeni Yoklama');
-    expect(step14Single).toContain('+ Yeni Yoklama Ekle');
-    expect(step14Single).toContain('Hayır, Tabloyu Oluştur');
+    expect(step14Single).toContain('mini-tab active glow">+ Yeni');
+    expect(step14Single).toContain('Evet');
+    expect(step14Single).toContain('Hayır');
     expect(step14Single).not.toMatch(/\bon[a-z]+=/i);
 
     wiz.stagedBlocks = [
@@ -572,8 +572,11 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
         ]
       }
     ];
-    const step14TwoBlocks = renderSetupWizardHtml(wiz);
-    expect(step14TwoBlocks).toContain('Hayır, Tabloyu Oluştur (2)');
+    wiz.confirmFinish = true;
+    const step14Confirm = renderSetupWizardHtml(wiz);
+    expect(step14Confirm).toContain('✓ Onayla');
+    expect(step14Confirm).toContain('Vazgeç');
+    wiz.confirmFinish = false;
 
     wiz.step = 2;
     const step2Next = renderSetupWizardHtml(wiz);
