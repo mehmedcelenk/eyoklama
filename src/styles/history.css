@@ -4,6 +4,33 @@
    Role: History timeline, grouping, session cards, matrix grid, and action tools
    ========================================================================== */
 
+/* İşlemler: Modern Filter Pills, Format Strip & PDF Icon Rows */
+.ops-class-pills {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+}
+.ops-pill {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 0.78rem; font-weight: 650; white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.ops-pill:active { transform: scale(0.96); }
+.ops-pill.active { background: #f3f3f3; color: #090909; border-color: #f3f3f3; }
+.ops-row-icon {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05); color: var(--muted); flex: 0 0 30px;
+}
+.ops-format-strip {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.ops-format-btn {
+  height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); font-size: 0.8rem; font-weight: 680;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+}
+.ops-format-btn:active { transform: scale(0.97); background: var(--surface2); }
+
 /* History Timeline & Grouping */
 .history { display: grid; gap: 7px; }
 .history-day {

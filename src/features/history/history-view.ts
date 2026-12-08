@@ -34,54 +34,33 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
   Object.keys(historyGroupCache).forEach((k) => delete historyGroupCache[k]);
   (context as unknown as { _historyGroupCache?: Record<string, HistoryGroup> })._historyGroupCache = historyGroupCache;
 
-  const modeEmoji = state.history.groupingMode === 'day' ? '☀️' : state.history.groupingMode === 'week' ? '📅' : '🌙';
-  const modeTitle =
-    state.history.groupingMode === 'day'
-      ? 'Günlük Görünüm (Haftalık için tıklayın)'
-      : state.history.groupingMode === 'week'
-        ? 'Haftalık Görünüm (Aylık için tıklayın)'
-        : 'Aylık Görünüm (Günlük için tıklayın)';
-
   const cards = renderHistoryCardsHtml(groups, historyGroupCache, context);
   const isSelectionActive = isSelectionModeActive();
-  const activeNb = (state.classes.notebooks || []).find(
-    (n) => n.fileId === state.classes.activeNotebookId
-  );
-  const openSheetBtnHtml = activeNb
-    ? `<a
-        href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(activeNb.fileId)}/edit"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="btn secondary small"
-        style="text-decoration:none"
-      >
-        Google Sheet’te Aç ↗
-      </a>`
-    : '';
 
   return `
-    <div class="history-section stack">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap">
-        <h2 class="section-title" style="margin:0;font-size:1.05rem;font-weight:800;letter-spacing:-0.01em;color:var(--text)">ÇIKTI AL &amp; GEÇMİŞ RAPORLAR</h2>
-        <div style="display:flex;align-items:center;gap:8px">
-          ${openSheetBtnHtml}
-          <button type="button" class="top-icon-btn ${isSelectionActive ? 'active' : ''}" data-action="toggle-selection-mode" title="${isSelectionActive ? 'İndirme Modunu Kapat' : 'Çıktı & İndirme Modunu Aç'}" style="width:34px;height:34px;color:${isSelectionActive ? 'var(--green)' : 'var(--muted)'}">
-            <svg viewBox="0 0 24 24" style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-          </button>
-          ${
-            isSelectionActive
-              ? `<button type="button" class="top-icon-btn" data-action="cycle-history-mode" title="${modeTitle}" style="font-size:1.15rem;width:34px;height:34px">
-                  ${modeEmoji}
-                </button>`
-              : ''
-          }
-          <span data-action="toggle-archive" style="font-size:0.76rem;color:var(--muted);cursor:pointer;user-select:none">
-            ${state.history.showArchived ? 'Arşivi gizle' : 'Arşivi göster'}
-          </span>
+    <div class="history-section stack" style="gap:18px">
+      ${renderHistoryFilterBarHtml(context, filteredRecords.length)}
+
+      <div class="stack" style="gap:8px">
+        <div class="row between" style="padding:0 2px">
+          <span class="ios-section-label" style="margin:0">Geçmiş Yoklamalar</span>
+          <div class="row" style="gap:4px">
+            <button
+              type="button"
+              class="top-icon-btn ${isSelectionActive ? 'active' : ''}"
+              data-action="toggle-selection-mode"
+              aria-label="${isSelectionActive ? 'Çoklu seçimi kapat' : 'Çoklu seçim'}"
+              title="${isSelectionActive ? 'Çoklu seçimi kapat' : 'Çoklu seçim'}"
+              style="width:32px;height:32px"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="history">
+          ${cards || `<div class="ios-preview-card" style="text-align:center;padding:24px 16px"><span class="muted tiny">Seçili filtrede kayıtlı yoklama yok.</span></div>`}
         </div>
       </div>
-      ${renderHistoryFilterBarHtml(context, filteredRecords.length)}
-      <div class="history">${cards || `<div class="card" style="text-align:center;padding:32px 16px"><p class="muted" style="margin-bottom:4px">Seçili filtrede kaydedilmiş yoklama oturumu bulunmuyor.</p><p class="muted tiny">Yoklamalar sekmesinden bir gruba dokunup yoklama kaydedebilirsiniz.</p></div>`}</div>
       ${renderHistoryFabHtml()}
     </div>
   `;
@@ -203,10 +182,12 @@ export function renderHistoryBody(key: string, context: FeatureContext): void {
     <div class="history-grid-footer">
       <div class="history-group-actions">
         ${
-          selectionMode
-            ? `<button type="button" class="history-tool summary-icon" data-action="copy-history-all" data-group-key="${key}"
-                aria-label="Tümünü kopyala" title="Tümünü kopyala">
-                <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          g.items[0]
+            ? `<button type="button" class="ops-pill" data-action="share-single-pdf" data-attendance-id="${escapeHtml(g.items[0].id)}" aria-label="PDF Paylaş">
+                PDF Paylaş
+              </button>
+              <button type="button" class="ops-pill" data-action="copy-history-all" data-group-key="${key}" aria-label="Kopyala">
+                Kopyala
               </button>`
             : ''
         }
@@ -218,9 +199,9 @@ export function renderHistoryBody(key: string, context: FeatureContext): void {
                 ${g.items
                   .map(
                     (h, idx) => `
-                  <button type="button" class="icon-btn ghost h-download-btn summary-icon" data-action="copy-single-attendance" data-attendance-id="${escapeHtml(h.id)}"
-                    aria-label="${idx + 1}. dersi kopyala" title="${idx + 1}. dersi kopyala">
-                    <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <button type="button" class="icon-btn ghost h-download-btn summary-icon" data-action="share-single-pdf" data-attendance-id="${escapeHtml(h.id)}"
+                    aria-label="${idx + 1}. dersi paylaş" title="${idx + 1}. dersi paylaş">
+                    <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                   </button>
                 `
                   )

@@ -75,6 +75,8 @@ export function filterHistoryRecords(
   });
 }
 
+const PDF_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>`;
+
 export function renderHistoryFilterBarHtml(
   context: FeatureContext,
   filteredCount: number
@@ -83,131 +85,74 @@ export function renderHistoryFilterBarHtml(
   const lists = state.classes.lists || [];
   const presets: Array<{ id: ExportDatePreset; label: string }> = [
     { id: 'today', label: 'Bugün' },
-    { id: 'week', label: 'Bu Hafta' },
-    { id: 'month', label: 'Bu Ay' },
+    { id: 'week', label: 'Hafta' },
+    { id: 'month', label: 'Ay' },
     { id: 'all', label: 'Tümü' }
   ];
 
+  const classPillsHtml =
+    lists.length > 1
+      ? `<div class="ops-class-pills hide-scrollbar" role="group" aria-label="Sınıf filtresi">
+          <button type="button" class="ops-pill ${filterState.selectedGroupId === 'all' ? 'active' : ''}" data-action="history-set-group-pill" data-group-id="all">Tümü</button>
+          ${lists
+            .map(
+              (l) => `<button type="button" class="ops-pill ${filterState.selectedGroupId === l.id ? 'active' : ''}" data-action="history-set-group-pill" data-group-id="${escapeHtml(l.id)}">${escapeHtml(l.name)}</button>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
   return `
-    <div class="stack" style="gap:14px;margin-bottom:14px">
-      <section class="card stack" style="padding:13px 15px;gap:12px">
-        <div class="row between" style="gap:8px">
-          <span class="tiny muted" style="font-weight:750">Ne zaman?</span>
-          <div class="row" style="gap:6px">
-            ${presets
-              .map(
-                (p) => `
-              <button
-                type="button"
-                class="btn ${filterState.datePreset === p.id ? '' : 'secondary'} small"
-                data-action="history-set-date-preset"
-                data-preset="${p.id}"
-              >
-                ${p.label}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div class="row between" style="gap:8px">
-          <span class="tiny muted" style="font-weight:750">Hangi sınıf?</span>
-          <div class="row" style="gap:6px">
-            <button
-              type="button"
-              class="btn ${filterState.selectedGroupId === 'all' ? '' : 'secondary'} small"
-              data-action="history-set-group-pill"
-              data-group-id="all"
-            >
-              Tümü
-            </button>
-            ${lists
-              .map(
-                (l) => `
-              <button
-                type="button"
-                class="btn ${filterState.selectedGroupId === l.id ? '' : 'secondary'} small"
-                data-action="history-set-group-pill"
-                data-group-id="${escapeHtml(l.id)}"
-              >
-                ${escapeHtml(l.name)}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-      </section>
-
-      <div class="grid" style="gap:10px">
-        <button
-          type="button"
-          class="card wizard-choice-card row between"
-          data-action="history-quick-export"
-          data-format="class-pdf"
-        >
-          <div class="stack" style="gap:2px;text-align:left">
-            <strong>Sınıf Raporu (PDF)</strong>
-            <span class="muted tiny">Tek sınıfın devamsızlık özeti</span>
-          </div>
-          <span class="pill">PDF ↓</span>
-        </button>
-
-        <button
-          type="button"
-          class="card wizard-choice-card row between"
-          data-action="history-quick-export"
-          data-format="day-pdf"
-        >
-          <div class="stack" style="gap:2px;text-align:left">
-            <strong>Günlük Rapor (PDF)</strong>
-            <span class="muted tiny">Günün tüm yoklamaları tek sayfada</span>
-          </div>
-          <span class="pill">PDF ↓</span>
-        </button>
-
-        <button
-          type="button"
-          class="card wizard-choice-card row between"
-          data-action="history-quick-export"
-          data-format="pdf"
-        >
-          <div class="stack" style="gap:2px;text-align:left">
-            <strong>Genel Çizelge (PDF)</strong>
-            <span class="muted tiny">Seçili dönemin tam yoklama tablosu (${filteredCount} ders)</span>
-          </div>
-          <span class="pill">PDF ↓</span>
-        </button>
-
-        <button
-          type="button"
-          class="card wizard-choice-card row between"
-          data-action="history-quick-export"
-          data-format="blank-pdf"
-        >
-          <div class="stack" style="gap:2px;text-align:left">
-            <strong>Boş Yedek Liste (PDF)</strong>
-            <span class="muted tiny">Kağıt üzerinde elle yoklama almak için</span>
-          </div>
-          <span class="pill">PDF ↓</span>
-        </button>
+    <div class="stack" style="gap:12px">
+      <div class="ios-segmented" role="group" aria-label="Dönem filtresi">
+        ${presets
+          .map(
+            (p) => `<button type="button" class="ios-segmented-btn ${filterState.datePreset === p.id ? 'active' : ''}" data-action="history-set-date-preset" data-preset="${p.id}" aria-pressed="${filterState.datePreset === p.id}">${p.label}</button>`
+          )
+          .join('')}
       </div>
 
-      <section class="card row between" style="padding:11px 14px;gap:8px">
-        <span class="tiny muted" style="font-weight:750">Diğer Formatlar</span>
-        <div class="row" style="gap:6px">
-          <button type="button" class="btn secondary small" data-action="history-quick-export" data-format="csv">
-            Excel
+      ${classPillsHtml}
+
+      <div class="stack" style="gap:6px">
+        <span class="ios-section-label">PDF Raporlar</span>
+        <div class="ios-settings-group">
+          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="class-pdf">
+            <div class="ios-list-row-copy">
+              <span class="ios-list-row-title">Sınıf Raporu</span>
+              <span class="ios-list-row-sub">Tek sınıfın devamsızlık özeti</span>
+            </div>
+            <span class="ops-row-icon" aria-hidden="true">${PDF_ICON_SVG}</span>
           </button>
-          <button type="button" class="btn secondary small" data-action="history-quick-export" data-format="word">
-            Word
+          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="day-pdf">
+            <div class="ios-list-row-copy">
+              <span class="ios-list-row-title">Günlük Rapor</span>
+              <span class="ios-list-row-sub">Günün tüm sınıfları tek sayfada</span>
+            </div>
+            <span class="ops-row-icon" aria-hidden="true">${PDF_ICON_SVG}</span>
           </button>
-          <button type="button" class="btn small" data-action="history-quick-export" data-format="whatsapp">
-            WhatsApp
+          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="pdf">
+            <div class="ios-list-row-copy">
+              <span class="ios-list-row-title">Genel Çizelge</span>
+              <span class="ios-list-row-sub">Seçili dönemin tam matrisi · ${filteredCount} ders</span>
+            </div>
+            <span class="ops-row-icon" aria-hidden="true">${PDF_ICON_SVG}</span>
+          </button>
+          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="blank-pdf">
+            <div class="ios-list-row-copy">
+              <span class="ios-list-row-title">Boş Yedek Liste</span>
+              <span class="ios-list-row-sub">Kağıtta elle yoklama almak için</span>
+            </div>
+            <span class="ops-row-icon" aria-hidden="true">${PDF_ICON_SVG}</span>
           </button>
         </div>
-      </section>
+      </div>
+
+      <div class="ops-format-strip">
+        <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="csv">Excel</button>
+        <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="word">Word</button>
+        <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="whatsapp">WhatsApp</button>
+      </div>
     </div>
   `;
 }
