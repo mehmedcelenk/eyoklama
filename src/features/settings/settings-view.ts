@@ -149,7 +149,19 @@ export function renderSettingsView(context: FeatureContext): void {
     subView = 'main';
     inspectedNotebookId = '';
     const { displayName, email } = state.session;
-    page.innerHTML = renderMainSettingsHtml(displayName, email, activeNotebookId, notebooks, newNotebookOpen);
+    const corporateRowHtml = `
+      <div class="stack" style="gap:6px;margin-top:20px">
+        <span class="ios-section-label">Kurumsal</span>
+        <div class="ios-settings-group">
+          <button type="button" class="ios-list-row" data-action="open-quote">
+            <span class="ios-list-row-title">Kurumsal kurulum ve destek</span>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
+    `;
+    page.innerHTML =
+      renderMainSettingsHtml(displayName, email, activeNotebookId, notebooks, newNotebookOpen) + corporateRowHtml;
   }
   if (activeHelpGuide) {
     page.innerHTML += renderPrefGuideModalHtml(activeHelpGuide);

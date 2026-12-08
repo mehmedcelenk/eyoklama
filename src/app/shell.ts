@@ -6,7 +6,14 @@
 import { getOfflineAttendanceQueue, type FeatureContext, type TabName } from '../data/index';
 import { toast } from '../shared/toast';
 import { updateOfflineAppBadge } from '../shared/web-apis';
-import { handleGoogleSignIn, handlePwaInstallClick, logout, renderLoginMode } from '../features/auth/auth-view';
+import {
+  handleGoogleSignIn,
+  handleLandingDemoTap,
+  handlePwaInstallClick,
+  logout,
+  openQuoteDialog,
+  renderLoginMode
+} from '../features/auth/auth-view';
 import {
   handleTakeAndRosterAction,
   handleTakeAttendanceSearchInput
@@ -96,12 +103,23 @@ export function initEventDelegation(context: FeatureContext): void {
     const a = el.dataset.action;
     const ds = el.dataset;
 
-    if (a === 'google-login' || a === 'google-login-remembered' || a === 'google-login-switch') {
-      const mode = a === 'google-login-remembered' ? 'remembered' : a === 'google-login-switch' ? 'switch' : 'default';
+    if (a === 'google-login' || a === 'google-login-remembered' || a === 'google-login-switch' || a === 'landing-enter') {
+      const rememberedWrap = document.getElementById('rememberedAccountWrap');
+      const hasRemembered = Boolean(rememberedWrap && !rememberedWrap.classList.contains('hidden'));
+      const mode =
+        a === 'google-login-remembered' || (a === 'landing-enter' && hasRemembered)
+          ? 'remembered'
+          : a === 'google-login-switch'
+            ? 'switch'
+            : 'default';
       await handleGoogleSignIn(context, mode);
       if (context.getState().session.isAuthenticated) {
         await discoverAndLoadInitialNotebooks(context);
       }
+    } else if (a === 'open-quote') {
+      openQuoteDialog();
+    } else if (a === 'landing-demo-tap') {
+      handleLandingDemoTap(el);
     } else if (a === 'pwa-install') {
       await handlePwaInstallClick();
     } else if (a === 'settings-logout') {

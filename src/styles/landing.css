@@ -1,0 +1,157 @@
+/* ==========================================================================
+   eYoklama - Mobile-First Landing, Mini Demo, Floating CTA & Quote Dialog
+   File: src/styles/landing.css
+   Role: Compact, warm, zero-jargon welcome screen aligned with Dark Mode UI
+   ========================================================================== */
+
+.login-view.landing-shell {
+  max-width: 460px; min-height: auto; justify-content: flex-start;
+  gap: 28px; padding: 16px 4px 104px;
+}
+
+.landing-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.landing-brand {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-weight: 800; font-size: 1rem; letter-spacing: -0.025em; color: var(--text);
+}
+
+/* Hero */
+.landing-hero { display: grid; gap: 14px; text-align: left; padding-top: 8px; }
+.landing-hero h1 {
+  font-size: clamp(1.85rem, 7.6vw, 2.4rem); line-height: 1.08;
+  letter-spacing: -0.045em; margin: 0; color: var(--text);
+}
+.landing-lead { margin: 0; font-size: 0.98rem; line-height: 1.5; color: var(--muted); max-width: 40ch; }
+.landing-hero .login-actions { margin-top: 6px; }
+.landing-hero .pwa-install-wrap { margin-top: 2px; text-align: left; }
+.landing-hero .remember-me-row { justify-content: flex-start; }
+
+/* Interactive 2-row mini attendance preview */
+.landing-demo {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; display: grid; gap: 10px;
+}
+.landing-demo-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 0.8rem; color: var(--muted);
+}
+.landing-demo-list { display: grid; gap: 8px; }
+.landing-demo-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface2); color: var(--text); text-align: left;
+  transition: transform 140ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+}
+.landing-demo-row:active { transform: scale(0.985); }
+.landing-demo-name { font-size: 0.95rem; font-weight: 650; }
+.landing-demo-pill {
+  min-width: 78px; height: 30px; padding: 0 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 760; border: 1px solid transparent;
+}
+.landing-demo-row[data-status="present"] .landing-demo-pill {
+  background: var(--greenbg); color: var(--green); border-color: rgba(142, 230, 168, 0.25);
+}
+.landing-demo-row[data-status="absent"] .landing-demo-pill {
+  background: var(--redbg); color: var(--red); border-color: rgba(255, 155, 152, 0.25);
+}
+.landing-demo-row[data-status="excused"] .landing-demo-pill {
+  background: var(--yellowbg); color: var(--yellow); border-color: rgba(244, 207, 112, 0.25);
+}
+.landing-demo-hint { margin: 0; font-size: 0.78rem; color: var(--muted); }
+
+/* Pain -> Relief cards */
+.landing-section { display: grid; gap: 10px; }
+.landing-section-title { margin: 0; font-size: 1.05rem; font-weight: 760; letter-spacing: -0.02em; color: var(--text); }
+.landing-benefit-list, .landing-tiers { display: grid; gap: 8px; }
+.landing-benefit, .landing-tier {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px; display: grid; gap: 6px;
+}
+.landing-benefit strong { font-size: 0.94rem; font-weight: 720; color: var(--text); }
+.landing-benefit p, .landing-tier p { margin: 0; font-size: 0.87rem; line-height: 1.48; color: var(--muted); }
+
+/* Plans: Free vs Corporate Quote */
+.landing-tier.is-corporate {
+  border-color: rgba(59, 130, 246, 0.35);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.08), var(--surface) 70%);
+}
+.landing-tier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.landing-tier-head strong { font-size: 0.96rem; }
+.landing-tier-tag { font-size: 0.78rem; font-weight: 700; color: var(--green); }
+.landing-tier.is-corporate .landing-tier-tag { color: #93c5fd; }
+
+/* FAQ Accordion (<details>) */
+.landing-faq { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.landing-faq details { border-bottom: 1px solid var(--line); }
+.landing-faq details:last-child { border-bottom: 0; }
+.landing-faq summary {
+  list-style: none; display: flex; align-items: center; gap: 10px;
+  padding: 14px; font-size: 0.9rem; font-weight: 650; color: var(--text); cursor: pointer;
+}
+.landing-faq summary::-webkit-details-marker { display: none; }
+.landing-faq summary::before {
+  content: "›"; display: inline-block; width: 12px; text-align: center;
+  color: var(--muted); font-size: 1.1rem; line-height: 1; transition: transform 180ms var(--ease-out);
+}
+.landing-faq details[open] > summary::before { transform: rotate(90deg); }
+.landing-faq details::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+.landing-faq details:not([open])::details-content { block-size: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-faq details::details-content {
+    transition: block-size 220ms ease, content-visibility 220ms ease;
+    transition-behavior: allow-discrete;
+  }
+}
+.landing-faq-body { margin: 0; padding: 0 14px 14px 36px; font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+
+/* Floating bottom glass capsule */
+.landing-float-bar {
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translate(-50%, 16px); z-index: 90; width: min(420px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 18px;
+  background: var(--capsule-bg); backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--capsule-border); box-shadow: var(--capsule-shadow);
+  opacity: 0; pointer-events: none;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.landing-float-bar.is-visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.landing-float-bar .btn { flex: 1; min-height: 44px; border-radius: 12px; font-size: 0.9rem; }
+.landing-float-bar .landing-float-quote {
+  flex: 0 0 auto; background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14); color: var(--text);
+}
+
+/* Native <dialog> for Corporate Quote */
+.quote-dialog {
+  width: min(400px, calc(100% - 28px)); margin: auto; padding: 18px;
+  border: 1px solid var(--line2); border-radius: 18px;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.quote-dialog[open] { display: grid; gap: 14px; }
+.quote-dialog:modal { overscroll-behavior: contain; }
+.quote-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
+  overflow: hidden; overscroll-behavior: contain;
+}
+.quote-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.quote-dialog-title { margin: 0; font-size: 1.15rem; font-weight: 780; letter-spacing: -0.025em; }
+.quote-dialog-close {
+  width: 34px; height: 34px; flex: 0 0 34px; border: 0; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07); color: var(--text); font-size: 1.1rem;
+  display: grid; place-items: center;
+}
+.quote-dialog-copy { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--muted); }
+.quote-dialog-actions { display: grid; gap: 8px; }
+.quote-channel-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; border-radius: 11px; text-decoration: none; font-weight: 760; font-size: 0.92rem;
+}
+.quote-channel-btn.primary { background: var(--greenbg); color: var(--green); border: 1px solid rgba(142, 230, 168, 0.3); }
+.quote-channel-btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--line2); }
+
+@media (min-width: 640px) {
+  .login-view.landing-shell { max-width: 560px; padding-top: 28px; }
+  .landing-tiers { grid-template-columns: 1fr 1fr; }
+}

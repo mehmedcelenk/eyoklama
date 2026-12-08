@@ -12,8 +12,9 @@ import {
 import { toast } from '../../shared/toast';
 import { logout } from './logout';
 import { initPwaInstall, handlePwaInstallClick } from './pwa-install';
+import { handleLandingDemoTap, initLandingView, openQuoteDialog } from './landing-view';
 
-export { logout, handlePwaInstallClick };
+export { logout, handlePwaInstallClick, handleLandingDemoTap, openQuoteDialog };
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
@@ -42,6 +43,7 @@ export function renderLoginMode(): void {
     if (loginHintText) loginHintText.textContent = 'Google hesabınızla devam edin.';
   }
   initPwaInstall();
+  initLandingView();
 }
 
 export function tryRestoreRememberedSession(context: FeatureContext): boolean {

@@ -17,67 +17,174 @@
 
 <body>
 <main class="app">
-  <section id="loginView" class="login-view">
-    <div class="login-hero">
-      <div class="login-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <circle cx="9.2" cy="7.5" r="3.6" fill="currentColor" stroke="none"/>
-          <path d="M2.6 20.5c0-3.6 2.9-6.3 6.6-6.3s6.6 2.7 6.6 6.3a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z" fill="currentColor" stroke="none"/>
-          <path d="M12.4 9.1l2.8 2.9 6.3-6.7" fill="none" stroke="#0d0d0d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M12.4 9.1l2.8 2.9 6.3-6.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+  <section id="loginView" class="login-view landing-shell">
+    <div class="landing-top">
+      <div class="landing-brand">
+        <div class="login-mark small" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9.2" cy="7.5" r="3.6" fill="currentColor" stroke="none"/>
+            <path d="M2.6 20.5c0-3.6 2.9-6.3 6.6-6.3s6.6 2.7 6.6 6.3a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z" fill="currentColor" stroke="none"/>
+            <path d="M12.4 9.1l2.8 2.9 6.3-6.7" fill="none" stroke="#0d0d0d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12.4 9.1l2.8 2.9 6.3-6.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>eYoklama</span>
       </div>
-      <h1>eYoklama</h1>
-      <p id="loginSubtitle" class="muted">Hızlı, sade yoklama.</p>
+      <span class="brand-version">v4.9</span>
     </div>
 
-    <div class="login-actions stack">
-      <div id="rememberedAccountWrap" class="stack hidden" style="gap:10px">
-        <button id="rememberedLoginBtn" type="button" class="remembered-account-btn" data-action="google-login-remembered">
-          <span id="rememberedAvatar" class="remembered-avatar" aria-hidden="true">E</span>
-          <span class="remembered-meta">
-            <strong id="rememberedName"></strong>
-            <span id="rememberedEmail" class="muted tiny"></span>
-          </span>
-          <span class="remembered-chevron" aria-hidden="true">›</span>
+    <div id="landingHeroCta" class="landing-hero">
+      <h1>Google altyapılı, basit yoklama aracı.</h1>
+      <p id="loginSubtitle" class="landing-lead">
+        İster bir kursun tüm sınıflarını yönet, ister özel derslerini takip et. Kâğıt, karmaşa ve yeni şifre yok.
+      </p>
+
+      <div class="login-actions stack">
+        <div id="rememberedAccountWrap" class="stack hidden" style="gap:10px">
+          <button id="rememberedLoginBtn" type="button" class="remembered-account-btn" data-action="google-login-remembered">
+            <span id="rememberedAvatar" class="remembered-avatar" aria-hidden="true">E</span>
+            <span class="remembered-meta">
+              <strong id="rememberedName"></strong>
+              <span id="rememberedEmail" class="muted tiny"></span>
+            </span>
+            <span class="remembered-chevron" aria-hidden="true">›</span>
+          </button>
+          <button id="switchAccountBtn" type="button" class="login-text-btn" data-action="google-login-switch">
+            Başka hesapla giriş yap
+          </button>
+        </div>
+
+        <button id="googleLoginBtn" type="button" class="btn google-cta-btn" data-action="google-login">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09a6.97 6.97 0 0 1 0-4.18V7.07H2.18A11.98 11.98 0 0 0 1 12c0 1.94.46 3.77 1.18 5.07l3.66-2.98z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span>Google ile Giriş Yap</span>
         </button>
-        <button id="switchAccountBtn" type="button" class="login-text-btn" data-action="google-login-switch">
-          Başka hesapla giriş yap
-        </button>
+
+        <label class="remember-me-row" for="rememberMeCheck">
+          <input id="rememberMeCheck" type="checkbox" checked />
+          <span>Beni hatırla</span>
+        </label>
+
+        <div id="loginMsg" class="notice error hidden" aria-live="polite"></div>
       </div>
 
-      <button id="googleLoginBtn" type="button" class="btn google-cta-btn" data-action="google-login">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09a6.97 6.97 0 0 1 0-4.18V7.07H2.18A11.98 11.98 0 0 0 1 12c0 1.94.46 3.77 1.18 5.07l3.66-2.98z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
-        <span>Google ile Devam Et</span>
-      </button>
-
-      <label class="remember-me-row" for="rememberMeCheck">
-        <input id="rememberMeCheck" type="checkbox" checked />
-        <span>Beni hatırla</span>
-      </label>
-
-      <div id="loginMsg" class="notice error hidden" aria-live="polite"></div>
+      <div id="pwaInstallWrap" class="pwa-install-wrap">
+        <button id="pwaInstallBtn" type="button" class="login-text-btn" data-action="pwa-install">
+          Ana Ekrana Ekle
+        </button>
+        <ol id="pwaIosGuide" class="pwa-ios-guide hidden">
+          <li>① Bu siteyi Safari'de (veya varsayılan tarayıcınızda) açın. (Instagram, Facebook, X gibi uygulama içi tarayıcılar kuruluma izin vermez.)</li>
+          <li>② Paylaş butonuna dokunun (iPhone'da altta, iPad'de sağ üstte yukarı oklu kare).</li>
+          <li>③ "Ana Ekrana Ekle" seçeneğini seçin.</li>
+          <li>④ "Web Uygulaması Olarak Aç" seçeneğinin açık olduğundan emin olun, ardından "Ekle"ye dokunun.</li>
+        </ol>
+      </div>
     </div>
 
-    <div id="pwaInstallWrap" class="pwa-install-wrap">
-      <button id="pwaInstallBtn" type="button" class="login-text-btn" data-action="pwa-install">
-        Ana Ekrana Ekle
-      </button>
-      <ol id="pwaIosGuide" class="pwa-ios-guide hidden">
-        <li>① Bu siteyi Safari'de (veya varsayılan tarayıcınızda) açın. (Instagram, Facebook, X gibi uygulama içi tarayıcılar kuruluma izin vermez.)</li>
-        <li>② Paylaş butonuna dokunun (iPhone'da altta, iPad'de sağ üstte yukarı oklu kare).</li>
-        <li>③ "Ana Ekrana Ekle" seçeneğini seçin.</li>
-        <li>④ "Web Uygulaması Olarak Aç" seçeneğinin açık olduğundan emin olun, ardından "Ekle"ye dokunun.</li>
-      </ol>
+    <div class="landing-demo" aria-label="Örnek yoklama önizlemesi">
+      <div class="landing-demo-head">
+        <span>Örnek sınıf · 09:00</span>
+        <span>Dokunup dene</span>
+      </div>
+      <div class="landing-demo-list">
+        <button type="button" class="landing-demo-row" data-action="landing-demo-tap" data-status="present">
+          <span class="landing-demo-name">Ahmet Yılmaz</span>
+          <span class="landing-demo-pill">Var (+)</span>
+        </button>
+        <button type="button" class="landing-demo-row" data-action="landing-demo-tap" data-status="absent">
+          <span class="landing-demo-name">Zeynep Kaya</span>
+          <span class="landing-demo-pill">Yok (-)</span>
+        </button>
+      </div>
+      <p class="landing-demo-hint">Tek dokunuşla Var, Yok veya İzinli işaretle; anında Google Tablolarına kaydedilsin.</p>
     </div>
 
-    <p class="login-version">v4.9</p>
+    <div class="landing-section">
+      <h2 class="landing-section-title">Hangi derdini çözer?</h2>
+      <div class="landing-benefit-list">
+        <div class="landing-benefit">
+          <strong>Hocalar için: Dersten çalmadan 15 saniyede yoklama</strong>
+          <p>Kâğıt aramak, WhatsApp’a tek tek isim yazmak biter. Dokun, kaydet; istersen tek tıkla PDF veya mesaj olarak paylaş.</p>
+        </div>
+        <div class="landing-benefit">
+          <strong>İdareciler için: Dönem sonu sayım derdi yok</strong>
+          <p>Hangi sınıfta kim kaç gün gelmedi, hepsi kendi Google Tablolarında otomatik toplanır. Her an açıp bakabilirsin.</p>
+        </div>
+        <div class="landing-benefit">
+          <strong>Kendi Google hesabında, Google güvencesinde</strong>
+          <p>eYoklama verilerini kendi sunucusunda tutmaz. Listelerin sadece senin Google Drive’ında saklanır.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="landing-section">
+      <h2 class="landing-section-title">Bireysel ve kurumsal</h2>
+      <div class="landing-tiers">
+        <div class="landing-tier">
+          <div class="landing-tier-head">
+            <strong>Bireysel / Öğretmen</strong>
+            <span class="landing-tier-tag">Ücretsiz</span>
+          </div>
+          <p>Sınırsız yoklama, kendi Google Tabloların, PDF ve WhatsApp çıktıları. Hemen Google hesabınla başla.</p>
+        </div>
+        <div class="landing-tier is-corporate">
+          <div class="landing-tier-head">
+            <strong>Kurum / Kurs / Okul</strong>
+            <span class="landing-tier-tag">Özel Kurulum</span>
+          </div>
+          <p>Mevcut öğrenci listelerini biz aktaralım, hocalarını aynı gün hazır hale getirelim ve öncelikli destek verelim.</p>
+          <button type="button" class="btn secondary small" data-action="open-quote">Teklif Al</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="landing-section">
+      <h2 class="landing-section-title">Kısa sorular</h2>
+      <div class="landing-faq">
+        <details>
+          <summary>Verilerim gerçekten güvende mi?</summary>
+          <p class="landing-faq-body">Evet. eYoklama’nın ayrı bir veritabanı yoktur; tüm yoklama kayıtların yalnızca kendi Google hesabındaki tablolarda durur.</p>
+        </details>
+        <details>
+          <summary>iPhone ve Android’de uygulama indirmeden çalışır mı?</summary>
+          <p class="landing-faq-body">Evet. Mağazadan büyük uygulama indirmeye gerek yok; tarayıcıdan açıp "Ana Ekrana Ekle" diyerek doğrudan kullanabilirsin.</p>
+        </details>
+        <details>
+          <summary>Derste internet kesilirse yoklama kaybolur mu?</summary>
+          <p class="landing-faq-body">Hayır. Yoklaman telefonunda güvenle bekler, internet geldiğinde otomatik olarak tablona işlenir.</p>
+        </details>
+      </div>
+    </div>
+
+    <div id="landingFloatBar" class="landing-float-bar" aria-label="Hızlı işlemler">
+      <button type="button" class="btn" data-action="landing-enter">Giriş Yap</button>
+      <button type="button" class="btn landing-float-quote" data-action="open-quote">Teklif Al</button>
+    </div>
   </section>
+
+  <dialog id="quoteDialog" class="quote-dialog" closedby="any" aria-labelledby="quoteDialogTitle">
+    <div class="quote-dialog-head">
+      <h1 id="quoteDialogTitle" class="quote-dialog-title">Kurumsal Kurulum ve Teklif</h1>
+      <form method="dialog">
+        <button type="submit" class="quote-dialog-close" aria-label="Kapat">×</button>
+      </form>
+    </div>
+    <p class="quote-dialog-copy">
+      Kurumunuzun mevcut listelerini sıfırdan kurup hocalarınızı aynı gün yoklama almaya hazır hale getirelim.
+    </p>
+    <div class="quote-dialog-actions">
+      <a id="quoteWhatsappLink" href="#" target="_blank" rel="noopener noreferrer" class="quote-channel-btn primary" autofocus>
+        WhatsApp’tan Yaz
+      </a>
+      <a id="quoteEmailLink" href="#" class="quote-channel-btn secondary">
+        E-posta Gönder
+      </a>
+    </div>
+  </dialog>
 
   <section id="appView" class="hidden">
     <header id="topNav" class="top-nav">
