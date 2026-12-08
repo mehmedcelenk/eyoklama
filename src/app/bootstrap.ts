@@ -8,7 +8,8 @@ import type { FeatureContext } from '../data/models/types';
 import { getState, setState } from './store';
 import { router, setRouteRenderer } from './router';
 import { updateTopBar, renderCurrentTab, initEventDelegation } from './shell';
-import { renderLoginMode } from '../features/auth/auth-view';
+import { renderLoginMode, tryRestoreRememberedSession } from '../features/auth/auth-view';
+import { discoverAndLoadInitialNotebooks } from '../features/classes/classes-view';
 
 /**
  * Shared FeatureContext instance wired to reactive store and router.
@@ -61,6 +62,9 @@ export function initApp(): void {
   setRouteRenderer((tab) => renderCurrentTab(tab, context));
   renderLoginMode();
   initEventDelegation(context);
+  if (tryRestoreRememberedSession(context)) {
+    void discoverAndLoadInitialNotebooks(context);
+  }
   registerServiceWorker();
 
   console.info('[eYoklama] Thin Operator & Reporting Architecture initialized.');

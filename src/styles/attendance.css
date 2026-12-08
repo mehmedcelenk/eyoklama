@@ -162,58 +162,82 @@ tr.row-invalid td {
   background: rgba(255, 155, 152, 0.14);
 }
 
-/* 3-Second Attendance Taking Rows (- -> + -> i) */
-.take-meta-bar {
+/* 3-Second Attendance Taking Rows & Top-Right Page Actions Capsule */
+.top-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #f3f3f3;
+  color: #090909;
+  font-size: 0.78rem;
+  font-weight: 780;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.top-save-btn:active { transform: scale(0.96); }
+.top-save-btn svg {
+  width: 14px; height: 14px; flex: 0 0 14px;
+  stroke: currentColor; fill: none; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.top-save-btn.is-confirming {
+  background: #143820;
+  color: var(--green);
+  border-color: #2c6e40;
+}
+.top-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.take-more-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(18, 18, 20, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--capsule-border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  display: grid;
+  gap: 2px;
+  z-index: 95;
+  transform-origin: top right;
+}
+.take-menu-item {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 620;
+  text-align: left;
+  transition: background-color 140ms ease;
 }
-
-.take-meta-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
+.take-menu-item:active, .take-menu-item.active { background: rgba(255, 255, 255, 0.1); }
+@media (hover: hover) and (pointer: fine) {
+  .take-menu-item:hover { background: rgba(255, 255, 255, 0.08); }
 }
-
-.take-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  max-width: 100%;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line2);
+.take-menu-sub {
+  margin-top: 2px;
+  padding: 4px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
-  color: #d8d8d8;
-  font-size: 0.76rem;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+  display: grid;
+  gap: 2px;
 }
-
-.take-pill-btn:active {
-  transform: scale(0.97);
-}
-
-.take-pill-btn svg {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.take-menu-sub .take-menu-item { padding: 7px 10px; font-size: 0.8rem; }
+.take-menu-hint { font-size: 0.72rem; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 96px; }
 
 .student-tap-row {
   width: 100%;
@@ -223,8 +247,8 @@ tr.row-invalid td {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 12px;
-  border-radius: 12px;
+  padding: 8px 12px;
+  border-radius: 11px;
   border: 1px solid var(--line);
   background: #0b0b0c;
   color: var(--text);
@@ -233,98 +257,44 @@ tr.row-invalid td {
   overflow: hidden;
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
 }
-
-.student-tap-row:active {
-  transform: scale(0.985);
-}
-
-.student-tap-row.mark-present {
-  border-color: #215230;
-  background: var(--greenbg);
-}
-
-.student-tap-row.mark-excused {
-  border-color: #5e4716;
-  background: var(--yellowbg);
-}
+.student-tap-row:active { transform: scale(0.985); }
+.student-tap-row.mark-present { border-color: #215230; background: var(--greenbg); }
+.student-tap-row.mark-excused { border-color: #5e4716; background: var(--yellowbg); }
 
 .student-tap-info {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
 }
 
-.student-no-badge {
-  flex: 0 0 auto;
-  font-size: 0.74rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 .student-tap-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.93rem;
-  font-weight: 650;
+  font-size: 0.81rem;
+  font-weight: 560;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .student-mark-pill {
-  flex: 0 0 36px;
+  flex: 0 0 30px;
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  font-weight: 900;
-  font-size: 1.05rem;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 850;
+  font-size: 0.92rem;
   border: 1px solid var(--line2);
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
+.student-mark-pill.mark-absent { background: var(--redbg); color: var(--red); border-color: #552222; }
+.student-mark-pill.mark-present { background: #143820; color: var(--green); border-color: #2c6e40; }
+.student-mark-pill.mark-excused { background: #3d2f10; color: var(--yellow); border-color: #785b1b; }
 
-.student-mark-pill.mark-absent {
-  background: var(--redbg);
-  color: var(--red);
-  border-color: #552222;
-}
-
-.student-mark-pill.mark-present {
-  background: #143820;
-  color: var(--green);
-  border-color: #2c6e40;
-}
-
-.student-mark-pill.mark-excused {
-  background: #3d2f10;
-  color: var(--yellow);
-  border-color: #785b1b;
-}
-
-.take-sticky-save {
-  position: sticky;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 20;
-  min-width: 0;
-}
-
-.post-save-bar {
-  gap: 8px;
-  min-width: 0;
-}
-
-.post-save-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
+.post-save-bar { gap: 8px; min-width: 0; }
+.post-save-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

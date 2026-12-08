@@ -144,9 +144,9 @@ export function cycleStudentAttendanceMark(studentNo: string): AttendanceSymbol 
 }
 
 /**
- * Sets all `aktif` students in the current taking-attendance session to `+` (Tümünü Var) or `-` (Tümünü Sıfırla).
+ * Sets all `aktif` students in the current taking-attendance session to `+`, `-`, or `i`.
  */
-export function setAllActiveStudentMarks(group: NotebookGroup, symbol: '+' | '-'): void {
+export function setAllActiveStudentMarks(group: NotebookGroup, symbol: AttendanceSymbol): void {
   for (const stu of group.students) {
     if (stu.status === 'aktif') {
       takeState.marksByStudentNo[stu.studentNo] = symbol;

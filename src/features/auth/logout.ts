@@ -4,6 +4,7 @@
  */
 
 import type { FeatureContext } from '../../data/models/types';
+import { clearCachedGoogleSession } from '../../data/google/auth';
 import { toast } from '../../shared/toast';
 
 const $ = (id: string): HTMLElement | null =>
@@ -17,6 +18,7 @@ export async function logout(context: FeatureContext): Promise<void> {
     return;
   }
 
+  clearCachedGoogleSession();
   context.setState({
     session: {
       isAuthenticated: false,

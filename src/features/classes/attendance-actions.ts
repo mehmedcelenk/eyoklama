@@ -3,13 +3,14 @@
  * Thin Operator & Reporting Architecture — Phase 2D
  */
 
-import { type FeatureContext, getOfflineAttendanceQueue } from '../../data/index';
+import { type AttendanceSymbol, type FeatureContext, getOfflineAttendanceQueue } from '../../data/index';
 import {
   acquireWakeLock,
   releaseWakeLock,
   triggerHaptic,
   updateOfflineAppBadge
 } from '../../shared/web-apis';
+import { getTakeToolbarUiState, resetTakeToolbarUiState } from './take-attendance-view';
 import {
   addOneTimeStudentDirectly,
   applySelectedRosterDiff,
@@ -54,6 +55,7 @@ export async function handleTakeAndRosterAction(
       (g) => g.yoklamaId === ds.yoklamaId
     );
     if (grp) {
+      resetTakeToolbarUiState();
       openTakeAttendanceForGroup(grp);
       acquireWakeLock();
       context.navigate('classes');
@@ -63,8 +65,26 @@ export async function handleTakeAndRosterAction(
   }
 
   if (action === 'close-take-attendance') {
+    resetTakeToolbarUiState();
     resetTakeAttendanceState();
     releaseWakeLock();
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-toggle-more-menu') {
+    syncTakeInputsFromDom();
+    const ui = getTakeToolbarUiState();
+    ui.confirmSavePending = false;
+    ui.showMoreMenu = !ui.showMoreMenu;
+    if (!ui.showMoreMenu) ui.showAllSubmenu = false;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'take-toggle-all-submenu') {
+    const ui = getTakeToolbarUiState();
+    ui.showAllSubmenu = !ui.showAllSubmenu;
     await context.refresh();
     return true;
   }
@@ -72,6 +92,10 @@ export async function handleTakeAndRosterAction(
   if (action === 'take-toggle-date-pill') {
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    ui.confirmSavePending = false;
     take.showDatePicker = !take.showDatePicker;
     await context.refresh();
     return true;
@@ -80,6 +104,10 @@ export async function handleTakeAndRosterAction(
   if (action === 'take-toggle-course-pill') {
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    ui.confirmSavePending = false;
     take.showCourseInput = !take.showCourseInput;
     await context.refresh();
     return true;
@@ -88,6 +116,10 @@ export async function handleTakeAndRosterAction(
   if (action === 'take-toggle-search-box') {
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    ui.confirmSavePending = false;
     take.showSearchInput = !take.showSearchInput;
     await context.refresh();
     return true;
@@ -95,20 +127,28 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'tap-student-mark' && ds.studentNo) {
     syncTakeInputsFromDom();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    ui.confirmSavePending = false;
     const nextMark = cycleStudentAttendanceMark(ds.studentNo);
     triggerHaptic(nextMark === 'i' ? 'double' : 'tap');
     await context.refresh();
     return true;
   }
 
-  if (action === 'take-mark-all' && (ds.symbol === '+' || ds.symbol === '-')) {
+  if (action === 'take-mark-all' && (ds.symbol === '+' || ds.symbol === '-' || ds.symbol === 'i')) {
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    ui.confirmSavePending = false;
     const grp = (context.getState().classes.groups || []).find(
       (g) => g.yoklamaId === take.yoklamaId
     );
     if (grp) {
-      setAllActiveStudentMarks(grp, ds.symbol as '+' | '-');
+      setAllActiveStudentMarks(grp, ds.symbol as AttendanceSymbol);
       triggerHaptic('tap');
       await context.refresh();
     }
@@ -117,6 +157,16 @@ export async function handleTakeAndRosterAction(
 
   if (action === 'submit-take-attendance') {
     syncTakeInputsFromDom();
+    const ui = getTakeToolbarUiState();
+    ui.showMoreMenu = false;
+    ui.showAllSubmenu = false;
+    if (!ui.confirmSavePending) {
+      ui.confirmSavePending = true;
+      triggerHaptic('tap');
+      await context.refresh();
+      return true;
+    }
+    ui.confirmSavePending = false;
     const ok = await submitTakeAttendance(context);
     if (ok) triggerHaptic('success');
     updateOfflineAppBadge(getOfflineAttendanceQueue().length);

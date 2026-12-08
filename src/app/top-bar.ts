@@ -11,8 +11,10 @@ import {
   getTakeAttendanceState,
   getWizardState,
   moveWizardBack,
+  renderTakePageActionsHtml,
   resetRosterUpdateState,
   resetTakeAttendanceState,
+  resetTakeToolbarUiState,
   resetWizardState
 } from '../features/classes/classes-view';
 import { getSettingsTopBarTitle, navigateSettingsBack } from '../features/settings/settings-view';
@@ -44,7 +46,7 @@ function resolveTopBarModel(context: FeatureContext): {
       const grp = (state.classes.groups || []).find((g) => g.yoklamaId === take.yoklamaId);
       return { isHome: false, title: grp?.name || 'Yoklama Al', backLabel: 'Sınıflara Dön' };
     }
-    return { isHome: true, title: 'eYoklama', backLabel: 'Ana Sayfa' };
+    return { isHome: true, title: 'eyoklama', backLabel: 'Ana Sayfa' };
   }
 
   if (tab === 'settings') {
@@ -55,7 +57,7 @@ function resolveTopBarModel(context: FeatureContext): {
     return { isHome: false, title: 'Çıktı Al', backLabel: 'Ana Sayfaya Dön' };
   }
 
-  return { isHome: true, title: 'eYoklama', backLabel: 'Ana Sayfa' };
+  return { isHome: true, title: 'eyoklama', backLabel: 'Ana Sayfa' };
 }
 
 /**
@@ -64,13 +66,13 @@ function resolveTopBarModel(context: FeatureContext): {
 export function getPageTitle(tab: TabName, _state?: AppState): string {
   switch (tab) {
     case 'classes':
-      return 'eYoklama';
+      return 'eyoklama';
     case 'history':
       return 'Çıktı Al';
     case 'settings':
       return 'Ayarlar';
     default:
-      return 'eYoklama';
+      return 'eyoklama';
   }
 }
 
@@ -93,11 +95,30 @@ export function updateTopBar(context: FeatureContext): void {
   const brandTitleEl = document.querySelector('.brand-title');
   if (brandTitleEl) brandTitleEl.textContent = title;
 
+  const versionEl = $('topBrandVersion');
+  if (versionEl) versionEl.classList.toggle('hidden', !isHome);
+
   const topBrandBtn = $('topBrandBtn');
   if (topBrandBtn) {
     topBrandBtn.classList.toggle('is-subscreen', !isHome);
     topBrandBtn.setAttribute('title', backLabel);
-    topBrandBtn.setAttribute('aria-label', isHome ? 'eYoklama' : `${backLabel} — ${title}`);
+    topBrandBtn.setAttribute('aria-label', isHome ? 'eyoklama' : `${backLabel} — ${title}`);
+  }
+
+  const pageActionsEl = $('topPageActions');
+  if (pageActionsEl) {
+    const take = getTakeAttendanceState();
+    const isTaking = currentTab === 'classes' && !getWizardState().isOpen && !getRosterUpdateState().isOpen && take.isOpen;
+    if (isTaking) {
+      const notebooks = state.classes.notebooks || [];
+      const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+      const activeNb = notebooks.find((n) => n.fileId === activeId);
+      pageActionsEl.innerHTML = renderTakePageActionsHtml({ notebook: activeNb, takeState: take });
+      pageActionsEl.classList.remove('hidden');
+    } else {
+      pageActionsEl.innerHTML = '';
+      pageActionsEl.classList.add('hidden');
+    }
   }
 
   const navActionsEl = $('topNavActions') || document.querySelector('.top-nav-actions');
@@ -155,6 +176,7 @@ function handleUniversalBack(context: FeatureContext): void {
 
     const take = getTakeAttendanceState();
     if (take.isOpen) {
+      resetTakeToolbarUiState();
       resetTakeAttendanceState();
       releaseWakeLock();
       void context.refresh();
@@ -186,6 +208,7 @@ function switchTopTab(target: TabName, context: FeatureContext): void {
     resetRosterUpdateState();
   }
   if (getTakeAttendanceState().isOpen) {
+    resetTakeToolbarUiState();
     resetTakeAttendanceState();
     releaseWakeLock();
   }

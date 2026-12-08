@@ -31,8 +31,10 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
           <svg></svg>
         </button>
         <span class="brand-title">Initial Brand</span>
+        <span id="topBrandVersion" class="brand-version">v4.4</span>
       </div>
-      <nav id="topNavActions" class="top-capsule top-nav-actions">
+      <div id="topPageActions" class="top-page-actions-wrap hidden"></div>
+      <nav id="topNavActions" class="top-capsule bottom-dock top-nav-actions">
         <button id="topClassesBtn"></button>
         <button id="topHistoryBtn"></button>
         <button id="topSettingsBtn"></button>
@@ -71,8 +73,8 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
   });
 
   describe('getPageTitle resolution', () => {
-    it('returns eYoklama for classes tab', () => {
-      expect(getPageTitle('classes', mockState)).toBe('eYoklama');
+    it('returns eyoklama for classes tab', () => {
+      expect(getPageTitle('classes', mockState)).toBe('eyoklama');
     });
 
     it('returns Çıktı Al for history tab', () => {
@@ -85,23 +87,28 @@ describe('Floating Dual-Capsule Top Bar & Universal Back Navigation', () => {
   });
 
   describe('updateTopBar DOM behavior', () => {
-    it('shows logo and eYoklama title on classes home page with right capsule visible', () => {
+    it('shows logo, eyoklama title and version badge on classes home page', () => {
       mockState.session.currentTab = 'classes';
       updateTopBar(mockContext);
 
       expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(false);
       expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topBrandVersion')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topPageActions')?.classList.contains('hidden')).toBe(true);
       expect(document.getElementById('topNavActions')?.classList.contains('hidden')).toBe(false);
-      expect(document.querySelector('.brand-title')?.textContent).toBe('eYoklama');
+      expect(document.querySelector('.brand-title')?.textContent).toBe('eyoklama');
       expect(document.getElementById('topClassesBtn')?.classList.contains('active')).toBe(true);
     });
 
-    it('shows < icon and class name while taking attendance and returns on click', () => {
+    it('shows < icon, class name, and top-right page actions capsule while taking attendance', () => {
       openTakeAttendanceForGroup(sampleGroup);
       updateTopBar(mockContext);
 
       expect(document.getElementById('topBrandLogo')?.classList.contains('hidden')).toBe(true);
       expect(document.getElementById('topBackBtn')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topBrandVersion')?.classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('topPageActions')?.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('topPageActions')?.innerHTML).toContain('Kaydet');
       expect(document.querySelector('.brand-title')?.textContent).toBe('9-A Matematik');
 
       initTopBarEvents(mockContext);

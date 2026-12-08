@@ -7,6 +7,7 @@ const SCOPES = [
 
 interface TokenResponse {
   access_token?: string;
+  expires_in?: number | string;
   scope?: string;
   error?: string;
 }
@@ -54,6 +55,55 @@ export interface RememberedGoogleAccount {
 }
 
 const REMEMBERED_ACCOUNT_KEY = 'eyoklama_last_google_account';
+const CACHED_SESSION_KEY = 'eyoklama_cached_google_session';
+let lastTokenExpiresInSec = 3500;
+
+export function getLastTokenExpiresIn(): number {
+  return lastTokenExpiresInSec;
+}
+
+export function getCachedGoogleSession(): GoogleSession | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CACHED_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GoogleSession> & { expiresAt?: number };
+    if (!parsed.accessToken || !parsed.email || !parsed.expiresAt || Date.now() >= parsed.expiresAt) {
+      localStorage.removeItem(CACHED_SESSION_KEY);
+      return null;
+    }
+    return {
+      userId: parsed.userId || '',
+      displayName: parsed.displayName || '',
+      email: parsed.email,
+      accessToken: parsed.accessToken
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedGoogleSession(session: GoogleSession, expiresInSec = lastTokenExpiresInSec): void {
+  if (typeof localStorage === 'undefined' || !session.accessToken) return;
+  try {
+    const safeTtlMs = Math.max(60, expiresInSec - 120) * 1000;
+    localStorage.setItem(CACHED_SESSION_KEY, JSON.stringify({
+      ...session,
+      expiresAt: Date.now() + safeTtlMs
+    }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearCachedGoogleSession(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(CACHED_SESSION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getRememberedGoogleAccount(): RememberedGoogleAccount | null {
   if (typeof localStorage === 'undefined') return null;
@@ -115,6 +165,8 @@ export function requestGoogleToken(options?: GoogleTokenOptions): Promise<string
             reject(new Error('Giriş tamamlanamadı. İstenen izinleri onaylayıp tekrar deneyin.'));
             return;
           }
+          const exp = Number(response.expires_in);
+          lastTokenExpiresInSec = Number.isFinite(exp) && exp > 0 ? exp : 3500;
           resolve(response.access_token);
         },
         error_callback: (error) => {

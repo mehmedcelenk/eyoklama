@@ -33,6 +33,10 @@ export {
   flushOfflineAttendanceQueue
 } from './take-attendance';
 export {
+  renderTakePageActionsHtml,
+  resetTakeToolbarUiState
+} from './take-attendance-view';
+export {
   getRosterUpdateState,
   resetRosterUpdateState
 } from './roster-update';

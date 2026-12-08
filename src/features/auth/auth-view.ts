@@ -1,8 +1,12 @@
 import type { FeatureContext } from '../../data/models/types';
 import {
+  clearCachedGoogleSession,
+  clearRememberedGoogleAccount,
+  getCachedGoogleSession,
   getGoogleSession,
   getRememberedGoogleAccount,
   requestGoogleToken,
+  saveCachedGoogleSession,
   saveRememberedGoogleAccount
 } from '../../data/google/auth';
 import { toast } from '../../shared/toast';
@@ -40,6 +44,16 @@ export function renderLoginMode(): void {
   initPwaInstall();
 }
 
+export function tryRestoreRememberedSession(context: FeatureContext): boolean {
+  const cached = getCachedGoogleSession();
+  if (!cached) return false;
+  context.setState({ session: { ...cached, isAuthenticated: true } });
+  $('loginView')?.classList.add('hidden');
+  $('appView')?.classList.remove('hidden');
+  context.navigate('classes');
+  return true;
+}
+
 export async function handleGoogleSignIn(
   context: FeatureContext,
   mode: 'default' | 'remembered' | 'switch' = 'default'
@@ -60,7 +74,15 @@ export async function handleGoogleSignIn(
       forceAccountSelect: mode === 'switch'
     });
     const session = await getGoogleSession(token);
-    saveRememberedGoogleAccount({ displayName: session.displayName, email: session.email });
+    const rememberBox = $('rememberMeCheck') as HTMLInputElement | null;
+    const shouldRemember = rememberBox ? rememberBox.checked : true;
+    if (shouldRemember) {
+      saveRememberedGoogleAccount({ displayName: session.displayName, email: session.email });
+      saveCachedGoogleSession(session);
+    } else {
+      clearRememberedGoogleAccount();
+      clearCachedGoogleSession();
+    }
     context.setState({ session: { ...session, isAuthenticated: true } });
     $('loginView')?.classList.add('hidden');
     $('appView')?.classList.remove('hidden');
