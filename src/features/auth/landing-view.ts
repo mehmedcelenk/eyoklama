@@ -107,3 +107,34 @@ export function handleLandingDemoTap(el: HTMLElement): void {
   const pill = el.querySelector('.landing-demo-pill');
   if (pill) pill.textContent = DEMO_LABEL[next];
 }
+
+export function isLandingPreviewMode(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.getElementById('loginView')?.dataset.preview === 'true';
+}
+
+export function openLandingPreview(): void {
+  if (typeof document === 'undefined') return;
+  const loginView = document.getElementById('loginView');
+  const appView = document.getElementById('appView');
+  if (!loginView || !appView) return;
+  loginView.dataset.preview = 'true';
+  appView.classList.add('hidden');
+  loginView.classList.remove('hidden');
+  const floatEnterBtn = document.querySelector('#landingFloatBar [data-action="landing-enter"]');
+  if (floatEnterBtn) floatEnterBtn.textContent = 'Uygulamaya Dön';
+  initLandingView();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+export function closeLandingPreview(): void {
+  if (typeof document === 'undefined') return;
+  const loginView = document.getElementById('loginView');
+  const appView = document.getElementById('appView');
+  if (!loginView || !appView) return;
+  delete loginView.dataset.preview;
+  loginView.classList.add('hidden');
+  appView.classList.remove('hidden');
+  const floatEnterBtn = document.querySelector('#landingFloatBar [data-action="landing-enter"]');
+  if (floatEnterBtn) floatEnterBtn.textContent = 'Giriş Yap';
+}

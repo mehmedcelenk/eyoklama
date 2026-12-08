@@ -12,9 +12,24 @@ import {
 import { toast } from '../../shared/toast';
 import { logout } from './logout';
 import { initPwaInstall, handlePwaInstallClick } from './pwa-install';
-import { handleLandingDemoTap, initLandingView, openQuoteDialog } from './landing-view';
+import {
+  closeLandingPreview,
+  handleLandingDemoTap,
+  initLandingView,
+  isLandingPreviewMode,
+  openLandingPreview,
+  openQuoteDialog
+} from './landing-view';
 
-export { logout, handlePwaInstallClick, handleLandingDemoTap, openQuoteDialog };
+export {
+  logout,
+  handlePwaInstallClick,
+  handleLandingDemoTap,
+  openQuoteDialog,
+  openLandingPreview,
+  closeLandingPreview,
+  isLandingPreviewMode
+};
 
 const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;

@@ -7,10 +7,13 @@ import { getOfflineAttendanceQueue, type FeatureContext, type TabName } from '..
 import { toast } from '../shared/toast';
 import { updateOfflineAppBadge } from '../shared/web-apis';
 import {
+  closeLandingPreview,
   handleGoogleSignIn,
   handleLandingDemoTap,
   handlePwaInstallClick,
+  isLandingPreviewMode,
   logout,
+  openLandingPreview,
   openQuoteDialog,
   renderLoginMode
 } from '../features/auth/auth-view';
@@ -103,7 +106,11 @@ export function initEventDelegation(context: FeatureContext): void {
     const a = el.dataset.action;
     const ds = el.dataset;
 
-    if (a === 'google-login' || a === 'google-login-remembered' || a === 'google-login-switch' || a === 'landing-enter') {
+    if (a === 'landing-enter' && isLandingPreviewMode()) {
+      closeLandingPreview();
+    } else if (a === 'open-landing-preview') {
+      openLandingPreview();
+    } else if (a === 'google-login' || a === 'google-login-remembered' || a === 'google-login-switch' || a === 'landing-enter') {
       const rememberedWrap = document.getElementById('rememberedAccountWrap');
       const hasRemembered = Boolean(rememberedWrap && !rememberedWrap.classList.contains('hidden'));
       const mode =
