@@ -191,6 +191,10 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
             .join('')}
         </div>
 
+        <p class="tiny muted" style="margin:0">
+          Aradığın sayfa listede yoksa Google E-Tablolar’da gizli olabilir; görünür yapıp tekrar seçebilirsin.
+        </p>
+
         <button type="button" class="btn secondary" data-action="wizard-pick-source-sheet" ${state.isBusy ? 'disabled' : ''}>
           Başka Dosya Seç
         </button>

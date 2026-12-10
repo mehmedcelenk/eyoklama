@@ -172,10 +172,7 @@ describe('Google Sheets Matrix I/O & +50 Auto Column Expansion (sheets-io.ts)', 
     vi.stubGlobal('fetch', fetchMock);
 
     const tabs = await getSourceSheetTabs('tok', 'src-1');
-    expect(tabs).toEqual([
-      { sheetId: 1, title: 'Öğrenciler', rowCount: 500, columnCount: 10 },
-      { sheetId: 2, title: 'GizliSekme', rowCount: 1000, columnCount: 26 }
-    ]);
+    expect(tabs).toEqual([{ sheetId: 1, title: 'Öğrenciler', rowCount: 500, columnCount: 10 }]);
 
     const grid = await readSheetGridRange('tok', 'src-1', 'Öğrenciler', 'A1:C2');
     expect(grid).toEqual([

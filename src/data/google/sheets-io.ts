@@ -74,7 +74,7 @@ export async function getSourceSheetTabs(
 
   const data = (await response.json()) as RawSpreadsheetResponse;
   return (data.sheets || [])
-    .filter((s) => Boolean(s.properties?.title) && s.properties?.title !== '_eYoklamaMeta')
+    .filter((s) => !s.properties?.hidden && Boolean(s.properties?.title))
     .map((s) => ({
       sheetId: s.properties?.sheetId ?? 0,
       title: s.properties?.title || 'Sekme',
