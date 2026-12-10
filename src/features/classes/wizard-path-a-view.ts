@@ -191,7 +191,7 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
             .join('')}
         </div>
 
-        <button type="button" class="btn secondary" data-action="wizard-pick-source" ${state.isBusy ? 'disabled' : ''}>
+        <button type="button" class="btn secondary" data-action="wizard-pick-source-sheet" ${state.isBusy ? 'disabled' : ''}>
           Başka Dosya Seç
         </button>
       </div>
@@ -206,6 +206,7 @@ export function renderPathAStepHtml(state: SetupWizardState): string {
       <div class="stack" style="gap:6px">
         <div class="row between">
           <span class="tiny muted">${escapeHtml(state.selectedTabName)}</span>
+          ${state.sourceTabs.length > 1 ? '<button type="button" class="login-text-btn" style="font-size:0.78rem" data-action="wizard-pick-another-tab">Sekme Değiştir</button>' : ''}
         </div>
         <h2 id="wizTitle" class="wizard-hero-question">${escapeHtml(attendanceTitle)} öğrencilerini seç</h2>
       </div>

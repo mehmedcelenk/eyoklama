@@ -14,7 +14,7 @@
     "check:arch": "node scripts/check-architecture.mjs",
     "check": "npm run check:arch && npm run test",
     "test:e2e": "playwright test",
-    "deploy": "npm run build && npx wrangler pages deploy dist --project-name=eyoklama-hiyel-studio"
+    "deploy": "npm run build && npx -y wrangler pages deploy dist --project-name=eyoklama-hiyel-studio"
   },
   "dependencies": {
     "pdfmake": "^0.2.12",
