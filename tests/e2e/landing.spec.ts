@@ -8,12 +8,13 @@ test.describe('Single-Screen Welcome & Quote Dialog', () => {
     await expect(page.getByRole('heading', { name: /Google altyapılı, basit yoklama aracı/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Google ile Giriş Yap/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Ana Ekrana Ekle/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Kurumsal Teklif Al/i })).toBeVisible();
+    const quoteBtn = page.getByRole('button', { name: /Okul veya kurs için mi/i });
+    await expect(quoteBtn).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     expect(overflow).toBeLessThanOrEqual(2);
 
-    await page.getByRole('button', { name: /Kurumsal Teklif Al/i }).click();
+    await quoteBtn.click();
     const dialog = page.locator('#quoteDialog');
     await expect(dialog).toBeVisible();
     await expect(page.locator('#quoteWhatsappLink')).toHaveAttribute('href', /wa\.me/);

@@ -63,6 +63,32 @@
   text-align: left;
 }
 
+.landing-quote-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  background: rgba(59, 130, 246, 0.07);
+  color: var(--text);
+  text-align: left;
+  transition: transform 140ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+}
+.landing-quote-card:active { transform: scale(0.985); }
+@media (hover: hover) and (pointer: fine) {
+  .landing-quote-card:hover {
+    border-color: rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.11);
+  }
+}
+.landing-quote-copy { display: grid; gap: 3px; min-width: 0; }
+.landing-quote-copy strong { font-size: 0.9rem; font-weight: 720; color: var(--text); }
+.landing-quote-copy span { font-size: 0.8rem; line-height: 1.35; color: #93c5fd; }
+.landing-quote-arrow { font-size: 1.25rem; color: #93c5fd; flex-shrink: 0; line-height: 1; }
+
 .landing-footer {
   padding-top: 4px;
 }
