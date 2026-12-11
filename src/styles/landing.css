@@ -56,6 +56,12 @@
 .landing-center .remember-me-row {
   justify-content: flex-start;
 }
+.landing-shell .login-text-btn {
+  width: auto;
+  justify-self: start;
+  padding: 6px 0;
+  text-align: left;
+}
 
 .landing-footer {
   padding-top: 4px;
@@ -63,9 +69,9 @@
 .landing-links {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 .landing-dot {
   color: var(--line2);
