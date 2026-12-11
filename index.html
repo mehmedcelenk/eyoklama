@@ -106,22 +106,26 @@
 
   <dialog id="quoteDialog" class="quote-dialog" closedby="any" aria-labelledby="quoteDialogTitle">
     <div class="quote-dialog-head">
-      <h1 id="quoteDialogTitle" class="quote-dialog-title">Kurumsal Kurulum ve Teklif</h1>
+      <h1 id="quoteDialogTitle" class="quote-dialog-title">Sizi Arayalım</h1>
       <form method="dialog">
         <button type="submit" class="quote-dialog-close" aria-label="Kapat">×</button>
       </form>
     </div>
     <p class="quote-dialog-copy">
-      Kurumunuzun mevcut listelerini sıfırdan kurup hocalarınızı aynı gün yoklama almaya hazır hale getirelim.
+      Numaranızı bırakın, kurumunuzun listelerini birlikte kurup hocalarınızı bugün başlatalım.
     </p>
-    <div class="quote-dialog-actions">
-      <a id="quoteWhatsappLink" href="#" target="_blank" rel="noopener noreferrer" class="quote-channel-btn primary" autofocus>
-        WhatsApp’tan Yaz
-      </a>
-      <a id="quoteEmailLink" href="#" class="quote-channel-btn secondary">
-        E-posta Gönder
-      </a>
-    </div>
+    <form id="quoteForm" class="quote-form">
+      <label>
+        <span>İsim</span>
+        <input id="quoteNameInput" name="name" type="text" required autocomplete="name" placeholder="Adınız Soyadınız" autofocus />
+      </label>
+      <label>
+        <span>Telefon</span>
+        <input id="quotePhoneInput" name="phone" type="tel" required autocomplete="tel" placeholder="05xx xxx xx xx" />
+      </label>
+      <button id="quoteSubmitBtn" type="submit" class="btn">Beni Arayın</button>
+      <div id="quoteStatus" class="notice hidden" aria-live="polite"></div>
+    </form>
   </dialog>
 
   <section id="appView" class="hidden">

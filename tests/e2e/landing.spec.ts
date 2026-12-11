@@ -17,8 +17,9 @@ test.describe('Single-Screen Welcome & Quote Dialog', () => {
     await quoteBtn.click();
     const dialog = page.locator('#quoteDialog');
     await expect(dialog).toBeVisible();
-    await expect(page.locator('#quoteWhatsappLink')).toHaveAttribute('href', /wa\.me/);
-    await expect(page.locator('#quoteEmailLink')).toHaveAttribute('href', /^mailto:/);
+    await expect(page.locator('#quoteNameInput')).toBeVisible();
+    await expect(page.locator('#quotePhoneInput')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Beni Arayın/i })).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

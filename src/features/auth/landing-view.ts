@@ -1,25 +1,60 @@
 /**
- * Single-Screen Landing Interactions: Quote Dialog & Preview Mode
+ * Single-Screen Landing Interactions: Lead-Capture Quote Dialog & Preview Mode
  */
 
-export const QUOTE_WHATSAPP_NUMBER = '905000000000';
-export const QUOTE_EMAIL = 'iletisim@eyoklama.com';
-
-const QUOTE_MESSAGE = 'Merhaba, kurumumuz için eYoklama kurulumu hakkında bilgi ve teklif almak istiyorum.';
+const QUOTE_ENDPOINT = 'https://formsubmit.co/ajax/mehmedcelenk@gmail.com';
 
 let landingInitialized = false;
 
-function bindQuoteChannels(): void {
-  const wpLink = document.getElementById('quoteWhatsappLink') as HTMLAnchorElement | null;
-  if (wpLink) {
-    wpLink.href = `https://wa.me/${QUOTE_WHATSAPP_NUMBER}?text=${encodeURIComponent(QUOTE_MESSAGE)}`;
-  }
-  const mailLink = document.getElementById('quoteEmailLink') as HTMLAnchorElement | null;
-  if (mailLink) {
-    const subject = encodeURIComponent('eYoklama Kurumsal Kurulum Teklifi');
-    const body = encodeURIComponent(QUOTE_MESSAGE);
-    mailLink.href = `mailto:${QUOTE_EMAIL}?subject=${subject}&body=${body}`;
-  }
+function bindQuoteForm(): void {
+  const form = document.getElementById('quoteForm') as HTMLFormElement | null;
+  if (!form) return;
+
+  form.addEventListener('submit', async (event: SubmitEvent) => {
+    event.preventDefault();
+    const nameInput = document.getElementById('quoteNameInput') as HTMLInputElement | null;
+    const phoneInput = document.getElementById('quotePhoneInput') as HTMLInputElement | null;
+    const submitBtn = document.getElementById('quoteSubmitBtn') as HTMLButtonElement | null;
+    const statusEl = document.getElementById('quoteStatus');
+
+    const name = (nameInput?.value || '').trim();
+    const phone = (phoneInput?.value || '').trim();
+    if (!name || !phone || !submitBtn || submitBtn.disabled) return;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Gönderiliyor…';
+    if (statusEl) {
+      statusEl.className = 'notice hidden';
+      statusEl.textContent = '';
+    }
+
+    try {
+      const res = await fetch(QUOTE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          name,
+          phone,
+          _subject: 'eYoklama — Yeni Kurumsal Arama Talebi',
+          _captcha: 'false'
+        })
+      });
+      if (!res.ok) throw new Error('Gönderilemedi.');
+      form.reset();
+      if (statusEl) {
+        statusEl.className = 'notice ok';
+        statusEl.textContent = 'Numaranız alındı, en kısa sürede sizi arayacağız.';
+      }
+    } catch {
+      if (statusEl) {
+        statusEl.className = 'notice error';
+        statusEl.textContent = 'Gönderilemedi. İnternetinizi kontrol edip tekrar deneyin.';
+      }
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Beni Arayın';
+    }
+  });
 }
 
 function bindDialogLightDismissFallback(): void {
@@ -44,17 +79,20 @@ function bindDialogLightDismissFallback(): void {
 }
 
 export function initLandingView(): void {
-  if (typeof document === 'undefined') return;
-  bindQuoteChannels();
-  if (!landingInitialized) {
-    landingInitialized = true;
-    bindDialogLightDismissFallback();
-  }
+  if (typeof document === 'undefined' || landingInitialized) return;
+  landingInitialized = true;
+  bindQuoteForm();
+  bindDialogLightDismissFallback();
 }
 
 export function openQuoteDialog(): void {
   if (typeof document === 'undefined') return;
-  bindQuoteChannels();
+  initLandingView();
+  const statusEl = document.getElementById('quoteStatus');
+  if (statusEl) {
+    statusEl.className = 'notice hidden';
+    statusEl.textContent = '';
+  }
   const dialog = document.getElementById('quoteDialog') as HTMLDialogElement | null;
   if (!dialog || dialog.open) return;
   if (typeof dialog.showModal === 'function') {

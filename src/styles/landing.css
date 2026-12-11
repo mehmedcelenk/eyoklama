@@ -131,10 +131,5 @@
   display: grid; place-items: center;
 }
 .quote-dialog-copy { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--muted); }
-.quote-dialog-actions { display: grid; gap: 8px; }
-.quote-channel-btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 46px; border-radius: 11px; text-decoration: none; font-weight: 760; font-size: 0.92rem;
-}
-.quote-channel-btn.primary { background: var(--greenbg); color: var(--green); border: 1px solid rgba(142, 230, 168, 0.3); }
-.quote-channel-btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--line2); }
+.quote-form { display: grid; gap: 12px; }
+.quote-form .btn { width: 100%; min-height: 46px; border-radius: 11px; }
