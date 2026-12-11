@@ -1,6 +1,5 @@
 /**
- * Landing Screen Interactions: Floating CTA, Interactive 2-Row Demo & Quote Dialog
- * Keeps auth-view.ts focused on Google sign-in and well under the 350-line limit.
+ * Single-Screen Landing Interactions: Quote Dialog & Preview Mode
  */
 
 export const QUOTE_WHATSAPP_NUMBER = '905000000000';
@@ -8,22 +7,7 @@ export const QUOTE_EMAIL = 'iletisim@eyoklama.com';
 
 const QUOTE_MESSAGE = 'Merhaba, kurumumuz için eYoklama kurulumu hakkında bilgi ve teklif almak istiyorum.';
 
-type DemoStatus = 'present' | 'absent' | 'excused';
-
-const DEMO_NEXT: Record<DemoStatus, DemoStatus> = {
-  absent: 'present',
-  present: 'excused',
-  excused: 'absent'
-};
-
-const DEMO_LABEL: Record<DemoStatus, string> = {
-  present: 'Var (+)',
-  absent: 'Yok (-)',
-  excused: 'İzinli (i)'
-};
-
 let landingInitialized = false;
-let heroObserver: IntersectionObserver | null = null;
 
 function bindQuoteChannels(): void {
   const wpLink = document.getElementById('quoteWhatsappLink') as HTMLAnchorElement | null;
@@ -59,31 +43,9 @@ function bindDialogLightDismissFallback(): void {
   });
 }
 
-function bindFloatingBarObserver(): void {
-  const hero = document.getElementById('landingHeroCta');
-  const floatBar = document.getElementById('landingFloatBar');
-  if (!hero || !floatBar) return;
-
-  floatBar.classList.remove('is-visible');
-  if (typeof IntersectionObserver === 'undefined') return;
-
-  heroObserver?.disconnect();
-  heroObserver = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      floatBar.classList.toggle('is-visible', !entry.isIntersecting);
-    },
-    { threshold: 0.05 }
-  );
-  heroObserver.observe(hero);
-}
-
 export function initLandingView(): void {
   if (typeof document === 'undefined') return;
   bindQuoteChannels();
-  bindFloatingBarObserver();
-
   if (!landingInitialized) {
     landingInitialized = true;
     bindDialogLightDismissFallback();
@@ -100,14 +62,6 @@ export function openQuoteDialog(): void {
   }
 }
 
-export function handleLandingDemoTap(el: HTMLElement): void {
-  const current = (el.dataset.status as DemoStatus) || 'absent';
-  const next = DEMO_NEXT[current] || 'present';
-  el.dataset.status = next;
-  const pill = el.querySelector('.landing-demo-pill');
-  if (pill) pill.textContent = DEMO_LABEL[next];
-}
-
 export function isLandingPreviewMode(): boolean {
   if (typeof document === 'undefined') return false;
   return document.getElementById('loginView')?.dataset.preview === 'true';
@@ -121,10 +75,8 @@ export function openLandingPreview(): void {
   loginView.dataset.preview = 'true';
   appView.classList.add('hidden');
   loginView.classList.remove('hidden');
-  const floatEnterBtn = document.querySelector('#landingFloatBar [data-action="landing-enter"]');
-  if (floatEnterBtn) floatEnterBtn.textContent = 'Uygulamaya Dön';
+  document.getElementById('landingBackToAppBtn')?.classList.remove('hidden');
   initLandingView();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export function closeLandingPreview(): void {
@@ -135,6 +87,5 @@ export function closeLandingPreview(): void {
   delete loginView.dataset.preview;
   loginView.classList.add('hidden');
   appView.classList.remove('hidden');
-  const floatEnterBtn = document.querySelector('#landingFloatBar [data-action="landing-enter"]');
-  if (floatEnterBtn) floatEnterBtn.textContent = 'Giriş Yap';
+  document.getElementById('landingBackToAppBtn')?.classList.add('hidden');
 }

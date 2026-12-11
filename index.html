@@ -33,11 +33,13 @@
       <span class="brand-version">v4.10</span>
     </div>
 
-    <div id="landingHeroCta" class="landing-hero">
-      <h1>Google altyapılı, basit yoklama aracı.</h1>
-      <p id="loginSubtitle" class="landing-lead">
-        İster bir kursun tüm sınıflarını yönet, ister özel derslerini takip et. Kâğıt, karmaşa ve yeni şifre yok.
-      </p>
+    <div class="landing-center">
+      <div class="landing-hero">
+        <h1>Google altyapılı, basit yoklama aracı.</h1>
+        <p id="loginSubtitle" class="landing-lead">
+          Kursun veya özel derslerin için 15 saniyede yoklama al; kayıtların kendi Google hesabında kalsın.
+        </p>
+      </div>
 
       <div class="login-actions stack">
         <div id="rememberedAccountWrap" class="stack hidden" style="gap:10px">
@@ -64,6 +66,10 @@
           <span>Google ile Giriş Yap</span>
         </button>
 
+        <button id="landingBackToAppBtn" type="button" class="btn secondary hidden" data-action="landing-enter">
+          Uygulamaya Dön
+        </button>
+
         <label class="remember-me-row" for="rememberMeCheck">
           <input id="rememberMeCheck" type="checkbox" checked />
           <span>Beni hatırla</span>
@@ -71,11 +77,19 @@
 
         <div id="loginMsg" class="notice error hidden" aria-live="polite"></div>
       </div>
+    </div>
 
+    <div class="landing-footer">
       <div id="pwaInstallWrap" class="pwa-install-wrap">
-        <button id="pwaInstallBtn" type="button" class="login-text-btn" data-action="pwa-install">
-          Ana Ekrana Ekle
-        </button>
+        <div class="landing-links">
+          <button id="pwaInstallBtn" type="button" class="login-text-btn" data-action="pwa-install">
+            Ana Ekrana Ekle
+          </button>
+          <span class="landing-dot" aria-hidden="true">·</span>
+          <button type="button" class="login-text-btn" data-action="open-quote">
+            Kurumsal Teklif Al
+          </button>
+        </div>
         <ol id="pwaIosGuide" class="pwa-ios-guide hidden">
           <li>① Bu siteyi Safari'de (veya varsayılan tarayıcınızda) açın. (Instagram, Facebook, X gibi uygulama içi tarayıcılar kuruluma izin vermez.)</li>
           <li>② Paylaş butonuna dokunun (iPhone'da altta, iPad'de sağ üstte yukarı oklu kare).</li>
@@ -83,86 +97,6 @@
           <li>④ "Web Uygulaması Olarak Aç" seçeneğinin açık olduğundan emin olun, ardından "Ekle"ye dokunun.</li>
         </ol>
       </div>
-    </div>
-
-    <div class="landing-demo" aria-label="Örnek yoklama önizlemesi">
-      <div class="landing-demo-head">
-        <span>Örnek sınıf · 09:00</span>
-        <span>Dokunup dene</span>
-      </div>
-      <div class="landing-demo-list">
-        <button type="button" class="landing-demo-row" data-action="landing-demo-tap" data-status="present">
-          <span class="landing-demo-name">Ahmet Yılmaz</span>
-          <span class="landing-demo-pill">Var (+)</span>
-        </button>
-        <button type="button" class="landing-demo-row" data-action="landing-demo-tap" data-status="absent">
-          <span class="landing-demo-name">Zeynep Kaya</span>
-          <span class="landing-demo-pill">Yok (-)</span>
-        </button>
-      </div>
-      <p class="landing-demo-hint">Tek dokunuşla Var, Yok veya İzinli işaretle; anında Google Tablolarına kaydedilsin.</p>
-    </div>
-
-    <div class="landing-section">
-      <h2 class="landing-section-title">Hangi derdini çözer?</h2>
-      <div class="landing-benefit-list">
-        <div class="landing-benefit">
-          <strong>Hocalar için: Dersten çalmadan 15 saniyede yoklama</strong>
-          <p>Kâğıt aramak, WhatsApp’a tek tek isim yazmak biter. Dokun, kaydet; istersen tek tıkla PDF veya mesaj olarak paylaş.</p>
-        </div>
-        <div class="landing-benefit">
-          <strong>İdareciler için: Dönem sonu sayım derdi yok</strong>
-          <p>Hangi sınıfta kim kaç gün gelmedi, hepsi kendi Google Tablolarında otomatik toplanır. Her an açıp bakabilirsin.</p>
-        </div>
-        <div class="landing-benefit">
-          <strong>Kendi Google hesabında, Google güvencesinde</strong>
-          <p>eYoklama verilerini kendi sunucusunda tutmaz. Listelerin sadece senin Google Drive’ında saklanır.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="landing-section">
-      <h2 class="landing-section-title">Bireysel ve kurumsal</h2>
-      <div class="landing-tiers">
-        <div class="landing-tier">
-          <div class="landing-tier-head">
-            <strong>Bireysel / Öğretmen</strong>
-            <span class="landing-tier-tag">Ücretsiz</span>
-          </div>
-          <p>Sınırsız yoklama, kendi Google Tabloların, PDF ve WhatsApp çıktıları. Hemen Google hesabınla başla.</p>
-        </div>
-        <div class="landing-tier is-corporate">
-          <div class="landing-tier-head">
-            <strong>Kurum / Kurs / Okul</strong>
-            <span class="landing-tier-tag">Özel Kurulum</span>
-          </div>
-          <p>Mevcut öğrenci listelerini biz aktaralım, hocalarını aynı gün hazır hale getirelim ve öncelikli destek verelim.</p>
-          <button type="button" class="btn secondary small" data-action="open-quote">Teklif Al</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="landing-section">
-      <h2 class="landing-section-title">Kısa sorular</h2>
-      <div class="landing-faq">
-        <details>
-          <summary>Verilerim gerçekten güvende mi?</summary>
-          <p class="landing-faq-body">Evet. eYoklama’nın ayrı bir veritabanı yoktur; tüm yoklama kayıtların yalnızca kendi Google hesabındaki tablolarda durur.</p>
-        </details>
-        <details>
-          <summary>iPhone ve Android’de uygulama indirmeden çalışır mı?</summary>
-          <p class="landing-faq-body">Evet. Mağazadan büyük uygulama indirmeye gerek yok; tarayıcıdan açıp "Ana Ekrana Ekle" diyerek doğrudan kullanabilirsin.</p>
-        </details>
-        <details>
-          <summary>Derste internet kesilirse yoklama kaybolur mu?</summary>
-          <p class="landing-faq-body">Hayır. Yoklaman telefonunda güvenle bekler, internet geldiğinde otomatik olarak tablona işlenir.</p>
-        </details>
-      </div>
-    </div>
-
-    <div id="landingFloatBar" class="landing-float-bar" aria-label="Hızlı işlemler">
-      <button type="button" class="btn" data-action="landing-enter">Giriş Yap</button>
-      <button type="button" class="btn landing-float-quote" data-action="open-quote">Teklif Al</button>
     </div>
   </section>
 

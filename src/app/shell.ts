@@ -9,7 +9,6 @@ import { updateOfflineAppBadge } from '../shared/web-apis';
 import {
   closeLandingPreview,
   handleGoogleSignIn,
-  handleLandingDemoTap,
   handlePwaInstallClick,
   isLandingPreviewMode,
   logout,
@@ -125,8 +124,6 @@ export function initEventDelegation(context: FeatureContext): void {
       }
     } else if (a === 'open-quote') {
       openQuoteDialog();
-    } else if (a === 'landing-demo-tap') {
-      handleLandingDemoTap(el);
     } else if (a === 'pwa-install') {
       await handlePwaInstallClick();
     } else if (a === 'settings-logout') {

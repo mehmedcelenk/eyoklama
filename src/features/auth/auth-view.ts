@@ -14,7 +14,6 @@ import { logout } from './logout';
 import { initPwaInstall, handlePwaInstallClick } from './pwa-install';
 import {
   closeLandingPreview,
-  handleLandingDemoTap,
   initLandingView,
   isLandingPreviewMode,
   openLandingPreview,
@@ -24,7 +23,6 @@ import {
 export {
   logout,
   handlePwaInstallClick,
-  handleLandingDemoTap,
   openQuoteDialog,
   openLandingPreview,
   closeLandingPreview,
