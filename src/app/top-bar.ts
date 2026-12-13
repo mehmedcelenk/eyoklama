@@ -17,6 +17,7 @@ import {
   resetTakeToolbarUiState,
   resetWizardState
 } from '../features/classes/classes-view';
+import { getHistoryTopBarTitle, navigateHistoryBack, resetHistoryFilterState } from '../features/history/history-view';
 import { getSettingsTopBarTitle, navigateSettingsBack, renderSettingsPageActionsHtml } from '../features/settings/settings-view';
 import { releaseWakeLock } from '../shared/web-apis';
 
@@ -61,7 +62,7 @@ function resolveTopBarModel(context: FeatureContext): {
   }
 
   if (tab === 'history') {
-    return { isHome: false, title: 'İşlemler', backLabel: 'Ana Sayfaya Dön' };
+    return { isHome: false, title: getHistoryTopBarTitle(), backLabel: 'Geri' };
   }
 
   return { isHome: true, title: 'eyoklama', backLabel: 'Ana Sayfa' };
@@ -219,6 +220,12 @@ function handleUniversalBack(context: FeatureContext): void {
     return;
   }
 
+  if (tab === 'history') {
+    if (navigateHistoryBack(context)) return;
+    context.navigate('classes');
+    return;
+  }
+
   context.navigate('classes');
 }
 
@@ -237,6 +244,9 @@ function switchTopTab(target: TabName, context: FeatureContext): void {
     resetTakeToolbarUiState();
     resetTakeAttendanceState();
     releaseWakeLock();
+  }
+  if (target === 'history') {
+    resetHistoryFilterState();
   }
   context.navigate(target);
 }

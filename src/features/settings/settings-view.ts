@@ -22,7 +22,8 @@ import {
   renderDeleteConfirmSubViewHtml,
   renderMainSettingsHtml,
   renderNewNotebookChoiceSubViewHtml,
-  renderNotebookDetailSubViewHtml
+  renderNotebookDetailSubViewHtml,
+  renderPreferencesSubViewHtml
 } from './settings-subviews';
 import {
   getSharingStep,
@@ -33,7 +34,7 @@ import {
   stepBackSharingView
 } from './sharing-view';
 
-type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' | 'advanced' | 'delete-confirm';
+type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' | 'advanced' | 'preferences' | 'delete-confirm';
 
 let subView: SettingsSubView = 'main';
 let inspectedNotebookId = '';
@@ -65,6 +66,7 @@ export function getSettingsTopBarTitle(context: FeatureContext): string {
   if (subView === 'notebook-detail') return cleanName;
   if (subView === 'teachers') return getSharingStep() === 'list' ? 'Hocalar ve Erişim' : 'Hoca Ekle';
   if (subView === 'advanced') return 'Ayarlar';
+  if (subView === 'preferences') return 'Yoklama Tercihleri';
   if (subView === 'delete-confirm') return targetNb?.ownedByMe ? 'Defteri Sil' : 'Listemden Kaldır';
   return 'Profil';
 }
@@ -82,6 +84,11 @@ export function navigateSettingsBack(context: FeatureContext): boolean {
   }
   if (subView === 'teachers') {
     if (!stepBackSharingView()) subView = 'advanced';
+    void context.refresh();
+    return true;
+  }
+  if (subView === 'preferences') {
+    subView = 'advanced';
     void context.refresh();
     return true;
   }
@@ -140,9 +147,11 @@ export function renderSettingsView(context: FeatureContext): void {
   } else if (subView === 'teachers' && targetNotebook && isOwner) {
     page.innerHTML = renderTeachersSubViewHtml(targetNotebook.fileId);
   } else if (subView === 'advanced' && targetNotebook && isOwner) {
+    page.innerHTML = renderAdvancedSubViewHtml(targetNotebook);
+  } else if (subView === 'preferences' && targetNotebook && isOwner) {
     const activeSort = sortDraft || targetNotebook.meta?.sortMode || 'kaynak_sira';
     const activeReq = requireCourseDraft ?? Boolean(targetNotebook.meta?.requireCourseNote);
-    page.innerHTML = renderAdvancedSubViewHtml(targetNotebook, activeSort, activeReq);
+    page.innerHTML = renderPreferencesSubViewHtml(targetNotebook, activeSort, activeReq);
   } else if (subView === 'delete-confirm' && targetNotebook) {
     page.innerHTML = renderDeleteConfirmSubViewHtml(targetNotebook, isOwner, isTrashing);
   } else {
@@ -189,29 +198,10 @@ export async function handleSettingsAction(
   const targetId = inspectedNotebookId || activeId;
   const activeNb = notebooks.find((n) => n.fileId === targetId) || notebooks.find((n) => n.fileId === activeId);
 
-  if (action === 'settings-open-help-guide' && (ds.guide === 'source-sync' || ds.guide === 'bottom-rows' || ds.guide === 'sort-mode')) {
-    activeHelpGuide = ds.guide;
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'settings-close-help-guide') {
-    activeHelpGuide = null;
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'settings-toggle-new-notebook') {
-    newNotebookOpen = !newNotebookOpen;
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'settings-open-new-notebook') {
-    newNotebookOpen = true;
-    await context.refresh();
-    return true;
-  }
+  if (action === 'settings-open-help-guide' && (ds.guide === 'source-sync' || ds.guide === 'bottom-rows' || ds.guide === 'sort-mode')) { activeHelpGuide = ds.guide; await context.refresh(); return true; }
+  if (action === 'settings-close-help-guide') { activeHelpGuide = null; await context.refresh(); return true; }
+  if (action === 'settings-toggle-new-notebook') { newNotebookOpen = !newNotebookOpen; await context.refresh(); return true; }
+  if (action === 'settings-open-new-notebook') { newNotebookOpen = true; await context.refresh(); return true; }
 
   if (action === 'settings-open-notebook-detail' && ds.fileId) {
     inspectedNotebookId = ds.fileId;
@@ -237,6 +227,15 @@ export async function handleSettingsAction(
     if (!activeNb?.ownedByMe) return true;
     subView = 'teachers';
     await openTeachersSubView(activeNb.fileId, context);
+    return true;
+  }
+
+  if (action === 'settings-open-preferences') {
+    if (!activeNb?.ownedByMe) return true;
+    sortDraft = activeNb.meta?.sortMode || 'kaynak_sira';
+    requireCourseDraft = Boolean(activeNb.meta?.requireCourseNote);
+    subView = 'preferences';
+    await context.refresh();
     return true;
   }
 

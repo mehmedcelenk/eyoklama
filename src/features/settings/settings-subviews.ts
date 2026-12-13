@@ -143,105 +143,36 @@ export function renderNotebookDetailSubViewHtml(
   `;
 }
 
-/** Renders "Ayarlar" sub-screen (Hocalar, Liste Güncelle, Sıralama, Ders/Not, Tek Öğrenci, Sütun Değiştir). */
-export function renderAdvancedSubViewHtml(
-  notebook: ConnectedNotebook,
-  sortMode: StudentSortMode,
-  requireCourseNote: boolean
-): string {
+/** Renders clean zero-input "Ayarlar" menu for a notebook. */
+export function renderAdvancedSubViewHtml(notebook: ConnectedNotebook): string {
   const fid = escapeHtml(notebook.fileId);
-  const currentTags = (notebook.meta?.courseTags || []).join(', ');
-  const sortButtons: Array<{ mode: StudentSortMode; label: string }> = [
-    { mode: 'kaynak_sira', label: 'Tablodaki sıra' },
-    { mode: 'alfabetik', label: 'Alfabetik (A–Z)' },
-    { mode: 'ogrenci_no', label: 'Öğrenci No' }
-  ];
-
   return `
     <div class="stack" style="gap:16px">
       <div class="ios-settings-group">
         <button type="button" class="ios-list-row" data-action="settings-open-teachers">
-          <span class="ios-list-row-title">Hocalar ve Erişim</span>
+          <div class="ios-list-row-copy">
+            <span class="ios-list-row-title">Hocalar ve Erişim</span>
+            <span class="ios-list-row-sub">Yoklama alabilecek hocaları ekle veya yönet</span>
+          </div>
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>
         <div class="ios-list-row-with-help">
           <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="diff" data-file-id="${fid}">
-            <span class="ios-list-row-title">Öğrenci Listesini Güncelle</span>
+            <div class="ios-list-row-copy">
+              <span class="ios-list-row-title">Öğrenci Listesini Güncelle</span>
+              <span class="ios-list-row-sub">Kaynak tablodaki değişiklikleri kontrol et</span>
+            </div>
             <span class="ios-chevron" aria-hidden="true">›</span>
           </button>
           <button type="button" class="help-q-btn" data-action="settings-open-help-guide" data-guide="source-sync" aria-label="Liste güncelleme nedir">?</button>
         </div>
-      </div>
-
-      <div class="ios-settings-group">
-        <div class="ios-settings-row-stack">
-          <div class="row between" style="gap:8px">
-            <span class="ios-settings-title">Öğrenci Sıralaması</span>
-            <button type="button" class="help-q-btn" style="margin-right:0" data-action="settings-open-help-guide" data-guide="sort-mode" aria-label="Sıralama nedir">?</button>
+        <button type="button" class="ios-list-row" data-action="settings-open-preferences">
+          <div class="ios-list-row-copy">
+            <span class="ios-list-row-title">Yoklama Tercihleri</span>
+            <span class="ios-list-row-sub">Sıralama, ders/not zorunluluğu ve etiketler</span>
           </div>
-          <div class="ios-segmented" role="group" aria-label="Öğrenci sıralaması">
-            ${sortButtons
-              .map(
-                (b) => `
-              <button
-                type="button"
-                class="ios-segmented-btn ${sortMode === b.mode ? 'active' : ''}"
-                data-action="settings-set-sort-draft"
-                data-sort="${b.mode}"
-                aria-pressed="${sortMode === b.mode}"
-              >
-                ${b.label}
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-
-        ${
-          notebook.meta?.sourceMapping
-            ? `<div class="ios-settings-row">
-                <div class="ios-settings-copy">
-                  <span class="ios-settings-title">Altına eklenen yeni satırlar</span>
-                  <span class="ios-settings-sub">
-                    ${notebook.meta.sourceMapping.includeBottomRows ? 'Açık — yeni eklenen alt satırlar dahil edilir' : 'Kapalı — yalnızca seçilen satır aralığı'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  class="help-q-btn"
-                  style="margin-right:0"
-                  data-action="settings-open-help-guide"
-                  data-guide="bottom-rows"
-                  aria-label="Altına yeni kişi ekleme nedir"
-                >
-                  ?
-                </button>
-              </div>`
-            : ''
-        }
-
-        <div class="ios-settings-row">
-          <div class="ios-settings-copy">
-            <span class="ios-settings-title">Ders / Not zorunlu olsun</span>
-            <span class="ios-settings-sub">Açıkken yoklama ekranında ders/not alanı görünür ve boş geçilemez.</span>
-          </div>
-          <button type="button" role="switch" class="ios-switch" aria-checked="${requireCourseNote}" aria-label="Ders veya not zorunlu olsun" data-action="settings-toggle-require-course"></button>
-        </div>
-
-        <div class="ios-settings-row-stack">
-          <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
-          <input
-            type="text"
-            id="settingsCourseTagsInput"
-            autocomplete="off"
-            value="${escapeHtml(currentTags)}"
-            placeholder="Matematik, Fizik, Türkçe…"
-          />
-          <button type="button" class="btn small" data-action="settings-save-meta-prefs">
-            Tercihleri Kaydet
-          </button>
-        </div>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
       </div>
 
       <div class="ios-settings-group">
@@ -254,6 +185,48 @@ export function renderAdvancedSubViewHtml(
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>
       </div>
+    </div>
+  `;
+}
+
+/** Renders focused "Yoklama Tercihleri" sub-screen (Sıralama, Ders/Not, Ders Etiketleri). */
+export function renderPreferencesSubViewHtml(
+  notebook: ConnectedNotebook,
+  sortMode: StudentSortMode,
+  requireCourseNote: boolean
+): string {
+  const currentTags = (notebook.meta?.courseTags || []).join(', ');
+  const sortButtons: Array<{ mode: StudentSortMode; label: string }> = [
+    { mode: 'kaynak_sira', label: 'Tablodaki sıra' },
+    { mode: 'alfabetik', label: 'Alfabetik (A–Z)' },
+    { mode: 'ogrenci_no', label: 'Öğrenci No' }
+  ];
+
+  return `
+    <div class="stack" style="gap:16px">
+      <div class="ios-settings-group">
+        <div class="ios-settings-row-stack">
+          <div class="row between" style="gap:8px">
+            <span class="ios-settings-title">Öğrenci Sıralaması</span>
+            <button type="button" class="help-q-btn" style="margin-right:0" data-action="settings-open-help-guide" data-guide="sort-mode" aria-label="Sıralama nedir">?</button>
+          </div>
+          <div class="ios-segmented" role="group" aria-label="Öğrenci sıralaması">
+            ${sortButtons.map((b) => `<button type="button" class="ios-segmented-btn ${sortMode === b.mode ? 'active' : ''}" data-action="settings-set-sort-draft" data-sort="${b.mode}" aria-pressed="${sortMode === b.mode}">${b.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="ios-settings-row">
+          <div class="ios-settings-copy">
+            <span class="ios-settings-title">Ders / Not zorunlu olsun</span>
+            <span class="ios-settings-sub">Yoklama ekranında ders veya not alanı açılır.</span>
+          </div>
+          <button type="button" role="switch" class="ios-switch" aria-checked="${requireCourseNote}" aria-label="Ders veya not zorunlu olsun" data-action="settings-toggle-require-course"></button>
+        </div>
+        <div class="ios-settings-row-stack">
+          <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
+          <input type="text" id="settingsCourseTagsInput" autocomplete="off" value="${escapeHtml(currentTags)}" placeholder="Matematik, Fizik, Türkçe…" />
+        </div>
+      </div>
+      <button type="button" class="btn wizard-primary-cta" data-action="settings-save-meta-prefs">Tercihleri Kaydet</button>
     </div>
   `;
 }

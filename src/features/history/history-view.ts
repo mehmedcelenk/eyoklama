@@ -11,8 +11,12 @@ import { historyInfoHtml, renderHistoryCardsHtml } from './history-card';
 import { renderHistoryFabHtml } from './history-fab';
 import {
   filterHistoryRecords,
+  getHistoryFlowStep,
+  getHistoryTopBarTitle,
   handleHistoryFilterAction,
-  renderHistoryFilterBarHtml
+  navigateHistoryBack,
+  renderHistoryFilterBarHtml,
+  resetHistoryFilterState
 } from './history-filter';
 import { isSelectionModeActive } from './history-selection';
 
@@ -21,7 +25,7 @@ const $ = (id: string): HTMLElement | null =>
 
 export const historyGroupCache: Record<string, HistoryGroup> = {};
 
-export { historyInfoHtml, handleHistoryFilterAction };
+export { historyInfoHtml, handleHistoryFilterAction, getHistoryTopBarTitle, navigateHistoryBack, resetHistoryFilterState };
 
 /**
  * Builds HTML string for ÇIKTI AL section.
@@ -29,6 +33,12 @@ export { historyInfoHtml, handleHistoryFilterAction };
 export function buildHistorySectionHtml(context: FeatureContext): string {
   const state = context.getState();
   const filteredRecords = filterHistoryRecords(state.history.records);
+  const flowStep = getHistoryFlowStep();
+
+  if (flowStep !== 'past') {
+    return `<div class="history-section stack" style="gap:18px">${renderHistoryFilterBarHtml(context, filteredRecords.length)}</div>`;
+  }
+
   const groups = buildHistoryGroups(filteredRecords, state.history.groupingMode, state.history.showArchived);
 
   Object.keys(historyGroupCache).forEach((k) => delete historyGroupCache[k]);
@@ -38,9 +48,7 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
   const isSelectionActive = isSelectionModeActive();
 
   return `
-    <div class="history-section stack" style="gap:18px">
-      ${renderHistoryFilterBarHtml(context, filteredRecords.length)}
-
+    <div class="history-section stack" style="gap:14px">
       <div class="stack" style="gap:8px">
         <div class="row between" style="padding:0 2px">
           <span class="ios-section-label" style="margin:0">Geçmiş Yoklamalar</span>
@@ -58,7 +66,7 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
           </div>
         </div>
         <div class="history">
-          ${cards || `<div class="ios-preview-card" style="text-align:center;padding:24px 16px"><span class="muted tiny">Seçili filtrede kayıtlı yoklama yok.</span></div>`}
+          ${cards || `<div class="ios-preview-card" style="text-align:center;padding:24px 16px"><span class="muted tiny">Henüz kayıtlı yoklama yok.</span></div>`}
         </div>
       </div>
       ${renderHistoryFabHtml()}
