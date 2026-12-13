@@ -8,10 +8,11 @@ import type { AttendanceRecord, FeatureContext } from '../../data/models/types';
 import { dayKey } from '../../shared/date';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
-import { downloadAttendanceCsv, downloadAttendanceWord } from './export-formats';
+import { downloadAttendanceCsv } from './export-formats';
+import { renderAbsencesSummaryHtml } from './history-absences-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
-export type HistoryFlowStep = 'home' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'past';
+export type HistoryFlowStep = 'home' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
 
 export interface HistoryFilterState {
   datePreset: ExportDatePreset;
@@ -36,6 +37,7 @@ export function getHistoryTopBarTitle(): string {
   if (flowStep === 'report-class') return 'Sınıf Seç';
   if (flowStep === 'report-format') return 'Çıktı Türü';
   if (flowStep === 'blank-class') return 'Boş Yedek Liste';
+  if (flowStep === 'absences') return 'Devamsızlık Özeti';
   if (flowStep === 'past') return 'Geçmiş Yoklamalar';
   return 'İşlemler';
 }
@@ -90,10 +92,24 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
       <div class="stack wizard-focus-stage" style="gap:14px">
         <h2 class="wizard-hero-question" style="margin:0">Ne yapmak istiyorsun?</h2>
         <div class="ios-option-list" style="gap:10px">
+          <button type="button" class="ios-option-card" data-action="history-copy-today-absent">
+            <div class="ios-option-copy">
+              <strong class="ios-option-title">Bugün Gelmeyenler</strong>
+              <span class="ios-option-sub">Bugünün devamsızlarını tek tıkla WhatsApp için kopyala</span>
+            </div>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
           <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="report-period">
             <div class="ios-option-copy">
               <strong class="ios-option-title">Rapor / Çıktı Al</strong>
-              <span class="ios-option-sub">PDF, Excel, Word veya WhatsApp özeti hazırla</span>
+              <span class="ios-option-sub">PDF, Excel veya WhatsApp özeti hazırla</span>
+            </div>
+            <span class="ios-chevron" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="absences">
+            <div class="ios-option-copy">
+              <strong class="ios-option-title">Devamsızlık Özeti</strong>
+              <span class="ios-option-sub">En çok gelmeyen öğrencileri tek listede gör</span>
             </div>
             <span class="ios-chevron" aria-hidden="true">›</span>
           </button>
@@ -115,6 +131,8 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
       </div>
     `;
   }
+
+  if (flowStep === 'absences') return renderAbsencesSummaryHtml(state.history.records);
 
   if (flowStep === 'report-period') {
     const items: Array<{ id: ExportDatePreset; title: string; sub: string }> = [
@@ -189,7 +207,6 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
         </div>
         <div class="ops-format-strip">
           <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="csv">Excel</button>
-          <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="word">Word</button>
           <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="whatsapp">WhatsApp</button>
         </div>
       </div>
@@ -227,6 +244,15 @@ export async function handleHistoryFilterAction(
   context: FeatureContext
 ): Promise<boolean> {
   const lists = context.getState().classes.lists || [];
+
+  if (action === 'history-copy-today-absent') {
+    const todayRecs = filterHistoryRecords(context.getState().history.records, {
+      datePreset: 'today', customStart: '', customEnd: '', selectedGroupId: 'all'
+    });
+    if (!todayRecs.length) { toast('Bugün alınmış yoklama kaydı yok.'); return true; }
+    await copyFilteredWhatsAppSummary(todayRecs, context);
+    return true;
+  }
 
   if (action === 'history-flow-go' && ds.step) {
     const target = ds.step as HistoryFlowStep;
@@ -314,7 +340,6 @@ export async function handleHistoryFilterAction(
     const label = filterState.datePreset === 'today' ? 'Bugün' : 'Genel-Cizelge';
     if (fmt === 'pdf') { const { downloadMasterRangePdf } = await import('./pdf-master'); await downloadMasterRangePdf(matching, label, context); }
     else if (fmt === 'csv') await downloadAttendanceCsv(matching, label, context);
-    else if (fmt === 'word') await downloadAttendanceWord(matching, label, context);
     else if (fmt === 'whatsapp') await copyFilteredWhatsAppSummary(matching, context);
     return true;
   }

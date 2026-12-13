@@ -180,10 +180,6 @@ export function renderAdvancedSubViewHtml(notebook: ConnectedNotebook): string {
           <span class="ios-list-row-title">+ Tek Öğrenci Ekle</span>
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>
-        <button type="button" class="ios-list-row" data-action="open-roster-update" data-mode="edit-columns">
-          <span class="ios-list-row-title">Sütun Değiştir</span>
-          <span class="ios-chevron" aria-hidden="true">›</span>
-        </button>
       </div>
     </div>
   `;
@@ -221,10 +217,14 @@ export function renderPreferencesSubViewHtml(
           </div>
           <button type="button" role="switch" class="ios-switch" aria-checked="${requireCourseNote}" aria-label="Ders veya not zorunlu olsun" data-action="settings-toggle-require-course"></button>
         </div>
-        <div class="ios-settings-row-stack">
-          <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
-          <input type="text" id="settingsCourseTagsInput" autocomplete="off" value="${escapeHtml(currentTags)}" placeholder="Matematik, Fizik, Türkçe…" />
-        </div>
+        ${
+          requireCourseNote
+            ? `<div class="ios-settings-row-stack">
+                <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
+                <input type="text" id="settingsCourseTagsInput" autocomplete="off" value="${escapeHtml(currentTags)}" placeholder="Matematik, Fizik, Türkçe…" />
+              </div>`
+            : ''
+        }
       </div>
       <button type="button" class="btn wizard-primary-cta" data-action="settings-save-meta-prefs">Tercihleri Kaydet</button>
     </div>

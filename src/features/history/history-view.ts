@@ -45,26 +45,10 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
   (context as unknown as { _historyGroupCache?: Record<string, HistoryGroup> })._historyGroupCache = historyGroupCache;
 
   const cards = renderHistoryCardsHtml(groups, historyGroupCache, context);
-  const isSelectionActive = isSelectionModeActive();
 
   return `
     <div class="history-section stack" style="gap:14px">
       <div class="stack" style="gap:8px">
-        <div class="row between" style="padding:0 2px">
-          <span class="ios-section-label" style="margin:0">Geçmiş Yoklamalar</span>
-          <div class="row" style="gap:4px">
-            <button
-              type="button"
-              class="top-icon-btn ${isSelectionActive ? 'active' : ''}"
-              data-action="toggle-selection-mode"
-              aria-label="${isSelectionActive ? 'Çoklu seçimi kapat' : 'Çoklu seçim'}"
-              title="${isSelectionActive ? 'Çoklu seçimi kapat' : 'Çoklu seçim'}"
-              style="width:32px;height:32px"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            </button>
-          </div>
-        </div>
         <div class="history">
           ${cards || `<div class="ios-preview-card" style="text-align:center;padding:24px 16px"><span class="muted tiny">Henüz kayıtlı yoklama yok.</span></div>`}
         </div>
