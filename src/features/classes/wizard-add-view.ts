@@ -14,7 +14,6 @@ export function renderStep11AddAnotherHtml(state: SetupWizardState): string {
     ...addedNames
   ].slice(0, 4);
   const uniqueNames = previewTabs.length > 0 ? previewTabs : ['İlk Yoklaman'];
-  const totalAdded = Math.max(1, addedNames.length);
 
   const mockupHtml = `
     <div class="mini-sheet-mockup" aria-hidden="true">
@@ -35,8 +34,14 @@ export function renderStep11AddAnotherHtml(state: SetupWizardState): string {
   `;
 
   if (state.confirmFinish) {
+    const appendTargetLabel =
+      addedNames.length === 1
+        ? `"${addedNames[0]}" yoklamasını`
+        : addedNames.length > 1
+          ? `${addedNames.map((n) => `"${n}"`).join(', ')} yoklamalarını`
+          : 'Yeni yoklamayı';
     const confirmQuestion = state.appendToNotebookId
-      ? `${totalAdded} yoklamayı ${nbTitle} tablosuna ekleyeyim mi?`
+      ? `${appendTargetLabel} ${nbTitle} tablosuna ekleyeyim mi?`
       : `${nbTitle} tablosunu oluşturayım mı?`;
     return `
       <div class="stack wizard-focus-stage">

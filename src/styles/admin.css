@@ -25,9 +25,13 @@
   border-color: var(--line2);
 }
 
+.icon-btn.star-btn {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
 .icon-btn.star-active {
   color: var(--yellow);
-  font-size: 1.15rem;
 }
 
 .mode-toggle {

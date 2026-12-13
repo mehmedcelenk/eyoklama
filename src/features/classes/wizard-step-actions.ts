@@ -127,6 +127,21 @@ export async function handlePathAStepActions(
     return true;
   }
 
+  if (action === 'wizard-smart-accept') {
+    wiz.smartConfirmOpen = false;
+    wiz.smartAccepted = true;
+    wiz.step = 9;
+    await context.refresh();
+    return true;
+  }
+
+  if (action === 'wizard-smart-manual') {
+    wiz.smartConfirmOpen = false;
+    wiz.smartAccepted = false;
+    await context.refresh();
+    return true;
+  }
+
   if (action === 'wizard-choose-name-mode' && (ds.mode === 'single' || ds.mode === 'split')) {
     wiz.nameMode = ds.mode;
     wiz.namePickPhase = 'first';

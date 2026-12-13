@@ -41,31 +41,6 @@ export {
   resetRosterUpdateState
 } from './roster-update';
 
-let groupSearchQuery = '';
-
-export function setGroupSearchQuery(query: string): void {
-  groupSearchQuery = query;
-}
-
-export function getGroupSearchQuery(): string {
-  return groupSearchQuery;
-}
-
-export function handleGroupSearchInput(
-  inputEl: HTMLInputElement,
-  context: FeatureContext
-): void {
-  groupSearchQuery = inputEl.value;
-  const cursor = inputEl.selectionStart ?? inputEl.value.length;
-  void context.refresh().then(() => {
-    const nextInput = document.getElementById('classesGroupSearchInput') as HTMLInputElement | null;
-    if (nextInput) {
-      nextInput.focus();
-      nextInput.setSelectionRange(cursor, cursor);
-    }
-  });
-}
-
 function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
   const activeCount = group.students.filter((s) => s.status === 'aktif').length;
 
@@ -81,7 +56,7 @@ function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
       </div>
       <button
         type="button"
-        class="icon-btn ghost ${isStarred ? 'star-active' : ''}"
+        class="icon-btn ghost star-btn ${isStarred ? 'star-active' : ''}"
         data-action="toggle-star-group"
         data-yoklama-id="${escapeHtml(group.yoklamaId)}"
         aria-label="${isStarred ? 'Yıldızı Kaldır' : 'Yıldızla'}"
@@ -203,13 +178,8 @@ export function renderClassesView(context: FeatureContext): void {
     return;
   }
 
-  const cleanSearch = groupSearchQuery.trim().toLocaleLowerCase('tr-TR');
-  const filteredGroups = cleanSearch
-    ? groups.filter((g) => g.name.toLocaleLowerCase('tr-TR').includes(cleanSearch))
-    : groups;
-
-  const starredGroups = filteredGroups.filter((g) => starredSet.has(g.yoklamaId));
-  const otherGroups = filteredGroups.filter((g) => !starredSet.has(g.yoklamaId));
+  const starredGroups = groups.filter((g) => starredSet.has(g.yoklamaId));
+  const otherGroups = groups.filter((g) => !starredSet.has(g.yoklamaId));
 
   const cleanTitle = (activeNotebook?.name || 'Yoklamalar').replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
 
@@ -231,25 +201,6 @@ export function renderClassesView(context: FeatureContext): void {
       </select>
     `
       : `<h2 style="margin:0;font-size:1.25rem;letter-spacing:-0.025em">${escapeHtml(cleanTitle)}</h2>`;
-
-  const searchBarHtml =
-    groups.length > 3 || cleanSearch
-      ? `
-      <search>
-        <input
-          type="search"
-          id="classesGroupSearchInput"
-          name="classesGroupSearchInput"
-          value="${escapeHtml(groupSearchQuery)}"
-          placeholder="Sınıf ara..."
-          aria-label="Sınıf ara"
-          autocorrect="off"
-          spellcheck="false"
-          style="min-height:42px;padding:9px 13px"
-        />
-      </search>
-    `
-      : '';
 
   const starredHtml = starredGroups.length
     ? `
@@ -274,7 +225,6 @@ export function renderClassesView(context: FeatureContext): void {
   page.innerHTML = `
     <div class="stack" style="gap:16px">
       ${notebookHeaderHtml}
-      ${searchBarHtml}
       ${starredHtml}
       ${allGroupsHtml}
     </div>

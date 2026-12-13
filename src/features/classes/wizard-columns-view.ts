@@ -15,7 +15,8 @@ import type { SetupWizardState } from './wizard-manual-view';
 export function renderSheetColumnCardsHtml(
   cols: ColumnOption[],
   action: string,
-  excludedCols?: Set<number>
+  excludedCols?: Set<number>,
+  recommendedCol?: number
 ): string {
   const populatedCols = cols.filter(
     (c) => c.samples.length > 0 && !(excludedCols && excludedCols.has(c.colIndex))
@@ -28,6 +29,7 @@ export function renderSheetColumnCardsHtml(
     <div class="sheet-col-grid">
       ${populatedCols
         .map((c) => {
+          const isRec = recommendedCol !== undefined && recommendedCol >= 0 && c.colIndex === recommendedCol;
           const cellsHtml = c.samples
             .slice(0, 3)
             .map((val) => `<div class="sheet-col-cell">${escapeHtml(val)}</div>`)
@@ -36,12 +38,12 @@ export function renderSheetColumnCardsHtml(
           return `
             <button
               type="button"
-              class="sheet-col-card"
+              class="sheet-col-card ${isRec ? 'selected' : ''}"
               data-action="${escapeHtml(action)}"
               data-col="${c.colIndex}"
             >
               <div class="sheet-col-head">
-                <span>Sütun ${escapeHtml(c.letter)}</span>
+                <span>Sütun ${escapeHtml(c.letter)}${isRec ? ' <span class="smart-col-badge">Önerilen</span>' : ''}</span>
                 <span class="ios-chevron" aria-hidden="true">›</span>
               </div>
               ${cellsHtml}
@@ -49,6 +51,59 @@ export function renderSheetColumnCardsHtml(
           `;
         })
         .join('')}
+    </div>
+  `;
+}
+
+function renderSmartConfirmHtml(state: SetupWizardState, cols: ColumnOption[]): string {
+  const det = state.smartDetected;
+  if (!det) return '';
+  const colMap = new Map(cols.map((c) => [c.colIndex, c]));
+  const rows: Array<{ role: string; col?: ColumnOption }> =
+    det.nameMode === 'split'
+      ? [
+          { role: 'Ad', col: colMap.get(det.firstNameCol) },
+          { role: 'Soyad', col: colMap.get(det.lastNameCol) }
+        ]
+      : [{ role: 'Ad Soyad', col: colMap.get(det.firstNameCol) }];
+  if (det.studentNoCol >= 0) rows.push({ role: 'Öğrenci No', col: colMap.get(det.studentNoCol) });
+  if (det.labelCol >= 0) rows.push({ role: 'Etiket', col: colMap.get(det.labelCol) });
+
+  const itemsHtml = rows
+    .filter((r) => r.col)
+    .map((r) => {
+      const c = r.col!;
+      const preview = c.samples.slice(0, 2).join(', ');
+      return `
+        <div class="ios-settings-row" style="gap:10px">
+          <div class="ios-settings-copy">
+            <span class="ios-settings-title">${escapeHtml(r.role)}</span>
+            <span class="ios-settings-sub">${escapeHtml(preview)}</span>
+          </div>
+          <span class="smart-col-pill">Sütun ${escapeHtml(c.letter)}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="stack wizard-focus-stage">
+      <div class="stack" style="gap:6px">
+        <span class="onboarding-eyebrow">Otomatik Algılandı</span>
+        <h2 id="wizTitle" class="wizard-hero-question">Sütunları doğru bulduk mu?</h2>
+        <p class="muted tiny" style="margin:0">
+          ${det.nameMode === 'split' ? 'Ad ve soyad ayrı sütunlarda görünüyor.' : 'Ad ve soyad tek sütunda görünüyor.'}
+        </p>
+      </div>
+      <div class="ios-settings-group">${itemsHtml}</div>
+      <div class="stack" style="gap:10px">
+        <button type="button" class="btn wizard-primary-cta" data-action="wizard-smart-accept">
+          Evet, doğru ✓
+        </button>
+        <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-smart-manual">
+          Hayır, kendim seçeyim
+        </button>
+      </div>
     </div>
   `;
 }
@@ -88,8 +143,11 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
     state.selectedRows.size > 0 ? state.selectedRows : undefined
   ), state.extraSources);
 
-  // Step 6: Single vs Split visual mini-table choice cards (chevron, zero radio circles)
+  // Step 6: Smart 1-tap confirmation OR Single vs Split visual mini-table choice cards
   if (state.step === 6) {
+    if (state.smartConfirmOpen && state.smartDetected && state.smartDetected.firstNameCol >= 0) {
+      return renderSmartConfirmHtml(state, cols);
+    }
     return `
       <div class="stack wizard-focus-stage">
         <div class="stack" style="gap:6px">
@@ -157,7 +215,12 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
           </p>
         </div>
 
-        ${renderSheetColumnCardsHtml(cols, 'wizard-pick-name-col', excluded)}
+        ${renderSheetColumnCardsHtml(
+          cols,
+          'wizard-pick-name-col',
+          excluded,
+          isSplitLast ? state.smartDetected?.lastNameCol : state.smartDetected?.firstNameCol
+        )}
       </div>
     `;
   }
@@ -167,7 +230,7 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
     const excluded = new Set([state.firstNameCol, ...(state.nameMode === 'split' ? [state.lastNameCol] : [])]);
     return `<div class="stack wizard-focus-stage"><h2 id="wizTitle" class="wizard-hero-question">Öğrenci numarası hangi sütunda?</h2>
       <p class="muted tiny">Numara varsa sütununu seç. Yoksa bu listeyi tek seferlik aktarabilirsin.</p>
-      ${renderSheetColumnCardsHtml(cols, 'wizard-pick-studentno-col', excluded)}
+      ${renderSheetColumnCardsHtml(cols, 'wizard-pick-studentno-col', excluded, state.smartDetected?.studentNoCol)}
       <button type="button" class="btn secondary" data-action="wizard-initial-no-skip">Numara yok</button></div>`;
   }
 
@@ -195,7 +258,7 @@ export function renderPathAColumnStepHtml(state: SetupWizardState): string {
 
       ${extraCount > 0 ? `<div class="notice success tiny">✓ ${extraCount} ek kaynaktan sütunlar eklendi. Aşağıdan göstermek istediğin sütunu seçebilirsin.</div>` : ''}
 
-      ${renderSheetColumnCardsHtml(cols, 'wizard-pick-label-col', labelExcluded)}
+      ${renderSheetColumnCardsHtml(cols, 'wizard-pick-label-col', labelExcluded, state.smartDetected?.labelCol)}
 
       <div class="stack" style="gap:8px">
         ${hasOtherTabsInSameFile ? `<button type="button" class="btn secondary" data-action="wizard-open-extra-same-file" ${state.isBusy ? 'disabled' : ''}>Bu Dosyadan Başka Sayfadan Çek</button>` : ''}

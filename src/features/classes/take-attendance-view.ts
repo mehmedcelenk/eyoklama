@@ -246,7 +246,7 @@ export function renderTakeAttendanceViewHtml(params: {
   const readableTime = formatSessionHeaderTitle(takeState.dateTimeLocal || new Date());
   const dateRowHtml = `
     <div class="take-date-row ${toolbarUi.dateConfirmed ? 'is-confirmed' : ''}">
-      <div class="take-date-trigger" title="Tarih ve saati değiştir">
+      <button type="button" class="take-date-trigger" data-action="take-open-date-picker" title="Tarih ve saati değiştir" aria-label="Tarih ve saati değiştir: ${escapeHtml(readableTime)}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span>${escapeHtml(readableTime)}</span>
         <input
@@ -256,8 +256,9 @@ export function renderTakeAttendanceViewHtml(params: {
           data-action="take-date-change"
           value="${escapeHtml(takeState.dateTimeLocal)}"
           aria-label="Yoklama tarihi ve saati"
+          tabindex="-1"
         />
-      </div>
+      </button>
       <button
         type="button"
         class="take-date-confirm-btn ${toolbarUi.dateConfirmed ? 'is-confirmed' : ''}"

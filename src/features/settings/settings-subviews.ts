@@ -24,7 +24,7 @@ export function renderMainSettingsHtml(
             <span class="ios-settings-title">${escapeHtml(displayName || 'Kullanıcı')}</span>
             ${email ? `<span class="ios-settings-sub">${escapeHtml(email)}</span>` : ''}
           </div>
-          <button type="button" class="btn danger small" data-action="settings-logout">Çıkış Yap</button>
+          <button type="button" class="top-icon-btn danger" style="color:var(--red)" data-action="settings-logout" title="Çıkış Yap" aria-label="Çıkış Yap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
         </div>
       </div>
     </div>
@@ -177,16 +177,7 @@ export function renderAdvancedSubViewHtml(
         <div class="ios-settings-row-stack">
           <div class="row between" style="gap:8px">
             <span class="ios-settings-title">Öğrenci Sıralaması</span>
-            <button
-              type="button"
-              class="help-q-btn"
-              style="margin-right:0"
-              data-action="settings-open-help-guide"
-              data-guide="sort-mode"
-              aria-label="Sıralama nedir"
-            >
-              ?
-            </button>
+            <button type="button" class="help-q-btn" style="margin-right:0" data-action="settings-open-help-guide" data-guide="sort-mode" aria-label="Sıralama nedir">?</button>
           </div>
           <div class="ios-segmented" role="group" aria-label="Öğrenci sıralaması">
             ${sortButtons

@@ -7,6 +7,7 @@
 import type { DriveShareRole, LegacySessionColumnDraft, SourceSheetTabInfo, StudentSortMode } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
 import type { CellCoord } from './range-picker';
+import type { SmartColumnDetection } from './smart-column-detect';
 import type { ExtraSourceState } from './wizard-extra-source-types';
 import type { CandidateRosterItem, ManualGroupDraft, ShareTargetItem } from './wizard-model';
 
@@ -57,6 +58,9 @@ export interface SetupWizardState {
   firstNameCol: number;
   lastNameCol: number;
   labelCol: number;
+  smartDetected?: SmartColumnDetection | null;
+  smartConfirmOpen?: boolean;
+  smartAccepted?: boolean;
   groupMode: 'column' | 'fixed';
   groupCol: number;
   fixedGroupName: string;

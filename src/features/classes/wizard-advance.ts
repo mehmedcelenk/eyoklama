@@ -1,4 +1,5 @@
 import { normalizeCellRange } from './range-picker';
+import { detectSmartColumns } from './smart-column-detect';
 import { syncRangeBoundsFromSelectedRows } from './wizard-grid-actions';
 import { type CandidateRosterItem, parsePastedStudentLines, validateCandidateRoster } from './wizard-model';
 import type { SetupWizardState } from './wizard-view';
@@ -65,8 +66,27 @@ export function advanceWizardState(
         syncRangeBoundsFromSelectedRows(wizardState);
       }
       const bounds = normalizeCellRange(wizardState.startCell!, wizardState.endCell!);
-      wizardState.firstNameCol = Math.max(bounds.startCol, Math.min(wizardState.firstNameCol, bounds.endCol));
-      wizardState.lastNameCol = Math.min(wizardState.firstNameCol + 1, bounds.endCol);
+      const detected = detectSmartColumns(
+        wizardState.previewGrid,
+        bounds,
+        wizardState.hasHeaderRow,
+        wizardState.selectedRows.size > 0 ? wizardState.selectedRows : undefined
+      );
+      wizardState.smartDetected = detected;
+      if (detected.confidence !== 'none' && detected.firstNameCol >= 0) {
+        wizardState.nameMode = detected.nameMode;
+        wizardState.firstNameCol = detected.firstNameCol;
+        wizardState.lastNameCol = detected.lastNameCol >= 0 ? detected.lastNameCol : Math.min(detected.firstNameCol + 1, bounds.endCol);
+        wizardState.studentNoCol = detected.studentNoCol;
+        wizardState.labelCol = detected.labelCol;
+        wizardState.smartConfirmOpen = true;
+        wizardState.smartAccepted = false;
+      } else {
+        wizardState.firstNameCol = Math.max(bounds.startCol, Math.min(wizardState.firstNameCol, bounds.endCol));
+        wizardState.lastNameCol = Math.min(wizardState.firstNameCol + 1, bounds.endCol);
+        wizardState.smartConfirmOpen = false;
+        wizardState.smartAccepted = false;
+      }
       wizardState.namePickPhase = 'first';
       wizardState.step = 6;
       return;

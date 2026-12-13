@@ -7,7 +7,13 @@ export function moveWizardBack(wiz: SetupWizardState): void {
     } else if (wiz.path === 'pathA' && wiz.step === 7 && wiz.nameMode === 'split' && wiz.namePickPhase === 'last') {
       wiz.namePickPhase = 'first';
     } else if (wiz.path === 'pathA' && wiz.step === 9) {
-      wiz.step = 8.5;
+      if (wiz.smartAccepted) {
+        wiz.smartAccepted = false;
+        wiz.smartConfirmOpen = true;
+        wiz.step = 6;
+      } else {
+        wiz.step = 8.5;
+      }
     } else if (wiz.path === 'pathA' && wiz.step === 8.5) {
       wiz.step = 8;
     } else if (wiz.path === 'pathA' && wiz.step === 12) {

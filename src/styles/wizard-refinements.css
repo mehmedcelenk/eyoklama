@@ -9,3 +9,15 @@
   color: #fff;
   background: #20242f;
 }
+
+.smart-col-badge,
+.smart-col-pill {
+  font-size: 0.68rem;
+  font-weight: 760;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

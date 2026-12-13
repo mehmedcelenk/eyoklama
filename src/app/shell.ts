@@ -24,7 +24,6 @@ import {
   discoverAndLoadInitialNotebooks,
   flushOfflineAttendanceQueue,
   handleClassesWizardAction,
-  handleGroupSearchInput,
   renderClassesView
 } from '../features/classes/classes-view';
 import {
@@ -105,6 +104,24 @@ export function initEventDelegation(context: FeatureContext): void {
     const a = el.dataset.action;
     const ds = el.dataset;
 
+    if (a === 'take-open-date-picker') {
+      const dtInput = document.getElementById('takeDateTimeInput') as HTMLInputElement | null;
+      if (dtInput) {
+        try {
+          if (typeof dtInput.showPicker === 'function') {
+            dtInput.showPicker();
+          } else {
+            dtInput.focus();
+            dtInput.click();
+          }
+        } catch {
+          dtInput.focus();
+          dtInput.click();
+        }
+      }
+      return;
+    }
+
     if (a === 'landing-enter' && isLandingPreviewMode()) {
       closeLandingPreview();
     } else if (a === 'open-landing-preview') {
@@ -181,8 +198,6 @@ export function initEventDelegation(context: FeatureContext): void {
     const target = event.target as HTMLElement | null;
     if (target?.id === 'takeStudentSearchInput') {
       handleTakeAttendanceSearchInput(target as HTMLInputElement, context);
-    } else if (target?.id === 'classesGroupSearchInput') {
-      handleGroupSearchInput(target as HTMLInputElement, context);
     } else if (target?.id === 'wizNotebookName') {
       const topTitle = document.getElementById('wizMiniSheetTopTitle');
       if (topTitle) {
