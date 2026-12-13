@@ -11,6 +11,7 @@ import {
   type FeatureContext,
   listNotebookPermissions,
   removeNotebookPermission,
+  requestGoogleToken,
   shareNotebookWithEmail
 } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
@@ -196,7 +197,14 @@ export function renderTeachersSubViewHtml(_fileId: string): string {
 
   return `
     <div class="stack" style="gap:16px">
-      ${sharingState.errorMsg ? `<div class="notice error" role="alert">${escapeHtml(sharingState.errorMsg)}</div>` : ''}
+      ${
+        sharingState.errorMsg
+          ? `<div class="notice error row between" role="alert" style="gap:10px">
+              <span>${escapeHtml(sharingState.errorMsg)}</span>
+              <button type="button" class="btn small" data-action="settings-refresh-permissions">Yenile</button>
+            </div>`
+          : ''
+      }
 
       ${listBodyHtml}
 
@@ -215,7 +223,18 @@ export async function handleSharingAction(
 ): Promise<boolean> {
   const state = context.getState();
   const token = state.session.accessToken;
-  const activeId = state.classes.activeNotebookId || '';
+  const activeId = sharingState.notebookId || state.classes.activeNotebookId || '';
+
+  if (action === 'settings-refresh-permissions') {
+    try {
+      const freshToken = await requestGoogleToken();
+      context.setState({ session: { accessToken: freshToken, isAuthenticated: true } });
+      await openTeachersSubView(activeId, context);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Oturum yenilenemedi.', 'err');
+    }
+    return true;
+  }
 
   if (action === 'settings-teacher-start-add') {
     sharingState.step = 'pick-role';

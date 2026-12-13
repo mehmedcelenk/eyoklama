@@ -130,7 +130,8 @@ export function renderClassesView(context: FeatureContext): void {
   const notebooks = state.notebooks || [];
   const activeNotebookId = state.activeNotebookId || notebooks[0]?.fileId || '';
   const activeNotebook = notebooks.find((n) => n.fileId === activeNotebookId);
-  const groups = state.groups || [];
+  const hiddenSet = new Set(activeNotebook?.meta?.hiddenGroupIds || []);
+  const groups = (state.groups || []).filter((g) => !hiddenSet.has(g.yoklamaId));
   const starredSet = new Set(state.starredIds || []);
 
   const takeState = getTakeAttendanceState();

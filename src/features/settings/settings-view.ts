@@ -15,12 +15,14 @@ import {
   syncUpdatedGroupsToSheets,
   trashDriveFile
 } from '../../data/index';
+import { writeNotebookMetadata } from '../../data/google/sheets-meta';
 import { type PrefGuideKey, renderPrefGuideModalHtml } from '../../shared/pref-guides';
 import { toast } from '../../shared/toast';
 import {
   renderAdvancedSubViewHtml,
   renderDeleteConfirmSubViewHtml,
   renderMainSettingsHtml,
+  renderManageGroupsSubViewHtml,
   renderNewNotebookChoiceSubViewHtml,
   renderNotebookDetailSubViewHtml,
   renderPreferencesSubViewHtml
@@ -34,7 +36,7 @@ import {
   stepBackSharingView
 } from './sharing-view';
 
-type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' | 'advanced' | 'preferences' | 'delete-confirm';
+type SettingsSubView = 'main' | 'new-notebook' | 'notebook-detail' | 'teachers' | 'advanced' | 'preferences' | 'manage-groups' | 'delete-confirm';
 
 let subView: SettingsSubView = 'main';
 let inspectedNotebookId = '';
@@ -67,6 +69,7 @@ export function getSettingsTopBarTitle(context: FeatureContext): string {
   if (subView === 'teachers') return getSharingStep() === 'list' ? 'Hocalar ve Erişim' : 'Hoca Ekle';
   if (subView === 'advanced') return 'Ayarlar';
   if (subView === 'preferences') return 'Yoklama Tercihleri';
+  if (subView === 'manage-groups') return 'Yoklamaları Yönet';
   if (subView === 'delete-confirm') return targetNb?.ownedByMe ? 'Defteri Sil' : 'Listemden Kaldır';
   return 'Profil';
 }
@@ -87,7 +90,7 @@ export function navigateSettingsBack(context: FeatureContext): boolean {
     void context.refresh();
     return true;
   }
-  if (subView === 'preferences') {
+  if (subView === 'preferences' || subView === 'manage-groups') {
     subView = 'advanced';
     void context.refresh();
     return true;
@@ -152,6 +155,8 @@ export function renderSettingsView(context: FeatureContext): void {
     const activeSort = sortDraft || targetNotebook.meta?.sortMode || 'kaynak_sira';
     const activeReq = requireCourseDraft ?? Boolean(targetNotebook.meta?.requireCourseNote);
     page.innerHTML = renderPreferencesSubViewHtml(targetNotebook, activeSort, activeReq);
+  } else if (subView === 'manage-groups' && targetNotebook && isOwner) {
+    page.innerHTML = renderManageGroupsSubViewHtml(state.classes.groups || [], targetNotebook.meta?.hiddenGroupIds || []);
   } else if (subView === 'delete-confirm' && targetNotebook) {
     page.innerHTML = renderDeleteConfirmSubViewHtml(targetNotebook, isOwner, isTrashing);
   } else {
@@ -199,30 +204,30 @@ export async function handleSettingsAction(
   if (action === 'settings-toggle-new-notebook') { newNotebookOpen = !newNotebookOpen; await context.refresh(); return true; }
   if (action === 'settings-open-new-notebook') { newNotebookOpen = true; await context.refresh(); return true; }
 
-  if (action === 'settings-open-notebook-detail' && ds.fileId) {
-    inspectedNotebookId = ds.fileId;
-    subView = 'notebook-detail';
-    await context.refresh();
-    return true;
-  }
+  if (action === 'settings-open-notebook-detail' && ds.fileId) { inspectedNotebookId = ds.fileId; subView = 'notebook-detail'; await context.refresh(); return true; }
+  if (action === 'settings-back-detail') { subView = 'notebook-detail'; await context.refresh(); return true; }
+  if (action === 'settings-back-main') { inspectedNotebookId = ''; subView = 'main'; await context.refresh(); return true; }
+  if (action === 'settings-open-teachers') { if (!activeNb?.ownedByMe) return true; subView = 'teachers'; await openTeachersSubView(activeNb.fileId, context); return true; }
+  if (action === 'settings-open-manage-groups') { if (!activeNb?.ownedByMe) return true; subView = 'manage-groups'; await context.refresh(); return true; }
 
-  if (action === 'settings-back-detail') {
-    subView = 'notebook-detail';
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'settings-back-main') {
-    inspectedNotebookId = '';
-    subView = 'main';
-    await context.refresh();
-    return true;
-  }
-
-  if (action === 'settings-open-teachers') {
-    if (!activeNb?.ownedByMe) return true;
-    subView = 'teachers';
-    await openTeachersSubView(activeNb.fileId, context);
+  if (action === 'settings-toggle-hide-group' && ds.yoklamaId && activeNb?.ownedByMe) {
+    const prev = new Set(activeNb.meta?.hiddenGroupIds || []);
+    if (ds.hide === 'true') prev.add(ds.yoklamaId); else prev.delete(ds.yoklamaId);
+    const updatedMeta: NotebookMeta = {
+      notebookName: activeNb.meta?.notebookName || activeNb.name, version: activeNb.meta?.version ?? 4,
+      sortMode: activeNb.meta?.sortMode || 'kaynak_sira', courseTags: activeNb.meta?.courseTags || [],
+      requireCourseNote: activeNb.meta?.requireCourseNote, sourceMapping: activeNb.meta?.sourceMapping,
+      excusedSchedules: activeNb.meta?.excusedSchedules, hiddenGroupIds: [...prev],
+      createdAt: activeNb.meta?.createdAt || new Date().toISOString()
+    };
+    try {
+      await writeNotebookMetadata(token, activeNb.fileId, updatedMeta);
+      const nextNotebooks = notebooks.map((n) => (n.fileId === activeNb.fileId ? { ...n, meta: updatedMeta } : n));
+      saveNotebooks(nextNotebooks);
+      context.setState({ classes: { notebooks: nextNotebooks } });
+      toast(ds.hide === 'true' ? 'Yoklama uygulamadan kaldırıldı (Sheet korundu).' : 'Yoklama geri alındı.');
+      await context.refresh();
+    } catch (err) { toast(err instanceof Error ? err.message : 'İşlem kaydedilemedi.', 'err'); }
     return true;
   }
 

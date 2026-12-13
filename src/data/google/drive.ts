@@ -181,6 +181,9 @@ export async function listNotebookPermissions(
     headers: authHeaders(accessToken)
   });
 
+  if (response.status === 401) {
+    throw new Error('Oturum süresi doldu (401). Lütfen oturumu yenileyin.');
+  }
   if (!response.ok) {
     throw new Error('Paylaşım listesi alınamadı.');
   }

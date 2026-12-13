@@ -67,6 +67,7 @@ export interface NotebookMeta {
   requireCourseNote?: boolean;
   sourceMapping?: SourceMappingConfig;
   excusedSchedules?: ExcusedSchedule[];
+  hiddenGroupIds?: string[];
   createdAt: string;
 }
 

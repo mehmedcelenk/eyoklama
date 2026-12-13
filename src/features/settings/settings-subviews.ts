@@ -4,7 +4,7 @@
  * Thin Operator & Reporting Architecture
  */
 
-import type { ConnectedNotebook, StudentSortMode } from '../../data/index';
+import type { ConnectedNotebook, NotebookGroup, StudentSortMode } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
 
 /** Renders main iOS-style Settings screen (Hesabım + Yoklama Defterlerim). */
@@ -180,6 +180,13 @@ export function renderAdvancedSubViewHtml(notebook: ConnectedNotebook): string {
           <span class="ios-list-row-title">+ Tek Öğrenci Ekle</span>
           <span class="ios-chevron" aria-hidden="true">›</span>
         </button>
+        <button type="button" class="ios-list-row" data-action="settings-open-manage-groups">
+          <div class="ios-list-row-copy">
+            <span class="ios-list-row-title">Yoklamaları Yönet</span>
+            <span class="ios-list-row-sub">Uygulamadan kaldır (Google Sheet’ten silinmez)</span>
+          </div>
+          <span class="ios-chevron" aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
   `;
@@ -227,6 +234,22 @@ export function renderPreferencesSubViewHtml(
         }
       </div>
       <button type="button" class="btn wizard-primary-cta" data-action="settings-save-meta-prefs">Tercihleri Kaydet</button>
+    </div>
+  `;
+}
+
+/** Renders "Yoklamaları Yönet" sub-screen to hide/restore groups in app without deleting Sheet tabs. */
+export function renderManageGroupsSubViewHtml(groups: NotebookGroup[], hiddenIds: string[]): string {
+  const hiddenSet = new Set(hiddenIds);
+  const visible = groups.filter((g) => !hiddenSet.has(g.yoklamaId));
+  const hidden = groups.filter((g) => hiddenSet.has(g.yoklamaId));
+  const row = (g: NotebookGroup, hide: boolean) =>
+    `<div class="ios-settings-row" style="gap:8px"><span class="ios-settings-title ${hide ? '' : 'muted'}">${escapeHtml(g.name)}</span><button type="button" class="btn ${hide ? 'danger' : 'secondary'} small" data-action="settings-toggle-hide-group" data-yoklama-id="${escapeHtml(g.yoklamaId)}" data-hide="${hide}">${hide ? 'Kaldır' : 'Geri Al'}</button></div>`;
+  return `
+    <div class="stack" style="gap:16px">
+      <p class="muted tiny" style="margin:0">Buradan kaldırdığın yoklamalar yalnızca uygulamadan gizlenir; Google Sheet sekmesi silinmez.</p>
+      <div class="ios-settings-group">${visible.length ? visible.map((g) => row(g, true)).join('') : '<div class="ios-settings-row"><span class="muted tiny">Aktif yoklama yok.</span></div>'}</div>
+      ${hidden.length ? `<div class="stack" style="gap:6px"><span class="ios-section-label">Gizlenen Yoklamalar</span><div class="ios-settings-group">${hidden.map((g) => row(g, false)).join('')}</div></div>` : ''}
     </div>
   `;
 }
