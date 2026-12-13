@@ -277,3 +277,38 @@
   margin-left: auto; height: 34px; padding: 0 14px; border-radius: 10px; border: 0;
   background: #f3f3f3; color: #090909; font-size: 0.78rem; font-weight: 780; cursor: pointer;
 }
+
+/* Excused Multi-Select & iOS Wheel Roller */
+.excused-row-selected { background: rgba(255, 255, 255, 0.06); }
+.excused-check {
+  width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line2);
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 800; flex: 0 0 22px;
+}
+.excused-check.checked { background: #f3f3f3; border-color: #f3f3f3; color: #090909; }
+
+.ios-wheel-wrap {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 14px 12px; border-radius: 16px; border: 1px solid var(--line); background: #0d0d10;
+}
+.ios-wheel-step {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 1.25rem; font-weight: 600;
+  display: grid; place-items: center; cursor: pointer;
+}
+.ios-wheel-step:disabled { opacity: 0.25; cursor: not-allowed; }
+.ios-wheel-drum {
+  position: relative; display: grid; justify-items: center; gap: 2px; min-width: 132px; padding: 4px 0;
+}
+.ios-wheel-band {
+  position: absolute; left: 0; right: 0; top: 50%; height: 40px; transform: translateY(-50%);
+  border-radius: 11px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.ios-wheel-item {
+  position: relative; z-index: 1; height: 32px; min-width: 96px; border: 0; background: transparent;
+  color: var(--text); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+}
+.ios-wheel-item.active { height: 40px; font-size: 1.35rem; font-weight: 800; }
+.ios-wheel-item.active span { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.ios-wheel-item.near { font-size: 1rem; opacity: 0.45; cursor: pointer; }
+.ios-wheel-item.far { height: 24px; font-size: 0.82rem; opacity: 0.2; cursor: pointer; }

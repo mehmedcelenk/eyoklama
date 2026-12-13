@@ -110,7 +110,14 @@ export function buildAttendanceColumnRules(
     },
     makeColorRule('+', { red: 0.85, green: 0.96, blue: 0.88 }, { red: 0.08, green: 0.45, blue: 0.18 }, 0),
     makeColorRule('-', { red: 0.99, green: 0.88, blue: 0.88 }, { red: 0.65, green: 0.11, blue: 0.11 }, 1),
-    makeColorRule('i', { red: 1.0, green: 0.94, blue: 0.82 }, { red: 0.62, green: 0.36, blue: 0.04 }, 2)
+    makeColorRule('i', { red: 1.0, green: 0.94, blue: 0.82 }, { red: 0.62, green: 0.36, blue: 0.04 }, 2),
+    {
+      repeatCell: {
+        range: targetRange,
+        cell: { userEnteredFormat: { numberFormat: { type: 'TEXT' } } },
+        fields: 'userEnteredFormat.numberFormat'
+      }
+    }
   ];
 }
 

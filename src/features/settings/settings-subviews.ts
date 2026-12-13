@@ -47,7 +47,7 @@ export function renderMainSettingsHtml(
           </button>
           <div class="row" style="gap:2px;flex-wrap:nowrap;flex-shrink:0">
             <a href="${sheetUrl}" target="_blank" rel="noopener noreferrer" class="top-icon-btn" title="Google Sheet’te Aç" aria-label="Google Sheet’te Aç">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="stroke:none;fill:none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="#0F9D58"/><path d="M14 2v6h6l-6-6z" fill="#87CEAC"/><path d="M7.5 11.5h9v1.4h-9zm0 2.6h9v1.4h-9zm0 2.6h9v1.4h-9zM10.8 11.5h1.4v6.6h-1.4z" fill="#fff"/></svg>
             </a>
             ${isOwner ? `
             <button type="button" class="top-icon-btn" data-action="open-add-attendance-to-notebook" data-file-id="${fid}" title="Yeni Yoklama Ekle" aria-label="Yeni Yoklama Ekle">
