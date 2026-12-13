@@ -9,10 +9,11 @@ import { dayKey } from '../../shared/date';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 import { downloadAttendanceCsv } from './export-formats';
+import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
 import { renderAbsencesSummaryHtml } from './history-absences-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
-export type HistoryFlowStep = 'home' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
+export type HistoryFlowStep = 'home' | 'excused' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
 
 export interface HistoryFilterState {
   datePreset: ExportDatePreset;
@@ -30,9 +31,11 @@ export function getHistoryFlowStep(): HistoryFlowStep { return flowStep; }
 export function resetHistoryFilterState(): void {
   filterState = { datePreset: 'all', customStart: '', customEnd: '', selectedGroupId: 'all' };
   flowStep = 'home';
+  resetExcusedFlow();
 }
 
 export function getHistoryTopBarTitle(): string {
+  if (flowStep === 'excused') return 'İzinli Ver';
   if (flowStep === 'report-period') return 'Dönem Seç';
   if (flowStep === 'report-class') return 'Sınıf Seç';
   if (flowStep === 'report-format') return 'Çıktı Türü';
@@ -44,6 +47,10 @@ export function getHistoryTopBarTitle(): string {
 
 export function navigateHistoryBack(context: FeatureContext): boolean {
   if (flowStep === 'home') return false;
+  if (flowStep === 'excused' && stepBackExcusedFlow()) {
+    void context.refresh();
+    return true;
+  }
   const lists = context.getState().classes.lists || [];
   if (flowStep === 'report-format') flowStep = lists.length > 1 ? 'report-class' : 'report-period';
   else if (flowStep === 'report-class') flowStep = 'report-period';
@@ -88,50 +95,27 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
   const totalRecords = state.history.records.length;
 
   if (flowStep === 'home') {
+    const row = (step: string, title: string, sub: string, act = 'history-flow-go') => `
+      <button type="button" class="ios-option-card" data-action="${act}" ${step ? `data-step="${step}"` : ''}>
+        <div class="ios-option-copy"><strong class="ios-option-title">${title}</strong><span class="ios-option-sub">${sub}</span></div>
+        <span class="ios-chevron" aria-hidden="true">›</span>
+      </button>`;
     return `
       <div class="stack wizard-focus-stage" style="gap:14px">
         <h2 class="wizard-hero-question" style="margin:0">Ne yapmak istiyorsun?</h2>
         <div class="ios-option-list" style="gap:10px">
-          <button type="button" class="ios-option-card" data-action="history-copy-today-absent">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Bugün Gelmeyenler</strong>
-              <span class="ios-option-sub">Bugünün devamsızlarını tek tıkla WhatsApp için kopyala</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="report-period">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Rapor / Çıktı Al</strong>
-              <span class="ios-option-sub">PDF, Excel veya WhatsApp özeti hazırla</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="absences">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Devamsızlık Özeti</strong>
-              <span class="ios-option-sub">En çok gelmeyen öğrencileri tek listede gör</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="blank-class">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Boş Yedek Liste</strong>
-              <span class="ios-option-sub">Kağıtta elle yoklama almak için boş PDF indir</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-option-card" data-action="history-flow-go" data-step="past">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Geçmiş Yoklamalar</strong>
-              <span class="ios-option-sub">${totalRecords ? `${totalRecords} kayıtlı yoklamayı incele veya paylaş` : 'Alınan yoklamaları görüntüle'}</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
+          ${row('excused', 'İzinli Ver', 'Bugün veya gelecek günler için öğrenciyi izinli işaretle')}
+          ${row('', 'Bugün Gelmeyenler', 'Bugünün devamsızlarını tek tıkla WhatsApp için kopyala', 'history-copy-today-absent')}
+          ${row('report-period', 'Rapor / Çıktı Al', 'PDF, Excel veya WhatsApp özeti hazırla')}
+          ${row('absences', 'Devamsızlık Özeti', 'En çok gelmeyen öğrencileri tek listede gör')}
+          ${row('blank-class', 'Boş Yedek Liste', 'Kağıtta elle yoklama almak için boş PDF indir')}
+          ${row('past', 'Geçmiş Yoklamalar', totalRecords ? `${totalRecords} kayıtlı yoklamayı incele veya paylaş` : 'Alınan yoklamaları görüntüle')}
         </div>
       </div>
     `;
   }
 
+  if (flowStep === 'excused') return renderExcusedFlowHtml(context);
   if (flowStep === 'absences') return renderAbsencesSummaryHtml(state.history.records);
 
   if (flowStep === 'report-period') {
@@ -244,6 +228,8 @@ export async function handleHistoryFilterAction(
   context: FeatureContext
 ): Promise<boolean> {
   const lists = context.getState().classes.lists || [];
+
+  if (await handleExcusedFlowAction(action, ds, context, () => { flowStep = 'home'; })) return true;
 
   if (action === 'history-copy-today-absent') {
     const todayRecs = filterHistoryRecords(context.getState().history.records, {

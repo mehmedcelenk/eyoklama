@@ -26,6 +26,7 @@ import {
   handleClassesWizardAction,
   renderClassesView
 } from '../features/classes/classes-view';
+import { handleExcusedSearchInput } from '../features/history/excused-flow-view';
 import {
   renderHistoryView,
   loadHistoryGroup,
@@ -180,6 +181,8 @@ export function initEventDelegation(context: FeatureContext): void {
     const target = event.target as HTMLElement | null;
     if (target?.id === 'takeStudentSearchInput') {
       handleTakeAttendanceSearchInput(target as HTMLInputElement, context);
+    } else if (target?.id === 'excusedStudentSearchInput') {
+      handleExcusedSearchInput(target as HTMLInputElement, context);
     } else if (target?.id === 'wizNotebookName') {
       const topTitle = document.getElementById('wizMiniSheetTopTitle');
       if (topTitle) {

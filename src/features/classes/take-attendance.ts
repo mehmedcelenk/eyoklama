@@ -11,6 +11,7 @@ import {
   type AttendanceSymbol,
   type FeatureContext,
   type NotebookGroup,
+  type NotebookMeta,
   type PendingAttendancePayload,
   appendAttendanceSessionColumn,
   dequeueOfflineAttendance,
@@ -21,6 +22,7 @@ import {
   recordSaveTimestamp,
   requestGoogleToken
 } from '../../data/index';
+import { isStudentExcusedOnDate } from '../../data/models/excused';
 import { toast } from '../../shared/toast';
 import { formatSessionHeaderTitle } from './matrix-history-bridge';
 import { syncNotebookGroupsIntoStore } from './notebook-connect';
@@ -72,22 +74,10 @@ function createInitialTakeState(): TakeAttendanceSessionState {
 
 let takeState: TakeAttendanceSessionState = createInitialTakeState();
 
-export function getTakeAttendanceState(): TakeAttendanceSessionState {
-  return takeState;
-}
-
-export function resetTakeAttendanceState(): void {
-  takeState = createInitialTakeState();
-}
-
-/**
- * Pure tap cycle state machine:
- * `-` (Yok) -> `+` (Var) -> `i` (İzinli) -> `-` (Yok)
- */
+export function getTakeAttendanceState(): TakeAttendanceSessionState { return takeState; }
+export function resetTakeAttendanceState(): void { takeState = createInitialTakeState(); }
 export function nextAttendanceTapSymbol(current: AttendanceSymbol = '-'): AttendanceSymbol {
-  if (current === '-') return '+';
-  if (current === '+') return 'i';
-  return '-';
+  return current === '-' ? '+' : current === '+' ? 'i' : '-';
 }
 
 /**
@@ -108,12 +98,14 @@ export function isWithinDuplicateSaveWindow(
  */
 export function openTakeAttendanceForGroup(
   group: NotebookGroup,
-  now = new Date()
+  now = new Date(),
+  meta?: NotebookMeta
 ): void {
+  const dateTimeLocal = formatNowForDateTimeLocal(now);
   const marks: Record<string, AttendanceSymbol> = {};
   for (const stu of group.students) {
     if (stu.status === 'aktif') {
-      marks[stu.studentNo] = '-';
+      marks[stu.studentNo] = isStudentExcusedOnDate(meta, stu.studentNo, group.yoklamaId, dateTimeLocal) ? 'i' : '-';
     }
   }
   takeState = {
@@ -121,7 +113,7 @@ export function openTakeAttendanceForGroup(
     yoklamaId: group.yoklamaId,
     marksByStudentNo: marks,
     searchQuery: '',
-    dateTimeLocal: formatNowForDateTimeLocal(now),
+    dateTimeLocal,
     courseName: '',
     showDatePicker: false,
     showCourseInput: false,

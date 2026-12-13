@@ -52,6 +52,13 @@ export interface SourceMappingConfig {
   primaryHeaders?: PrimaryHeaderBinding[];
 }
 
+export interface ExcusedSchedule {
+  studentNo: string;
+  fullName: string;
+  groupId: string;
+  dates: string[]; // YYYY-MM-DD
+}
+
 export interface NotebookMeta {
   notebookName: string;
   version: number;
@@ -59,6 +66,7 @@ export interface NotebookMeta {
   courseTags: string[];
   requireCourseNote?: boolean;
   sourceMapping?: SourceMappingConfig;
+  excusedSchedules?: ExcusedSchedule[];
   createdAt: string;
 }
 

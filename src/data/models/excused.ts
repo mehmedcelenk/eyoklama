@@ -1,0 +1,67 @@
+/**
+ * Pure Excused Schedule Helpers (`İzinli Ver`)
+ * Manages future/today excused dates (`YYYY-MM-DD`) stored in `_eYoklamaMeta`.
+ */
+
+import type { ExcusedSchedule, NotebookMeta } from './types';
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function toLocalDateStr(d = new Date()): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+export function addDaysLocal(offsetDays: number, base = new Date()): string {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
+  return toLocalDateStr(d);
+}
+
+export function pruneExpiredExcusedSchedules(
+  schedules: ExcusedSchedule[] | undefined,
+  todayStr = toLocalDateStr()
+): ExcusedSchedule[] {
+  if (!schedules?.length) return [];
+  const out: ExcusedSchedule[] = [];
+  for (const item of schedules) {
+    const validDates = [...new Set(item.dates.filter((dt) => dt >= todayStr))].sort();
+    if (validDates.length > 0) {
+      out.push({ ...item, dates: validDates });
+    }
+  }
+  return out;
+}
+
+export function upsertExcusedSchedule(
+  existing: ExcusedSchedule[] | undefined,
+  entry: ExcusedSchedule,
+  todayStr = toLocalDateStr()
+): ExcusedSchedule[] {
+  const cleaned = pruneExpiredExcusedSchedules(existing, todayStr);
+  const newDates = entry.dates.filter((dt) => dt >= todayStr);
+  if (!newDates.length) return cleaned;
+
+  const idx = cleaned.findIndex(
+    (s) => s.studentNo === entry.studentNo && s.groupId === entry.groupId
+  );
+  if (idx >= 0) {
+    const merged = [...new Set([...cleaned[idx]!.dates, ...newDates])].sort();
+    cleaned[idx] = { ...cleaned[idx]!, fullName: entry.fullName, dates: merged };
+    return cleaned;
+  }
+  return [...cleaned, { ...entry, dates: [...new Set(newDates)].sort() }];
+}
+
+export function isStudentExcusedOnDate(
+  meta: NotebookMeta | undefined,
+  studentNo: string,
+  groupId: string,
+  dateTimeOrDateStr: string
+): boolean {
+  if (!meta?.excusedSchedules?.length || !dateTimeOrDateStr) return false;
+  const dateOnly = dateTimeOrDateStr.slice(0, 10);
+  return meta.excusedSchedules.some(
+    (s) => s.studentNo === studentNo && s.groupId === groupId && s.dates.includes(dateOnly)
+  );
+}

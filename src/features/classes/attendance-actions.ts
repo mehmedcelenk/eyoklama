@@ -53,12 +53,12 @@ export async function handleTakeAndRosterAction(
   context: FeatureContext
 ): Promise<boolean> {
   if (action === 'open-take-attendance' && ds.yoklamaId) {
-    const grp = (context.getState().classes.groups || []).find(
-      (g) => g.yoklamaId === ds.yoklamaId
-    );
+    const st = context.getState().classes;
+    const grp = (st.groups || []).find((g) => g.yoklamaId === ds.yoklamaId);
+    const activeNb = (st.notebooks || []).find((n) => n.fileId === (st.activeNotebookId || st.notebooks?.[0]?.fileId));
     if (grp) {
       resetTakeToolbarUiState();
-      openTakeAttendanceForGroup(grp);
+      openTakeAttendanceForGroup(grp, new Date(), activeNb?.meta);
       acquireWakeLock();
       context.navigate('classes');
       await context.refresh();
