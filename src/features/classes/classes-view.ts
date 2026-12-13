@@ -147,8 +147,14 @@ export function renderClassesView(context: FeatureContext): void {
   }
 
   if (state.isLoading) {
-    page.innerHTML =
-      '<div class="card stack"><p>Yoklamalar hazırlanıyor...</p><progress aria-label="Yükleniyor"></progress></div>';
+    page.innerHTML = `
+      <div class="stack" style="gap:10px" role="status" aria-busy="true" aria-label="Yoklamalar yükleniyor">
+        <div class="skeleton-card"><div class="skeleton-line title"></div><div class="skeleton-line sub"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line title" style="width:52%"></div><div class="skeleton-line sub"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line title" style="width:38%"></div><div class="skeleton-line sub"></div></div>
+        <div class="skeleton-card"><div class="skeleton-line title" style="width:45%"></div><div class="skeleton-line sub"></div></div>
+      </div>
+    `;
     return;
   }
 
@@ -181,8 +187,6 @@ export function renderClassesView(context: FeatureContext): void {
   const starredGroups = groups.filter((g) => starredSet.has(g.yoklamaId));
   const otherGroups = groups.filter((g) => !starredSet.has(g.yoklamaId));
 
-  const cleanTitle = (activeNotebook?.name || 'Yoklamalar').replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
-
   const notebookHeaderHtml =
     notebooks.length > 1
       ? `
@@ -200,7 +204,7 @@ export function renderClassesView(context: FeatureContext): void {
           .join('')}
       </select>
     `
-      : `<h2 style="margin:0;font-size:1.25rem;letter-spacing:-0.025em">${escapeHtml(cleanTitle)}</h2>`;
+      : '';
 
   const starredHtml = starredGroups.length
     ? `

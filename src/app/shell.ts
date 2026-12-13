@@ -104,24 +104,6 @@ export function initEventDelegation(context: FeatureContext): void {
     const a = el.dataset.action;
     const ds = el.dataset;
 
-    if (a === 'take-open-date-picker') {
-      const dtInput = document.getElementById('takeDateTimeInput') as HTMLInputElement | null;
-      if (dtInput) {
-        try {
-          if (typeof dtInput.showPicker === 'function') {
-            dtInput.showPicker();
-          } else {
-            dtInput.focus();
-            dtInput.click();
-          }
-        } catch {
-          dtInput.focus();
-          dtInput.click();
-        }
-      }
-      return;
-    }
-
     if (a === 'landing-enter' && isLandingPreviewMode()) {
       closeLandingPreview();
     } else if (a === 'open-landing-preview') {

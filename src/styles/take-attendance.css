@@ -231,3 +231,49 @@
 
 .post-save-bar { gap: 8px; min-width: 0; }
 .post-save-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Modern Dark-Mode Custom Date & Time Picker */
+.dtp-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: #111114;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+.dtp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dtp-quick, .dtp-nav { display: inline-flex; align-items: center; gap: 6px; }
+.dtp-chip {
+  height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 0.74rem; font-weight: 680; cursor: pointer;
+}
+.dtp-chip:active { transform: scale(0.95); }
+.dtp-nav-btn {
+  width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 1rem; display: grid; place-items: center; cursor: pointer;
+}
+.dtp-month-label { font-size: 0.82rem; font-weight: 740; min-width: 108px; text-align: center; }
+.dtp-weekdays, .dtp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+.dtp-weekdays span { font-size: 0.68rem; font-weight: 700; color: var(--muted); padding: 2px 0; }
+.dtp-day {
+  height: 34px; border-radius: 9px; border: 1px solid transparent; background: transparent;
+  color: var(--text); font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.dtp-day.today { border-color: rgba(255, 255, 255, 0.25); }
+.dtp-day.selected { background: #f3f3f3; color: #090909; font-weight: 800; }
+.dtp-time-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px solid var(--line);
+}
+.dtp-time-group { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.dtp-step-btn {
+  width: 28px; height: 28px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.06);
+  color: var(--text); font-size: 0.95rem; font-weight: 700; cursor: pointer; display: grid; place-items: center;
+}
+.dtp-time-val { min-width: 28px; text-align: center; font-size: 0.86rem; font-weight: 780; font-variant-numeric: tabular-nums; }
+.dtp-colon { font-weight: 800; color: var(--muted); }
+.dtp-done-btn {
+  margin-left: auto; height: 34px; padding: 0 14px; border-radius: 10px; border: 0;
+  background: #f3f3f3; color: #090909; font-size: 0.78rem; font-weight: 780; cursor: pointer;
+}

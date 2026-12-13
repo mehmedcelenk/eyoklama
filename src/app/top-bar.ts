@@ -47,7 +47,13 @@ function resolveTopBarModel(context: FeatureContext): {
       const grp = (state.classes.groups || []).find((g) => g.yoklamaId === take.yoklamaId);
       return { isHome: false, title: grp?.name || 'Yoklama Al', backLabel: 'Sınıflara Dön' };
     }
-    return { isHome: true, title: 'eyoklama', backLabel: 'Ana Sayfa' };
+    const notebooks = state.classes.notebooks || [];
+    const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
+    const activeNb = notebooks.find((n) => n.fileId === activeId);
+    const homeTitle = activeNb
+      ? activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR')
+      : 'eyoklama';
+    return { isHome: true, title: homeTitle, backLabel: 'Ana Sayfa' };
   }
 
   if (tab === 'settings') {

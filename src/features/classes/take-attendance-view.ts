@@ -15,6 +15,7 @@ import { getOfflineAttendanceQueue } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
 import { formatSessionHeaderTitle } from './matrix-history-bridge';
 import type { TakeAttendanceSessionState } from './take-attendance';
+import { renderCustomDatePickerHtml } from './take-date-picker';
 import { sortNotebookStudents } from './wizard-model';
 
 export interface TakeToolbarUiState {
@@ -246,18 +247,9 @@ export function renderTakeAttendanceViewHtml(params: {
   const readableTime = formatSessionHeaderTitle(takeState.dateTimeLocal || new Date());
   const dateRowHtml = `
     <div class="take-date-row ${toolbarUi.dateConfirmed ? 'is-confirmed' : ''}">
-      <button type="button" class="take-date-trigger" data-action="take-open-date-picker" title="Tarih ve saati değiştir" aria-label="Tarih ve saati değiştir: ${escapeHtml(readableTime)}">
+      <button type="button" class="take-date-trigger" data-action="take-open-date-picker" aria-expanded="${takeState.showDatePicker}" title="Tarih ve saati değiştir" aria-label="Tarih ve saati değiştir: ${escapeHtml(readableTime)}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span>${escapeHtml(readableTime)}</span>
-        <input
-          type="datetime-local"
-          id="takeDateTimeInput"
-          class="take-date-native-overlay"
-          data-action="take-date-change"
-          value="${escapeHtml(takeState.dateTimeLocal)}"
-          aria-label="Yoklama tarihi ve saati"
-          tabindex="-1"
-        />
       </button>
       <button
         type="button"
@@ -269,6 +261,7 @@ export function renderTakeAttendanceViewHtml(params: {
         ${toolbarUi.dateConfirmed ? '✓ Onaylı' : '✓ Onayla'}
       </button>
     </div>
+    ${renderCustomDatePickerHtml(takeState)}
   `;
 
   return `

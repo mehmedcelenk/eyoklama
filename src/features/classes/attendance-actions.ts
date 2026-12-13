@@ -12,6 +12,7 @@ import {
   updateOfflineAppBadge
 } from '../../shared/web-apis';
 import { getTakeToolbarUiState, isTakeDateNotToday, resetTakeToolbarUiState } from './take-attendance-view';
+import { handleTakeDatePickerAction } from './take-date-picker';
 import {
   addOneTimeStudentDirectly,
   applySelectedRosterDiff,
@@ -94,22 +95,14 @@ export async function handleTakeAndRosterAction(
     const ui = getTakeToolbarUiState();
     ui.dateConfirmed = !ui.dateConfirmed;
     ui.confirmSavePending = false;
+    getTakeAttendanceState().showDatePicker = false;
     triggerHaptic('tap');
     await context.refresh();
     return true;
   }
 
-  if (action === 'take-date-change') {
-    const dtInput = el as HTMLInputElement;
-    if (dtInput.value) getTakeAttendanceState().dateTimeLocal = dtInput.value;
-    const ui = getTakeToolbarUiState();
-    ui.dateConfirmed = false;
-    ui.confirmSavePending = false;
-    ui.showMoreMenu = false;
-    ui.showAllSubmenu = false;
-    await context.refresh();
-    return true;
-  }
+  const resetDateConfirm = () => { const ui = getTakeToolbarUiState(); ui.dateConfirmed = false; ui.confirmSavePending = false; };
+  if (await handleTakeDatePickerAction(action, ds, getTakeAttendanceState(), resetDateConfirm, context)) return true;
 
   if (action === 'take-close-search') {
     const take = getTakeAttendanceState();

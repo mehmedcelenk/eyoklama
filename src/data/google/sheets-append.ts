@@ -84,7 +84,7 @@ export async function appendAttendanceSessionColumn(
 
   const range = `'${escapeSheetTabForFormula(group.name)}'!${colLetter}1:${colLetter}${columnValues.length}`;
   const writeUrl = new URL(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`);
-  writeUrl.searchParams.set('valueInputOption', 'USER_ENTERED');
+  writeUrl.searchParams.set('valueInputOption', 'RAW');
 
   const writeResp = await fetch(writeUrl.toString(), {
     method: 'PUT',
