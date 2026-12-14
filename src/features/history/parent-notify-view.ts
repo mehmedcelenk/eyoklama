@@ -167,8 +167,8 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
     return `
       <div class="stack wizard-focus-stage" style="gap:12px">
         <h2 class="wizard-hero-question" style="margin:0">Hangi öğrencinin velisi?</h2>
-        <input type="search" id="parentNotifySearchInput" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
-        <div class="ios-settings-group" style="max-height:50vh;overflow-y:auto">
+        <input type="search" id="parentNotifySearchInput" class="clean-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
+        <div class="ios-settings-group hide-scrollbar" style="max-height:50vh;overflow-y:auto">
           ${visible.length
             ? visible.map((it) => `
               <button type="button" class="ios-list-row" data-action="parent-pick-student" data-student-no="${escapeHtml(it.studentNo)}" data-full-name="${escapeHtml(it.fullName)}" data-group-id="${escapeHtml(it.groupId)}" data-group-name="${escapeHtml(it.groupName)}">

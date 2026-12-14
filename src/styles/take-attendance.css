@@ -312,3 +312,13 @@
 .ios-wheel-item.active span { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
 .ios-wheel-item.near { font-size: 1rem; opacity: 0.45; cursor: pointer; }
 .ios-wheel-item.far { height: 24px; font-size: 0.82rem; opacity: 0.2; cursor: pointer; }
+
+.clean-search-input {
+  width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--line2); background: #111114; color: var(--text);
+  font-size: 16px; outline: none; appearance: none; -webkit-appearance: none;
+}
+.clean-search-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+.clean-search-input::placeholder { color: var(--muted); }
+.hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }

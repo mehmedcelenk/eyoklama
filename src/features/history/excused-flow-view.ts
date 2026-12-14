@@ -126,8 +126,8 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
           <h2 class="wizard-hero-question" style="margin:0">Kimler izinli?</h2>
           <p class="muted tiny" style="margin:0">Bir veya birden fazla öğrenci seçebilirsin.</p>
         </div>
-        <input type="search" id="excusedStudentSearchInput" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
-        <div class="ios-settings-group" style="max-height:46vh;overflow-y:auto">
+        <input type="search" id="excusedStudentSearchInput" class="clean-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
+        <div class="ios-settings-group hide-scrollbar" style="max-height:46vh;overflow-y:auto">
           ${visible.length
             ? visible.map((it) => {
               const key = `${it.groupId}::${it.studentNo}`;
