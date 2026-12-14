@@ -57,6 +57,13 @@
 }
 .landing-bullets li { display: flex; align-items: center; gap: 8px; }
 .landing-bullets li::before { content: "✓"; color: #6ee78f; font-weight: 800; font-size: 0.85rem; }
+
+.tech-trust-row {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; color: var(--muted); font-size: 0.78rem; font-weight: 600; opacity: 0.78;
+}
+.tech-trust-item { display: inline-flex; align-items: center; gap: 6px; }
+.tech-trust-dot { opacity: 0.4; }
 .landing-hero h1 {
   font-size: clamp(1.85rem, 7.6vw, 2.3rem);
   line-height: 1.08;
