@@ -1,0 +1,8 @@
+name = "eyoklama-wp-notify"
+main = "index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+WHATSAPP_TEMPLATE_NAME = "eyoklama_devamsizlik"
+WHATSAPP_TEMPLATE_LANG = "tr"
+ALLOWED_ORIGIN = "*"
