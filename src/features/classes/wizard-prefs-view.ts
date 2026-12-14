@@ -16,28 +16,17 @@ export function renderPathAPrefStepHtml(state: SetupWizardState): string {
       <div class="stack wizard-focus-stage">
         ${renderPrefGuideVisualHtml('source-sync')}
         <div class="stack" style="gap:6px">
-          <h2 id="wizTitle" class="wizard-hero-question">Kaynak tablonla bu bağlantı açık kalsın mı?</h2>
-          <p class="muted tiny" style="margin:0;line-height:1.5">
-            Bağlı kalırsa değişiklikleri inceleyip onaylayabilirsin; bunun için öğrenci numarası gerekir. Seçtiğin son satırın altındaki yeni öğrenciler, başka listelerle karışma riski nedeniyle otomatik eklenmez; sınır güvenle belirlenemiyor.
+          <h2 id="wizTitle" class="wizard-hero-question">Kaynak tablodaki değişiklikler takip edilsin mi?</h2>
+          <p class="muted tiny" style="margin:0;line-height:1.45">
+            Açık kalırsa yeni veya değişen öğrencileri tek tıkla güncelleyebilirsin.
           </p>
-          ${!state.hasHeaderRow ? '<p class="muted tiny">Başlık seçilmediği için sütunların yer değiştirmesi algılanamayabilir. Kaynak tablodaki sütun sırasını koru.</p>' : ''}
         </div>
         <div class="stack" style="gap:10px">
-          <button
-            type="button"
-            class="btn wizard-primary-cta"
-            data-action="wizard-pick-source-link"
-            data-val="true"
-          >
-            Evet, Bağlı Kalsın (Önerilen)
+          <button type="button" class="btn wizard-primary-cta" data-action="wizard-pick-source-link" data-val="true">
+            Evet, Takip Et
           </button>
-          <button
-            type="button"
-            class="btn secondary wizard-primary-cta"
-            data-action="wizard-pick-source-link"
-            data-val="false"
-          >
-            Hayır, Tek Seferlik Olsun
+          <button type="button" class="btn secondary wizard-primary-cta" data-action="wizard-pick-source-link" data-val="false">
+            Hayır, Tek Seferlik
           </button>
         </div>
       </div>

@@ -45,7 +45,9 @@ export async function handlePathAStepActions(
       return true;
     }
     wiz.includeBottomRows = false;
-    wiz.step = 12;
+    wiz.importLegacyHistory = false;
+    wiz.legacyHistoryCols.clear();
+    wiz.step = 14;
     await context.refresh();
     return true;
   }
@@ -127,10 +129,19 @@ export async function handlePathAStepActions(
     return true;
   }
 
+  const nextStepAfterColumns = (): number => {
+    if (wiz.appendToNotebookId || wiz.studentNoCol < 0) {
+      wiz.keepSourceLink = false;
+      wiz.includeBottomRows = false;
+      return 14;
+    }
+    return 10;
+  };
+
   if (action === 'wizard-smart-accept') {
     wiz.smartConfirmOpen = false;
     wiz.smartAccepted = true;
-    wiz.step = 9;
+    wiz.step = nextStepAfterColumns();
     await context.refresh();
     return true;
   }
@@ -182,14 +193,14 @@ export async function handlePathAStepActions(
 
   if (action === 'wizard-pick-label-col' && ds.col !== undefined) {
     wiz.labelCol = Number.parseInt(ds.col, 10);
-    wiz.step = 9;
+    wiz.step = nextStepAfterColumns();
     await context.refresh();
     return true;
   }
 
   if (action === 'wizard-skip-label-col') {
     wiz.labelCol = -1;
-    wiz.step = 9;
+    wiz.step = nextStepAfterColumns();
     await context.refresh();
     return true;
   }

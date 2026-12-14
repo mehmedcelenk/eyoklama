@@ -516,10 +516,9 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
 
     wiz.step = 10;
     const step10 = renderSetupWizardHtml(wiz);
-    expect(step10).toContain('Kaynak tablonla bu bağlantı açık kalsın mı?');
-    expect(step10).toContain('sınır güvenle belirlenemiyor');
-    expect(step10).toContain('Evet, Bağlı Kalsın (Önerilen)');
-    expect(step10).toContain('Hayır, Tek Seferlik Olsun');
+    expect(step10).toContain('Kaynak tablodaki değişiklikler takip edilsin mi?');
+    expect(step10).toContain('Evet, Takip Et');
+    expect(step10).toContain('Hayır, Tek Seferlik');
     expect(step10).not.toMatch(/\bon[a-z]+=/i);
 
     wiz.step = 12;
@@ -674,22 +673,22 @@ describe('Onboarding Cards & Setup Wizard Views (wizard-view.ts)', () => {
     await handleWizardGridAction('wizard-pick-col-header', { col: '1' }, wiz, noopSync, mockContext);
     expect(wiz.selectedRows.size).toBe(0);
 
-    // Smart Step 11 skip when Tek Seferlik OR usedSelectAll
+    // Smart Step 11 & 12 skip -> straight to Step 14
     wiz.step = 10;
     wiz.usedSelectAll = false;
     await handlePathAStepActions('wizard-pick-source-link', { val: 'false' }, document.createElement('button'), wiz, noopSync, mockContext);
-    expect(wiz.step).toBe(12);
+    expect(wiz.step).toBe(14);
 
     wiz.step = 10;
     wiz.usedSelectAll = true;
     wiz.studentNoCol = 0;
     await handlePathAStepActions('wizard-pick-source-link', { val: 'true' }, document.createElement('button'), wiz, noopSync, mockContext);
-    expect(wiz.step).toBe(12);
+    expect(wiz.step).toBe(14);
 
     wiz.step = 10;
     wiz.usedSelectAll = false;
     await handlePathAStepActions('wizard-pick-source-link', { val: 'true' }, document.createElement('button'), wiz, noopSync, mockContext);
-    expect(wiz.step).toBe(12);
+    expect(wiz.step).toBe(14);
     expect(wiz.includeBottomRows).toBe(false);
   });
 

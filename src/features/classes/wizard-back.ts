@@ -6,7 +6,7 @@ export function moveWizardBack(wiz: SetupWizardState): void {
       goBackExtraSource(wiz);
     } else if (wiz.path === 'pathA' && wiz.step === 7 && wiz.nameMode === 'split' && wiz.namePickPhase === 'last') {
       wiz.namePickPhase = 'first';
-    } else if (wiz.path === 'pathA' && wiz.step === 9) {
+    } else if (wiz.path === 'pathA' && (wiz.step === 9 || wiz.step === 10)) {
       if (wiz.smartAccepted) {
         wiz.smartAccepted = false;
         wiz.smartConfirmOpen = true;
@@ -19,7 +19,15 @@ export function moveWizardBack(wiz: SetupWizardState): void {
     } else if (wiz.path === 'pathA' && wiz.step === 12) {
       wiz.step = 10;
     } else if (wiz.path === 'pathA' && wiz.step === 14) {
-      wiz.step = 12;
+      if (!wiz.appendToNotebookId && wiz.studentNoCol >= 0) {
+        wiz.step = 10;
+      } else if (wiz.smartAccepted) {
+        wiz.smartAccepted = false;
+        wiz.smartConfirmOpen = true;
+        wiz.step = 6;
+      } else {
+        wiz.step = 8.5;
+      }
     } else if (wiz.path === 'pathA' && wiz.step === 4 && wiz.stagedBlocks.length > 0) {
       wiz.step = 2;
     } else if (wiz.path === 'pathA' && wiz.step === 5 && wiz.stagedBlocks.length > 0 && wiz.sourceTabs.length <= 1) {
