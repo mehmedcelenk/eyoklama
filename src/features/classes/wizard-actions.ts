@@ -61,7 +61,13 @@ export async function handleClassesWizardAction(
     nextWiz.isOpen = true;
     nextWiz.appendToNotebookId = activeNb.fileId;
     nextWiz.notebookName = activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
-    nextWiz.existingGroupNames = (state.classes.groups || []).map((g) => g.name);
+    const excludedIds = new Set([
+      ...(activeNb.meta?.hiddenGroupIds || []),
+      ...(activeNb.meta?.deletedGroupIds || [])
+    ]);
+    nextWiz.existingGroupNames = (state.classes.groups || [])
+      .filter((g) => !excludedIds.has(g.yoklamaId))
+      .map((g) => g.name);
     nextWiz.confirmFinish = false;
     nextWiz.step2Phase = 'name';
     nextWiz.step = 2;

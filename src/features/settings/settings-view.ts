@@ -156,7 +156,11 @@ export function renderSettingsView(context: FeatureContext): void {
     const activeReq = requireCourseDraft ?? Boolean(targetNotebook.meta?.requireCourseNote);
     page.innerHTML = renderPreferencesSubViewHtml(targetNotebook, activeSort, activeReq);
   } else if (subView === 'manage-groups' && targetNotebook && isOwner) {
-    page.innerHTML = renderManageGroupsSubViewHtml(state.classes.groups || [], targetNotebook.meta?.hiddenGroupIds || []);
+    page.innerHTML = renderManageGroupsSubViewHtml(
+      state.classes.groups || [],
+      targetNotebook.meta?.hiddenGroupIds || [],
+      targetNotebook.meta?.deletedGroupIds || []
+    );
   } else if (subView === 'delete-confirm' && targetNotebook) {
     page.innerHTML = renderDeleteConfirmSubViewHtml(targetNotebook, isOwner, isTrashing);
   } else {
@@ -210,14 +214,17 @@ export async function handleSettingsAction(
   if (action === 'settings-open-teachers') { if (!activeNb?.ownedByMe) return true; subView = 'teachers'; await openTeachersSubView(activeNb.fileId, context); return true; }
   if (action === 'settings-open-manage-groups') { if (!activeNb?.ownedByMe) return true; subView = 'manage-groups'; await context.refresh(); return true; }
 
-  if (action === 'settings-toggle-hide-group' && ds.yoklamaId && activeNb?.ownedByMe) {
-    const prev = new Set(activeNb.meta?.hiddenGroupIds || []);
-    if (ds.hide === 'true') prev.add(ds.yoklamaId); else prev.delete(ds.yoklamaId);
+  if ((action === 'settings-toggle-hide-group' || action === 'settings-delete-group-in-app') && ds.yoklamaId && activeNb?.ownedByMe) {
+    const hidden = new Set(activeNb.meta?.hiddenGroupIds || []);
+    const deleted = new Set(activeNb.meta?.deletedGroupIds || []);
+    if (action === 'settings-delete-group-in-app') { deleted.add(ds.yoklamaId); hidden.delete(ds.yoklamaId); }
+    else if (ds.hide === 'true') hidden.add(ds.yoklamaId);
+    else hidden.delete(ds.yoklamaId);
     const updatedMeta: NotebookMeta = {
       notebookName: activeNb.meta?.notebookName || activeNb.name, version: activeNb.meta?.version ?? 4,
       sortMode: activeNb.meta?.sortMode || 'kaynak_sira', courseTags: activeNb.meta?.courseTags || [],
       requireCourseNote: activeNb.meta?.requireCourseNote, sourceMapping: activeNb.meta?.sourceMapping,
-      excusedSchedules: activeNb.meta?.excusedSchedules, hiddenGroupIds: [...prev],
+      excusedSchedules: activeNb.meta?.excusedSchedules, hiddenGroupIds: [...hidden], deletedGroupIds: [...deleted],
       createdAt: activeNb.meta?.createdAt || new Date().toISOString()
     };
     try {
@@ -225,7 +232,7 @@ export async function handleSettingsAction(
       const nextNotebooks = notebooks.map((n) => (n.fileId === activeNb.fileId ? { ...n, meta: updatedMeta } : n));
       saveNotebooks(nextNotebooks);
       context.setState({ classes: { notebooks: nextNotebooks } });
-      toast(ds.hide === 'true' ? 'Yoklama uygulamadan kaldırıldı (Sheet korundu).' : 'Yoklama geri alındı.');
+      toast(action === 'settings-delete-group-in-app' ? 'Yoklama uygulamadan silindi (Sheet korundu).' : ds.hide === 'true' ? 'Yoklama gizlendi.' : 'Yoklama geri alındı.');
       await context.refresh();
     } catch (err) { toast(err instanceof Error ? err.message : 'İşlem kaydedilemedi.', 'err'); }
     return true;

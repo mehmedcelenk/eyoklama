@@ -68,6 +68,7 @@ export interface NotebookMeta {
   sourceMapping?: SourceMappingConfig;
   excusedSchedules?: ExcusedSchedule[];
   hiddenGroupIds?: string[];
+  deletedGroupIds?: string[];
   createdAt: string;
 }
 

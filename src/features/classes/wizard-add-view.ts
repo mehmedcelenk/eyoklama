@@ -9,10 +9,11 @@ export function renderStep11AddAnotherHtml(state: SetupWizardState): string {
     ...state.stagedBlocks.map((b) => b.groupName),
     ...(state.fixedGroupName.trim() ? [state.fixedGroupName.trim()] : [])
   ];
-  const previewTabs = [
+  const allTabs = [
     ...(state.existingGroupNames || []),
     ...addedNames
-  ].slice(0, 4);
+  ];
+  const previewTabs = allTabs.slice(-4);
   const uniqueNames = previewTabs.length > 0 ? previewTabs : ['İlk Yoklaman'];
 
   const mockupHtml = `

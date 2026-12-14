@@ -238,18 +238,29 @@ export function renderPreferencesSubViewHtml(
   `;
 }
 
-/** Renders "Yoklamaları Yönet" sub-screen to hide/restore groups in app without deleting Sheet tabs. */
-export function renderManageGroupsSubViewHtml(groups: NotebookGroup[], hiddenIds: string[]): string {
+/** Renders "Yoklamaları Yönet" sub-screen with Hide (eye-off) & Delete (trash) icon actions. */
+export function renderManageGroupsSubViewHtml(groups: NotebookGroup[], hiddenIds: string[], deletedIds: string[] = []): string {
   const hiddenSet = new Set(hiddenIds);
-  const visible = groups.filter((g) => !hiddenSet.has(g.yoklamaId));
-  const hidden = groups.filter((g) => hiddenSet.has(g.yoklamaId));
-  const row = (g: NotebookGroup, hide: boolean) =>
-    `<div class="ios-settings-row" style="gap:8px"><span class="ios-settings-title ${hide ? '' : 'muted'}">${escapeHtml(g.name)}</span><button type="button" class="btn ${hide ? 'danger' : 'secondary'} small" data-action="settings-toggle-hide-group" data-yoklama-id="${escapeHtml(g.yoklamaId)}" data-hide="${hide}">${hide ? 'Kaldır' : 'Geri Al'}</button></div>`;
+  const deletedSet = new Set(deletedIds);
+  const activeGroups = groups.filter((g) => !deletedSet.has(g.yoklamaId));
+  const visible = activeGroups.filter((g) => !hiddenSet.has(g.yoklamaId));
+  const hidden = activeGroups.filter((g) => hiddenSet.has(g.yoklamaId));
+  const eyeOffSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+  const eyeSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  const trashSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+  const row = (g: NotebookGroup, isHidden: boolean) => `
+    <div class="ios-settings-row" style="gap:8px">
+      <span class="ios-settings-title ${isHidden ? 'muted' : ''}">${escapeHtml(g.name)}</span>
+      <div class="row" style="gap:2px;flex-wrap:nowrap;flex-shrink:0">
+        <button type="button" class="top-icon-btn" data-action="settings-toggle-hide-group" data-yoklama-id="${escapeHtml(g.yoklamaId)}" data-hide="${!isHidden}" title="${isHidden ? 'Geri Al' : 'Gizle'}" aria-label="${isHidden ? 'Geri Al' : 'Gizle'}">${isHidden ? eyeSvg : eyeOffSvg}</button>
+        <button type="button" class="top-icon-btn danger" style="color:var(--red)" data-action="settings-delete-group-in-app" data-yoklama-id="${escapeHtml(g.yoklamaId)}" title="Uygulamadan Sil" aria-label="Uygulamadan Sil">${trashSvg}</button>
+      </div>
+    </div>`;
   return `
     <div class="stack" style="gap:16px">
-      <p class="muted tiny" style="margin:0">Buradan kaldırdığın yoklamalar yalnızca uygulamadan gizlenir; Google Sheet sekmesi silinmez.</p>
-      <div class="ios-settings-group">${visible.length ? visible.map((g) => row(g, true)).join('') : '<div class="ios-settings-row"><span class="muted tiny">Aktif yoklama yok.</span></div>'}</div>
-      ${hidden.length ? `<div class="stack" style="gap:6px"><span class="ios-section-label">Gizlenen Yoklamalar</span><div class="ios-settings-group">${hidden.map((g) => row(g, false)).join('')}</div></div>` : ''}
+      <p class="muted tiny" style="margin:0">Gizle veya Sil işlemleri yalnızca bu uygulamayı etkiler; Google Sheet sekmesi silinmez.</p>
+      <div class="ios-settings-group">${visible.length ? visible.map((g) => row(g, false)).join('') : '<div class="ios-settings-row"><span class="muted tiny">Aktif yoklama yok.</span></div>'}</div>
+      ${hidden.length ? `<div class="stack" style="gap:6px"><span class="ios-section-label">Gizlenen Yoklamalar</span><div class="ios-settings-group">${hidden.map((g) => row(g, true)).join('')}</div></div>` : ''}
     </div>
   `;
 }
