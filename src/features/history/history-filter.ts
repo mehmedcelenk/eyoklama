@@ -11,10 +11,23 @@ import { toast } from '../../shared/toast';
 import { downloadAttendanceCsv } from './export-formats';
 import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
 import { handleAbsenceSummaryAction, renderAbsencesSummaryHtml } from './history-absences-view';
+import { renderCategoryMenuHtml, renderHistoryHomeHtml } from './history-home-menus';
 import { handleParentNotifyAction, renderParentNotifyFlowHtml, resetParentNotifyFlow, stepBackParentNotifyFlow } from './parent-notify-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
-export type HistoryFlowStep = 'home' | 'excused' | 'parent-notify' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
+export type HistoryFlowStep =
+  | 'home'
+  | 'cat-student'
+  | 'cat-track'
+  | 'cat-export'
+  | 'excused'
+  | 'parent-notify'
+  | 'report-period'
+  | 'report-class'
+  | 'report-format'
+  | 'blank-class'
+  | 'absences'
+  | 'past';
 
 export interface HistoryFilterState {
   datePreset: ExportDatePreset;
@@ -37,6 +50,9 @@ export function resetHistoryFilterState(): void {
 }
 
 export function getHistoryTopBarTitle(): string {
+  if (flowStep === 'cat-student') return 'Öğrenci & Veli';
+  if (flowStep === 'cat-track') return 'Takip & İnceleme';
+  if (flowStep === 'cat-export') return 'Çıktı & Belge';
   if (flowStep === 'excused') return 'İzinli Ver';
   if (flowStep === 'parent-notify') return 'Veli Bilgilendir';
   if (flowStep === 'report-period') return 'Dönem Seç';
@@ -61,6 +77,9 @@ export function navigateHistoryBack(context: FeatureContext): boolean {
   const lists = context.getState().classes.lists || [];
   if (flowStep === 'report-format') flowStep = lists.length > 1 ? 'report-class' : 'report-period';
   else if (flowStep === 'report-class') flowStep = 'report-period';
+  else if (flowStep === 'excused' || flowStep === 'parent-notify') flowStep = 'cat-student';
+  else if (flowStep === 'absences' || flowStep === 'past') flowStep = 'cat-track';
+  else if (flowStep === 'report-period' || flowStep === 'blank-class') flowStep = 'cat-export';
   else flowStep = 'home';
   void context.refresh();
   return true;
@@ -101,26 +120,9 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
   const lists = state.classes.lists || [];
   const totalRecords = state.history.records.length;
 
-  if (flowStep === 'home') {
-    const row = (step: string, title: string, sub: string, act = 'history-flow-go') => `
-      <button type="button" class="ios-option-card" data-action="${act}" ${step ? `data-step="${step}"` : ''}>
-        <div class="ios-option-copy"><strong class="ios-option-title">${title}</strong><span class="ios-option-sub">${sub}</span></div>
-        <span class="ios-chevron" aria-hidden="true">›</span>
-      </button>`;
-    return `
-      <div class="stack wizard-focus-stage" style="gap:14px">
-        <h2 class="wizard-hero-question" style="margin:0">Ne yapmak istiyorsun?</h2>
-        <div class="ios-option-list" style="gap:10px">
-          ${row('excused', 'İzinli Ver', 'Bugün veya gelecek günler için öğrenciyi izinli işaretle')}
-          ${row('parent-notify', 'Veli Bilgilendir', 'Öğrenci seç, hazır WhatsApp mesajını tek tıkla kopyala')}
-          ${row('', 'Bugün Gelmeyenler', 'Bugünün devamsızlarını tek tıkla WhatsApp için kopyala', 'history-copy-today-absent')}
-          ${row('report-period', 'Rapor / Çıktı Al', 'PDF, Excel veya WhatsApp özeti hazırla')}
-          ${row('absences', 'Devamsızlık Özeti', 'En çok gelmeyen öğrencileri tek listede gör')}
-          ${row('blank-class', 'Boş Yedek Liste', 'Kağıtta elle yoklama almak için boş PDF indir')}
-          ${row('past', 'Geçmiş Yoklamalar', totalRecords ? `${totalRecords} kayıtlı yoklamayı incele veya paylaş` : 'Alınan yoklamaları görüntüle')}
-        </div>
-      </div>
-    `;
+  if (flowStep === 'home') return renderHistoryHomeHtml(totalRecords);
+  if (flowStep === 'cat-student' || flowStep === 'cat-track' || flowStep === 'cat-export') {
+    return renderCategoryMenuHtml(flowStep, totalRecords);
   }
 
   if (flowStep === 'excused') return renderExcusedFlowHtml(context);
