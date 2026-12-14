@@ -69,6 +69,7 @@ export interface NotebookMeta {
   excusedSchedules?: ExcusedSchedule[];
   hiddenGroupIds?: string[];
   deletedGroupIds?: string[];
+  parentPhones?: Record<string, string>;
   createdAt: string;
 }
 

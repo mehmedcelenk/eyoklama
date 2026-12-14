@@ -1,26 +1,23 @@
 /**
- * Step-by-Step `Veli Bilgilendir` Flow (Zero Friction, Zero Backend)
- * 1. "Hangi öğrenci?" (search & tap)
- * 2. "Hangi dönem?" (Bugün / Bu Hafta / Bu Ay / Tüm Dönem)
- * 3. "Nasıl yazılsın?" (Kısa Özet / Gelmediği Tarih-Dersler / Tam Özet)
- * 4. Ready message preview + 1-tap Copy for WhatsApp
+ * Step-by-Step `Veli Bilgilendir` Flow (Zero Friction, Zero Server Storage)
+ * Parent phone numbers are stored exclusively inside the institution's own Google Sheet (`_eYoklamaMeta`).
  */
 
-import type { AttendanceRecord, FeatureContext } from '../../data/models/types';
-import { dayKey } from '../../shared/date';
+import { writeNotebookMetadata } from '../../data/google/sheets-meta';
+import type { FeatureContext, NotebookMeta } from '../../data/models/types';
+import { saveNotebooks } from '../../data/storage/local-storage';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
+import {
+  buildParentNotifyMessage,
+  normalizeTrWaPhone,
+  type NotifyDatePreset,
+  type ParentMessageStyle
+} from './parent-notify-format';
+
+export { buildParentNotifyMessage, type NotifyDatePreset, type ParentMessageStyle };
 
 type NotifyStep = 'student' | 'period' | 'style' | 'preview';
-export type NotifyDatePreset = 'all' | 'today' | 'week' | 'month';
-export type ParentMessageStyle = 'summary' | 'absent-details' | 'full';
-
-const PERIOD_LABELS: Record<NotifyDatePreset, string> = {
-  today: 'bugün',
-  week: 'bu hafta',
-  month: 'bu ay',
-  all: 'bu dönem'
-};
 
 const state = {
   step: 'student' as NotifyStep,
@@ -58,91 +55,6 @@ export function handleParentNotifySearchInput(inputEl: HTMLInputElement, context
     const next = document.getElementById('parentNotifySearchInput') as HTMLInputElement | null;
     if (next) { next.focus(); next.setSelectionRange(cursor, cursor); }
   });
-}
-
-function formatShortDate(iso: string): string {
-  return new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
-}
-
-function filterByPreset(records: AttendanceRecord[], preset: NotifyDatePreset, now = new Date()): AttendanceRecord[] {
-  if (preset === 'all') return records;
-  const todayStr = dayKey(now.toISOString());
-  if (preset === 'today') return records.filter((r) => dayKey(r.takenAt) === todayStr);
-  if (preset === 'month') return records.filter((r) => dayKey(r.takenAt).startsWith(todayStr.slice(0, 7)));
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  startOfWeek.setHours(0, 0, 0, 0);
-  const weekStartStr = dayKey(startOfWeek.toISOString());
-  return records.filter((r) => { const d = dayKey(r.takenAt); return d >= weekStartStr && d <= todayStr; });
-}
-
-export function buildParentNotifyMessage(params: {
-  fullName: string;
-  studentNo: string;
-  period: NotifyDatePreset;
-  style: ParentMessageStyle;
-  records: AttendanceRecord[];
-}): string {
-  const { fullName, studentNo, period, style, records } = params;
-  const periodWord = PERIOD_LABELS[period] || 'bu dönem';
-  const filtered = filterByPreset(records, period);
-
-  const matched: Array<{ date: string; group: string; status: 'present' | 'absent' | 'excused' }> = [];
-  const normName = fullName.trim().toLocaleLowerCase('tr-TR');
-
-  for (const rec of filtered) {
-    const entry = (rec.entries || []).find(
-      (e) =>
-        (studentNo && e.studentId === studentNo) ||
-        `${e.firstName} ${e.lastName}`.trim().toLocaleLowerCase('tr-TR') === normName
-    );
-    if (entry) {
-      matched.push({ date: formatShortDate(rec.takenAt), group: rec.listName, status: entry.status });
-    }
-  }
-
-  const present = matched.filter((m) => m.status === 'present');
-  const absent = matched.filter((m) => m.status === 'absent');
-  const excused = matched.filter((m) => m.status === 'excused');
-
-  if (!matched.length) {
-    return `Sayın veli, ${fullName} için ${periodWord} kayıtlı yoklama bulunmamaktadır.`;
-  }
-
-  if (style === 'summary') {
-    if (!absent.length && !excused.length) {
-      return `Sayın veli, ${fullName} ${periodWord} yapılan ${present.length} dersin tamamına katılmıştır.`;
-    }
-    const excPart = excused.length ? ` (${excused.length} izinli)` : '';
-    return `Sayın veli, ${fullName} ${periodWord} yapılan ${matched.length} dersten ${absent.length} derse katılmamıştır${excPart}.`;
-  }
-
-  if (style === 'absent-details') {
-    if (!absent.length && !excused.length) {
-      return `Sayın veli, ${fullName} ${periodWord} tüm derslere (${present.length} ders) eksiksiz katılmıştır.`;
-    }
-    const lines = [`Sayın veli, ${fullName} öğrencimizin ${periodWord} devamsızlık bilgisi:`];
-    if (absent.length) {
-      lines.push('', `Katılmadığı dersler (${absent.length}):`);
-      absent.forEach((m) => lines.push(`- ${m.date} · ${m.group}`));
-    }
-    if (excused.length) {
-      lines.push('', `İzinli olduğu dersler (${excused.length}):`);
-      excused.forEach((m) => lines.push(`i ${m.date} · ${m.group}`));
-    }
-    return lines.join('\n');
-  }
-
-  const lines = [
-    `Sayın veli, ${fullName} öğrencimizin ${periodWord} yoklama özeti:`,
-    `Katıldığı: ${present.length} · Katılmadığı: ${absent.length}${excused.length ? ` · İzinli: ${excused.length}` : ''}`,
-    ''
-  ];
-  matched.forEach((m) => {
-    const sym = m.status === 'present' ? '+' : m.status === 'excused' ? 'i' : '-';
-    lines.push(`${sym} ${m.date} · ${m.group}`);
-  });
-  return lines.join('\n');
 }
 
 export function renderParentNotifyFlowHtml(context: FeatureContext): string {
@@ -183,10 +95,8 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
 
   if (state.step === 'period') {
     const items: Array<{ id: NotifyDatePreset; title: string }> = [
-      { id: 'today', title: 'Bugün' },
-      { id: 'week', title: 'Bu Hafta' },
-      { id: 'month', title: 'Bu Ay' },
-      { id: 'all', title: 'Tüm Dönem' }
+      { id: 'today', title: 'Bugün' }, { id: 'week', title: 'Bu Hafta' },
+      { id: 'month', title: 'Bu Ay' }, { id: 'all', title: 'Tüm Dönem' }
     ];
     return `
       <div class="stack wizard-focus-stage" style="gap:14px">
@@ -227,30 +137,40 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
   }
 
   const msg = buildParentNotifyMessage({
-    fullName: state.fullName,
-    studentNo: state.studentNo,
-    period: state.period,
-    style: state.style,
-    records: appState.history.records || []
+    fullName: state.fullName, studentNo: state.studentNo, period: state.period,
+    style: state.style, records: appState.history.records || []
   });
+  const notebooks = appState.classes.notebooks || [];
+  const activeNb = notebooks.find((n) => n.fileId === (appState.classes.activeNotebookId || notebooks[0]?.fileId));
+  const phoneKey = state.studentNo || state.fullName.toLocaleLowerCase('tr-TR');
+  const savedPhone = activeNb?.meta?.parentPhones?.[phoneKey] || '';
 
   return `
     <div class="stack wizard-focus-stage" style="gap:14px">
       <div class="stack" style="gap:4px">
-        <span class="onboarding-eyebrow">WhatsApp'a Yapıştırmaya Hazır</span>
+        <span class="onboarding-eyebrow">WhatsApp'a Göndermeye Hazır</span>
         <h2 class="wizard-hero-question" style="margin:0">Veli Mesajı</h2>
       </div>
       <div class="ios-preview-card" style="white-space:pre-wrap;font-size:0.88rem;line-height:1.5">${escapeHtml(msg)}</div>
-      <button type="button" class="btn wizard-primary-cta" data-action="parent-copy-message">Kopyala</button>
+      ${
+        savedPhone
+          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
+              <button type="button" class="btn" data-action="parent-send-whatsapp">WhatsApp'ta Aç</button>
+            </div>`
+          : `<div class="stack" style="gap:10px">
+              <input type="tel" id="parentPhoneInput" class="clean-search-input" placeholder="Veli telefon no (05xx...)" aria-label="Veli telefon numarası" autocomplete="tel" />
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
+                <button type="button" class="btn" data-action="parent-save-and-whatsapp">WhatsApp'ta Aç</button>
+              </div>
+            </div>`
+      }
     </div>
   `;
 }
 
-export async function handleParentNotifyAction(
-  action: string,
-  ds: DOMStringMap,
-  context: FeatureContext
-): Promise<boolean> {
+export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext): Promise<boolean> {
   if (action === 'parent-pick-student' && ds.fullName) {
     state.studentNo = ds.studentNo || '';
     state.fullName = ds.fullName;
@@ -274,16 +194,45 @@ export async function handleParentNotifyAction(
   }
   if (action === 'parent-copy-message') {
     const msg = buildParentNotifyMessage({
-      fullName: state.fullName,
-      studentNo: state.studentNo,
-      period: state.period,
-      style: state.style,
-      records: context.getState().history.records || []
+      fullName: state.fullName, studentNo: state.studentNo, period: state.period,
+      style: state.style, records: context.getState().history.records || []
     });
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(msg);
-    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(msg);
     toast('Veli mesajı kopyalandı.');
+    return true;
+  }
+  if (action === 'parent-send-whatsapp' || action === 'parent-save-and-whatsapp') {
+    const appState = context.getState();
+    const notebooks = appState.classes.notebooks || [];
+    const activeNb = notebooks.find((n) => n.fileId === (appState.classes.activeNotebookId || notebooks[0]?.fileId));
+    const phoneKey = state.studentNo || state.fullName.toLocaleLowerCase('tr-TR');
+    const inputEl = document.getElementById('parentPhoneInput') as HTMLInputElement | null;
+    const rawPhone = action === 'parent-save-and-whatsapp' ? (inputEl?.value.trim() || '') : (activeNb?.meta?.parentPhones?.[phoneKey] || '');
+    const waPhone = normalizeTrWaPhone(rawPhone);
+    if (!waPhone) { toast('Geçerli bir veli telefon numarası girin (05xx...).', 'err'); return true; }
+
+    if (action === 'parent-save-and-whatsapp' && activeNb) {
+      const updatedMeta: NotebookMeta = {
+        notebookName: activeNb.meta?.notebookName || activeNb.name, version: activeNb.meta?.version ?? 4,
+        sortMode: activeNb.meta?.sortMode || 'kaynak_sira', courseTags: activeNb.meta?.courseTags || [],
+        requireCourseNote: activeNb.meta?.requireCourseNote, sourceMapping: activeNb.meta?.sourceMapping,
+        excusedSchedules: activeNb.meta?.excusedSchedules, hiddenGroupIds: activeNb.meta?.hiddenGroupIds,
+        deletedGroupIds: activeNb.meta?.deletedGroupIds,
+        parentPhones: { ...(activeNb.meta?.parentPhones || {}), [phoneKey]: rawPhone },
+        createdAt: activeNb.meta?.createdAt || new Date().toISOString()
+      };
+      try {
+        await writeNotebookMetadata(appState.session.accessToken, activeNb.fileId, updatedMeta);
+        const nextNotebooks = notebooks.map((n) => (n.fileId === activeNb.fileId ? { ...n, meta: updatedMeta } : n));
+        saveNotebooks(nextNotebooks);
+        context.setState({ classes: { notebooks: nextNotebooks } });
+      } catch { /* still open WhatsApp */ }
+    }
+    const msg = buildParentNotifyMessage({
+      fullName: state.fullName, studentNo: state.studentNo, period: state.period,
+      style: state.style, records: appState.history.records || []
+    });
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     return true;
   }
   return false;
