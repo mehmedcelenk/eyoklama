@@ -10,7 +10,7 @@ import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 import { downloadAttendanceCsv } from './export-formats';
 import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
-import { renderAbsencesSummaryHtml } from './history-absences-view';
+import { handleAbsenceSummaryAction, renderAbsencesSummaryHtml } from './history-absences-view';
 import { handleParentNotifyAction, renderParentNotifyFlowHtml, resetParentNotifyFlow, stepBackParentNotifyFlow } from './parent-notify-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
@@ -339,6 +339,8 @@ export async function handleHistoryFilterAction(
     else if (fmt === 'whatsapp') await copyFilteredWhatsAppSummary(matching, context);
     return true;
   }
+
+  if (await handleAbsenceSummaryAction(action, ds, context)) return true;
 
   return false;
 }

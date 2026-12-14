@@ -11,7 +11,7 @@ import {
   triggerHaptic,
   updateOfflineAppBadge
 } from '../../shared/web-apis';
-import { getTakeToolbarUiState, isTakeDateNotToday, resetTakeToolbarUiState } from './take-attendance-view';
+import { applyPreviousSessionMarks, getTakeToolbarUiState, isTakeDateNotToday, resetTakeToolbarUiState } from './take-attendance-view';
 import { handleTakeDatePickerAction } from './take-date-picker';
 import {
   addOneTimeStudentDirectly,
@@ -141,21 +141,20 @@ export async function handleTakeAndRosterAction(
     return true;
   }
 
+  if (action === 'take-copy-previous') {
+    const take = getTakeAttendanceState();
+    const grp = (context.getState().classes.groups || []).find((g) => g.yoklamaId === take.yoklamaId);
+    if (grp && applyPreviousSessionMarks(grp, take)) { triggerHaptic('tap'); toast('Önceki ders kopyalandı', 'ok'); await context.refresh(); }
+    return true;
+  }
+
   if (action === 'take-mark-all' && (ds.symbol === '+' || ds.symbol === '-' || ds.symbol === 'i')) {
     syncTakeInputsFromDom();
     const take = getTakeAttendanceState();
     const ui = getTakeToolbarUiState();
-    ui.showMoreMenu = false;
-    ui.showAllSubmenu = false;
-    ui.confirmSavePending = false;
-    const grp = (context.getState().classes.groups || []).find(
-      (g) => g.yoklamaId === take.yoklamaId
-    );
-    if (grp) {
-      setAllActiveStudentMarks(grp, ds.symbol as AttendanceSymbol);
-      triggerHaptic('tap');
-      await context.refresh();
-    }
+    ui.showMoreMenu = false; ui.showAllSubmenu = false; ui.confirmSavePending = false;
+    const grp = (context.getState().classes.groups || []).find((g) => g.yoklamaId === take.yoklamaId);
+    if (grp) { setAllActiveStudentMarks(grp, ds.symbol as AttendanceSymbol); triggerHaptic('tap'); await context.refresh(); }
     return true;
   }
 

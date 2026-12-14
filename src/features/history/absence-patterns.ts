@@ -13,6 +13,7 @@ export interface AbsencePattern {
 
 export interface StudentAbsenceSummary {
   key: string;
+  studentNo: string;
   name: string;
   group: string;
   absent: number;
@@ -111,7 +112,7 @@ function detectPatterns(points: SessionPoint[]): AbsencePattern[] {
 export function analyzeStudentAbsences(records: AttendanceRecord[]): StudentAbsenceSummary[] {
   const map = new Map<
     string,
-    { name: string; group: string; absent: number; excused: number; points: SessionPoint[] }
+    { studentNo: string; name: string; group: string; absent: number; excused: number; points: SessionPoint[] }
   >();
 
   for (const rec of records) {
@@ -120,6 +121,7 @@ export function analyzeStudentAbsences(records: AttendanceRecord[]): StudentAbse
     for (const e of rec.entries || []) {
       const key = `${rec.listId}::${e.studentId || `${e.firstName} ${e.lastName}`}`;
       const cur = map.get(key) || {
+        studentNo: e.studentId || '',
         name: `${e.firstName} ${e.lastName}`.trim(),
         group: rec.listName,
         absent: 0,
@@ -139,6 +141,7 @@ export function analyzeStudentAbsences(records: AttendanceRecord[]): StudentAbse
     if (item.absent === 0 && item.excused === 0) continue;
     summaries.push({
       key,
+      studentNo: item.studentNo,
       name: item.name,
       group: item.group,
       absent: item.absent,
