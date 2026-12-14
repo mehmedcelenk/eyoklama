@@ -37,9 +37,26 @@
 }
 .landing-hero {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   text-align: left;
+  justify-items: start;
 }
+.landing-free-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.34);
+  color: #6ee78f; font-size: 0.78rem; font-weight: 760; letter-spacing: 0.01em;
+}
+.landing-free-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #30d158;
+  box-shadow: 0 0 8px rgba(48, 209, 88, 0.75);
+}
+.landing-bullets {
+  margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 7px;
+  color: #b5b5bc; font-size: 0.9rem; font-weight: 550;
+}
+.landing-bullets li { display: flex; align-items: center; gap: 8px; }
+.landing-bullets li::before { content: "✓"; color: #6ee78f; font-weight: 800; font-size: 0.85rem; }
 .landing-hero h1 {
   font-size: clamp(1.85rem, 7.6vw, 2.3rem);
   line-height: 1.08;
