@@ -45,20 +45,6 @@
       </div>
 
       <div class="login-actions stack">
-        <div id="rememberedAccountWrap" class="stack hidden" style="gap:10px">
-          <button id="rememberedLoginBtn" type="button" class="remembered-account-btn" data-action="google-login-remembered">
-            <span id="rememberedAvatar" class="remembered-avatar" aria-hidden="true">E</span>
-            <span class="remembered-meta">
-              <strong id="rememberedName"></strong>
-              <span id="rememberedEmail" class="muted tiny"></span>
-            </span>
-            <span class="remembered-chevron" aria-hidden="true">›</span>
-          </button>
-          <button id="switchAccountBtn" type="button" class="login-text-btn" data-action="google-login-switch">
-            Başka hesapla giriş yap
-          </button>
-        </div>
-
         <button id="googleLoginBtn" type="button" class="btn google-cta-btn" data-action="google-login">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
@@ -73,10 +59,17 @@
           Uygulamaya Dön
         </button>
 
-        <label class="remember-me-row" for="rememberMeCheck">
-          <input id="rememberMeCheck" type="checkbox" checked />
-          <span>Beni hatırla</span>
-        </label>
+        <div id="pwaInstallWrap" class="pwa-install-wrap">
+          <button id="pwaInstallBtn" type="button" class="btn secondary" data-action="pwa-install">
+            Ana Ekrana Ekle
+          </button>
+          <ol id="pwaIosGuide" class="pwa-ios-guide hidden">
+            <li>① Bu siteyi Safari'de (veya varsayılan tarayıcınızda) açın. (Instagram, Facebook, X gibi uygulama içi tarayıcılar kuruluma izin vermez.)</li>
+            <li>② Paylaş butonuna dokunun (iPhone'da altta, iPad'de sağ üstte yukarı oklu kare).</li>
+            <li>③ "Ana Ekrana Ekle" seçeneğini seçin.</li>
+            <li>④ "Web Uygulaması Olarak Aç" seçeneğinin açık olduğundan emin olun, ardından "Ekle"ye dokunun.</li>
+          </ol>
+        </div>
 
         <div id="loginMsg" class="notice error hidden" aria-live="polite"></div>
       </div>
@@ -93,19 +86,6 @@
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0081FB" d="M17.4 6c-1.8 0-3.2 1.2-4.6 3.3L12 10.6l-.8-1.3C9.8 7.2 8.4 6 6.6 6 3.5 6 1.5 9.1 1.5 12.6c0 3.1 1.7 5.4 4.2 5.4 1.8 0 3.1-1.1 4.5-3.2l1.8-2.8 1.8 2.8c1.4 2.1 2.7 3.2 4.5 3.2 2.5 0 4.2-2.3 4.2-5.4C22.5 9.1 20.5 6 17.4 6zm-11.7 9.7c-1.2 0-2-1.3-2-3.1 0-2.1 1.1-4.2 2.9-4.2 1.1 0 2 1 3.1 2.7l.9 1.4-1.3 2c-1.1 1.7-2 1.2-3.6 1.2zm12.6 0c-1.6 0-2.5.5-3.6-1.2l-1.3-2 .9-1.4c1.1-1.7 2-2.7 3.1-2.7 1.8 0 2.9 2.1 2.9 4.2 0 1.8-.8 3.1-2 3.1z"/></svg>
           Meta
         </span>
-      </div>
-      <div id="pwaInstallWrap" class="pwa-install-wrap">
-        <div class="landing-links">
-          <button id="pwaInstallBtn" type="button" class="login-text-btn" data-action="pwa-install">
-            Ana Ekrana Ekle
-          </button>
-        </div>
-        <ol id="pwaIosGuide" class="pwa-ios-guide hidden">
-          <li>① Bu siteyi Safari'de (veya varsayılan tarayıcınızda) açın. (Instagram, Facebook, X gibi uygulama içi tarayıcılar kuruluma izin vermez.)</li>
-          <li>② Paylaş butonuna dokunun (iPhone'da altta, iPad'de sağ üstte yukarı oklu kare).</li>
-          <li>③ "Ana Ekrana Ekle" seçeneğini seçin.</li>
-          <li>④ "Web Uygulaması Olarak Aç" seçeneğinin açık olduğundan emin olun, ardından "Ekle"ye dokunun.</li>
-        </ol>
       </div>
     </div>
   </section>
