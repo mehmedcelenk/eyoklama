@@ -15,6 +15,7 @@ import {
   type ParentMessageStyle
 } from './parent-notify-format';
 
+import { renderGroupFilterChipsHtml } from './history-home-menus';
 export { buildParentNotifyMessage, type NotifyDatePreset, type ParentMessageStyle };
 
 type NotifyStep = 'mode' | 'student' | 'period' | 'style' | 'preview';
@@ -22,6 +23,7 @@ type NotifyStep = 'mode' | 'student' | 'period' | 'style' | 'preview';
 const state = {
   step: 'mode' as NotifyStep,
   searchQuery: '',
+  filterGroupId: '',
   studentNo: '',
   fullName: '',
   groupId: '',
@@ -33,6 +35,7 @@ const state = {
 export function resetParentNotifyFlow(): void {
   state.step = 'mode';
   state.searchQuery = '';
+  state.filterGroupId = '';
   state.studentNo = '';
   state.fullName = '';
   state.groupId = '';
@@ -93,6 +96,7 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
     const seen = new Set<string>();
     const items: Array<{ studentNo: string; fullName: string; groupId: string; groupName: string }> = [];
     for (const g of appState.classes.groups || []) {
+      if (state.filterGroupId && g.yoklamaId !== state.filterGroupId) continue;
       for (const s of g.students) {
         if (s.status !== 'aktif') continue;
         const dedup = `${s.studentNo}::${s.fullName.toLocaleLowerCase('tr-TR')}`;
@@ -108,6 +112,7 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
       <div class="stack wizard-focus-stage" style="gap:12px">
         <h2 class="wizard-hero-question" style="margin:0">Hangi öğrencinin velisi?</h2>
         <input type="search" id="parentNotifySearchInput" class="clean-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
+        ${renderGroupFilterChipsHtml(appState.classes.groups || [], state.filterGroupId, 'parent-filter-group')}
         <div class="ios-settings-group hide-scrollbar" style="max-height:50vh;overflow-y:auto">
           ${visible.length
             ? visible.map((it) => `
@@ -201,6 +206,11 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
 export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext): Promise<boolean> {
   if (action === 'parent-mode-single') {
     state.step = 'student';
+    await context.refresh();
+    return true;
+  }
+  if (action === 'parent-filter-group' && ds.groupId) {
+    state.filterGroupId = state.filterGroupId === ds.groupId ? '' : ds.groupId;
     await context.refresh();
     return true;
   }

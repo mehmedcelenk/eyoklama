@@ -12,6 +12,7 @@ import type { FeatureContext, NotebookMeta } from '../../data/models/types';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 
+import { renderGroupFilterChipsHtml } from './history-home-menus';
 type ExcusedStep = 'student' | 'days' | 'dates';
 interface SelectedStudent {
   studentNo: string;
@@ -26,6 +27,7 @@ const TR_DAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
 const state = {
   step: 'student' as ExcusedStep,
   searchQuery: '',
+  filterGroupId: '',
   selectedStudents: new Map<string, SelectedStudent>(),
   dayCount: 1,
   showCalendar: false,
@@ -39,6 +41,7 @@ export function resetExcusedFlow(): void {
   const now = new Date();
   state.step = 'student';
   state.searchQuery = '';
+  state.filterGroupId = '';
   state.selectedStudents = new Map<string, SelectedStudent>();
   state.dayCount = 1;
   state.showCalendar = false;
@@ -111,6 +114,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
     const q = state.searchQuery.trim().toLocaleLowerCase('tr-TR');
     const items: SelectedStudent[] = [];
     for (const g of groups) {
+      if (state.filterGroupId && g.yoklamaId !== state.filterGroupId) continue;
       for (const s of g.students) {
         if (s.status !== 'aktif') continue;
         if (!q || s.fullName.toLocaleLowerCase('tr-TR').includes(q) || g.name.toLocaleLowerCase('tr-TR').includes(q)) {
@@ -127,6 +131,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
           <p class="muted tiny" style="margin:0">Bir veya birden fazla öğrenci seçebilirsin.</p>
         </div>
         <input type="search" id="excusedStudentSearchInput" class="clean-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
+        ${renderGroupFilterChipsHtml(groups, state.filterGroupId, 'excused-filter-group')}
         <div class="ios-settings-group hide-scrollbar" style="max-height:46vh;overflow-y:auto">
           ${visible.length
             ? visible.map((it) => {
@@ -282,6 +287,7 @@ export async function handleExcusedFlowAction(
   context: FeatureContext,
   onDone: () => void
 ): Promise<boolean> {
+  if (action === 'excused-filter-group' && ds.groupId) { state.filterGroupId = state.filterGroupId === ds.groupId ? '' : ds.groupId; await context.refresh(); return true; }
   if (action === 'excused-toggle-student' && ds.studentNo && ds.groupId) {
     const key = `${ds.groupId}::${ds.studentNo}`;
     if (state.selectedStudents.has(key)) state.selectedStudents.delete(key);
@@ -289,12 +295,7 @@ export async function handleExcusedFlowAction(
     await context.refresh();
     return true;
   }
-  if (action === 'excused-confirm-students') {
-    if (!state.selectedStudents.size) return true;
-    state.step = 'days';
-    await context.refresh();
-    return true;
-  }
+  if (action === 'excused-confirm-students') { if (!state.selectedStudents.size) return true; state.step = 'days'; await context.refresh(); return true; }
   if (action === 'excused-step-days' && ds.delta) {
     state.dayCount = Math.min(30, Math.max(1, state.dayCount + Number.parseInt(ds.delta, 10)));
     await context.refresh();

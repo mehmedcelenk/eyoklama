@@ -10,24 +10,18 @@ import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 import { downloadAttendanceCsv } from './export-formats';
 import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
-import { handleAbsenceSummaryAction, renderAbsencesSummaryHtml } from './history-absences-view';
+import {
+  getUnseenPatternCount,
+  handleAbsenceSummaryAction,
+  markPatternsSeen,
+  renderAbsencesSummaryHtml,
+  renderPatternsOnlyHtml
+} from './history-absences-view';
 import { renderCategoryMenuHtml, renderHistoryHomeHtml } from './history-home-menus';
 import { handleParentNotifyAction, renderParentNotifyFlowHtml, resetParentNotifyFlow, stepBackParentNotifyFlow } from './parent-notify-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
-export type HistoryFlowStep =
-  | 'home'
-  | 'cat-student'
-  | 'cat-track'
-  | 'cat-export'
-  | 'excused'
-  | 'parent-notify'
-  | 'report-period'
-  | 'report-class'
-  | 'report-format'
-  | 'blank-class'
-  | 'absences'
-  | 'past';
+export type HistoryFlowStep = 'home' | 'cat-absence' | 'cat-export' | 'excused' | 'parent-notify' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'patterns' | 'absences' | 'past';
 
 export interface HistoryFilterState {
   datePreset: ExportDatePreset;
@@ -49,19 +43,15 @@ export function resetHistoryFilterState(): void {
   resetParentNotifyFlow();
 }
 
+const FLOW_TITLES: Partial<Record<HistoryFlowStep, string>> = {
+  'cat-absence': 'Devamsızlık', 'cat-export': 'Çıktı & Belge', excused: 'İzinli Ver',
+  'parent-notify': 'Veli Bilgilendir', 'report-period': 'Dönem Seç', 'report-class': 'Sınıf Seç',
+  'report-format': 'Çıktı Türü', 'blank-class': 'Boş Yedek Liste', patterns: 'Düzenli Devamsızlıklar',
+  absences: 'Devamsızlık Özeti', past: 'Geçmiş Yoklamalar'
+};
+
 export function getHistoryTopBarTitle(): string {
-  if (flowStep === 'cat-student') return 'Öğrenci & Veli';
-  if (flowStep === 'cat-track') return 'Takip & İnceleme';
-  if (flowStep === 'cat-export') return 'Çıktı & Belge';
-  if (flowStep === 'excused') return 'İzinli Ver';
-  if (flowStep === 'parent-notify') return 'Veli Bilgilendir';
-  if (flowStep === 'report-period') return 'Dönem Seç';
-  if (flowStep === 'report-class') return 'Sınıf Seç';
-  if (flowStep === 'report-format') return 'Çıktı Türü';
-  if (flowStep === 'blank-class') return 'Boş Yedek Liste';
-  if (flowStep === 'absences') return 'Devamsızlık Özeti';
-  if (flowStep === 'past') return 'Geçmiş Yoklamalar';
-  return 'İşlemler';
+  return FLOW_TITLES[flowStep] || 'İşlemler';
 }
 
 export function navigateHistoryBack(context: FeatureContext): boolean {
@@ -77,9 +67,9 @@ export function navigateHistoryBack(context: FeatureContext): boolean {
   const lists = context.getState().classes.lists || [];
   if (flowStep === 'report-format') flowStep = lists.length > 1 ? 'report-class' : 'report-period';
   else if (flowStep === 'report-class') flowStep = 'report-period';
-  else if (flowStep === 'excused' || flowStep === 'parent-notify') flowStep = 'cat-student';
-  else if (flowStep === 'absences' || flowStep === 'past') flowStep = 'cat-track';
-  else if (flowStep === 'report-period' || flowStep === 'blank-class') flowStep = 'cat-export';
+  else if (flowStep === 'patterns' || flowStep === 'absences' || flowStep === 'parent-notify' || flowStep === 'past') {
+    flowStep = 'cat-absence';
+  } else if (flowStep === 'report-period' || flowStep === 'blank-class') flowStep = 'cat-export';
   else flowStep = 'home';
   void context.refresh();
   return true;
@@ -120,13 +110,19 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
   const lists = state.classes.lists || [];
   const totalRecords = state.history.records.length;
 
-  if (flowStep === 'home') return renderHistoryHomeHtml(totalRecords);
-  if (flowStep === 'cat-student' || flowStep === 'cat-track' || flowStep === 'cat-export') {
-    return renderCategoryMenuHtml(flowStep, totalRecords);
+  const unseenPatterns = getUnseenPatternCount(state.history.records);
+
+  if (flowStep === 'home') return renderHistoryHomeHtml(totalRecords, unseenPatterns);
+  if (flowStep === 'cat-absence' || flowStep === 'cat-export') {
+    return renderCategoryMenuHtml(flowStep, totalRecords, unseenPatterns);
   }
 
   if (flowStep === 'excused') return renderExcusedFlowHtml(context);
   if (flowStep === 'parent-notify') return renderParentNotifyFlowHtml(context);
+  if (flowStep === 'patterns') {
+    markPatternsSeen(state.history.records);
+    return renderPatternsOnlyHtml(state.history.records);
+  }
   if (flowStep === 'absences') return renderAbsencesSummaryHtml(state.history.records);
 
   if (flowStep === 'report-period') {
