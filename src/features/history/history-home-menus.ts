@@ -62,6 +62,7 @@ export function renderCategoryMenuHtml(
     <div class="stack wizard-focus-stage" style="gap:16px">
       <h2 class="wizard-hero-question" style="margin:0">Çıktı & Belge</h2>
       <div class="ios-settings-group">
+        ${menuRow('', 'İdareye Haftalık Özet', 'Bu haftanın katılımı, gelmeyenler ve izinlileri tek tıkla kopyala', 'history-copy-weekly-admin')}
         ${menuRow('report-period', 'Rapor / Çıktı Al', 'PDF, Excel veya WhatsApp özeti hazırla')}
         ${menuRow('blank-class', 'Boş Yedek Liste', 'Kağıtta elle yoklama almak için boş PDF indir')}
       </div>

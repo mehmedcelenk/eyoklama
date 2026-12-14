@@ -7,6 +7,7 @@ import type { AttendanceRecord, FeatureContext } from '../../data/models/types';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 import { analyzeStudentAbsences, type StudentAbsenceSummary } from './absence-patterns';
+import { buildWeeklyAdminReport } from './admin-weekly-report';
 import { buildParentNotifyMessage, normalizeTrWaPhone } from './parent-notify-format';
 
 const SEEN_PATTERNS_KEY = 'eyoklama_seen_patterns_v1';
@@ -144,6 +145,18 @@ export async function handleAbsenceSummaryAction(
   ds: DOMStringMap,
   context: FeatureContext
 ): Promise<boolean> {
+  if (action === 'history-copy-weekly-admin') {
+    const text = buildWeeklyAdminReport(context.getState().history.records);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch {
+      // clipboard optional
+    }
+    toast('Haftalık idare özeti kopyalandı', 'ok');
+    return true;
+  }
   if (action !== 'absence-wa-student') return false;
   const studentNo = ds.studentNo || '';
   const fullName = ds.studentName || '';
