@@ -144,13 +144,23 @@ export interface GoogleTokenOptions {
   forceAccountSelect?: boolean;
 }
 
-export function requestGoogleToken(options?: GoogleTokenOptions): Promise<string> {
+async function waitForGoogleOAuth(timeoutMs = 2500): Promise<GoogleOAuth | null> {
+  if (window.google?.accounts?.oauth2) return window.google.accounts.oauth2;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 120));
+    if (window.google?.accounts?.oauth2) return window.google.accounts.oauth2;
+  }
+  return null;
+}
+
+export async function requestGoogleToken(options?: GoogleTokenOptions): Promise<string> {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   if (!clientId || clientId.startsWith('your-')) {
-    return Promise.reject(new Error('Google giriş ayarı eksik.'));
+    throw new Error('Google giriş ayarı eksik.');
   }
-  const oauth = window.google?.accounts.oauth2;
-  if (!oauth) return Promise.reject(new Error('Google giriş servisi yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.'));
+  const oauth = await waitForGoogleOAuth();
+  if (!oauth) throw new Error('Google giriş servisi yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.');
 
   return new Promise((resolve, reject) => {
     try {

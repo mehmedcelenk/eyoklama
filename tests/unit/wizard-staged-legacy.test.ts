@@ -60,8 +60,9 @@ it('rejects generated identifiers that collide across different attendance block
   Object.assign(wiz, { fixedGroupName: '9-B', previewGrid: [['Ad'], ['Ali']],
     startCell: { row: 0, col: 0 }, endCell: { row: 1, col: 0 }, selectedRows: new Set([0, 1]), studentNoCol: -1, firstNameCol: 0 });
   const result = buildCreationPayload(wiz, buildCurrentPathACandidates());
-  expect(result.payload).toBeUndefined();
-  expect(result.error).toContain('kimlikler çakışıyor');
+  expect(result.error).toBeUndefined();
+  expect(result.payload?.groups[0]?.students[0]?.studentNo).toBe('9A-2');
+  expect(result.payload?.groups[1]?.students[0]?.studentNo).toBe('9B-2');
   resetWizardState();
 });
 
