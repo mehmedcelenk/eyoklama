@@ -11,9 +11,10 @@ import { toast } from '../../shared/toast';
 import { downloadAttendanceCsv } from './export-formats';
 import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
 import { renderAbsencesSummaryHtml } from './history-absences-view';
+import { handleParentNotifyAction, renderParentNotifyFlowHtml, resetParentNotifyFlow, stepBackParentNotifyFlow } from './parent-notify-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
-export type HistoryFlowStep = 'home' | 'excused' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
+export type HistoryFlowStep = 'home' | 'excused' | 'parent-notify' | 'report-period' | 'report-class' | 'report-format' | 'blank-class' | 'absences' | 'past';
 
 export interface HistoryFilterState {
   datePreset: ExportDatePreset;
@@ -32,10 +33,12 @@ export function resetHistoryFilterState(): void {
   filterState = { datePreset: 'all', customStart: '', customEnd: '', selectedGroupId: 'all' };
   flowStep = 'home';
   resetExcusedFlow();
+  resetParentNotifyFlow();
 }
 
 export function getHistoryTopBarTitle(): string {
   if (flowStep === 'excused') return 'İzinli Ver';
+  if (flowStep === 'parent-notify') return 'Veli Bilgilendir';
   if (flowStep === 'report-period') return 'Dönem Seç';
   if (flowStep === 'report-class') return 'Sınıf Seç';
   if (flowStep === 'report-format') return 'Çıktı Türü';
@@ -48,6 +51,10 @@ export function getHistoryTopBarTitle(): string {
 export function navigateHistoryBack(context: FeatureContext): boolean {
   if (flowStep === 'home') return false;
   if (flowStep === 'excused' && stepBackExcusedFlow()) {
+    void context.refresh();
+    return true;
+  }
+  if (flowStep === 'parent-notify' && stepBackParentNotifyFlow()) {
     void context.refresh();
     return true;
   }
@@ -105,6 +112,7 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
         <h2 class="wizard-hero-question" style="margin:0">Ne yapmak istiyorsun?</h2>
         <div class="ios-option-list" style="gap:10px">
           ${row('excused', 'İzinli Ver', 'Bugün veya gelecek günler için öğrenciyi izinli işaretle')}
+          ${row('parent-notify', 'Veli Bilgilendir', 'Öğrenci seç, hazır WhatsApp mesajını tek tıkla kopyala')}
           ${row('', 'Bugün Gelmeyenler', 'Bugünün devamsızlarını tek tıkla WhatsApp için kopyala', 'history-copy-today-absent')}
           ${row('report-period', 'Rapor / Çıktı Al', 'PDF, Excel veya WhatsApp özeti hazırla')}
           ${row('absences', 'Devamsızlık Özeti', 'En çok gelmeyen öğrencileri tek listede gör')}
@@ -116,6 +124,7 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
   }
 
   if (flowStep === 'excused') return renderExcusedFlowHtml(context);
+  if (flowStep === 'parent-notify') return renderParentNotifyFlowHtml(context);
   if (flowStep === 'absences') return renderAbsencesSummaryHtml(state.history.records);
 
   if (flowStep === 'report-period') {
@@ -230,6 +239,7 @@ export async function handleHistoryFilterAction(
   const lists = context.getState().classes.lists || [];
 
   if (await handleExcusedFlowAction(action, ds, context, () => { flowStep = 'home'; })) return true;
+  if (await handleParentNotifyAction(action, ds, context)) return true;
 
   if (action === 'history-copy-today-absent') {
     const todayRecs = filterHistoryRecords(context.getState().history.records, {
