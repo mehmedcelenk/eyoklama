@@ -4,6 +4,7 @@ import { resetHistoryFilterState } from '../features/history/history-view';
 import { renderAdvancedSubViewHtml } from '../features/settings/settings-subviews';
 import { resetSharingState } from '../features/settings/settings-view';
 import { plusPilot } from '../shared/plus';
+import { getWizardState, renderGroupCardHtml } from '../features/classes/classes-view';
 
 function plain(text: string) {
   return text.toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').normalize('NFD')
@@ -59,16 +60,32 @@ export function openSearchTarget(tab: string, context: FeatureContext) {
 }
 
 export function attachHomeSearch(context: FeatureContext) {
-  const lists = document.getElementById('homeLists');
-  if (!lists) return;
+  document.querySelectorAll('.home-search, .global-search-results, .global-search-lists').forEach(el => el.remove());
+  document.querySelectorAll('.search-hidden').forEach(el => el.classList.remove('search-hidden'));
+  if (getWizardState().isOpen) return;
+  const state = context.getState();
+  const page = document.getElementById(state.session.currentTab + 'Page');
+  if (!page) return;
+  let lists = page.querySelector<HTMLElement>('#homeLists');
+  const isHome = Boolean(lists);
+  if (!lists) {
+    lists = document.createElement('div');
+    lists.className = 'global-search-lists hidden';
+    const book = state.classes.notebooks?.find(item => item.fileId === state.classes.activeNotebookId);
+    const hidden = new Set([...(book?.meta?.hiddenGroupIds || []), ...(book?.meta?.deletedGroupIds || [])]);
+    lists.innerHTML = (state.classes.groups || []).filter(group => !hidden.has(group.yoklamaId))
+      .map(group => renderGroupCardHtml(group, (state.classes.starredIds || []).includes(group.yoklamaId), Boolean(book?.canEdit))).join('');
+    page.append(lists);
+  }
   const results = document.createElement('div');
-  results.className = 'stack';
+  results.className = 'stack global-search-results';
   const dock = document.createElement('div');
   dock.className = 'page-actions-dock home-search';
   dock.innerHTML = `<input id="homeSearch" type="search" class="clean-search-input" autocomplete="off"
     placeholder="Yoklama veya işlem ara" aria-label="Yoklama veya işlem ara">`;
   const input = dock.querySelector('input')!;
   lists.after(results, dock);
+  const pageContent = [...page.children].filter(el => el !== lists && el !== results && el !== dock);
   const cards = [...lists.querySelectorAll<HTMLElement>('[data-action="open-take-attendance"]')];
   const items = menuItems(context.getState());
   let scroll = 0;
@@ -77,8 +94,10 @@ export function attachHomeSearch(context: FeatureContext) {
     const query = input.value.trim();
     const terms = query.split(/\s+/).map(plain).filter(Boolean);
     const matches = (text: string) => terms.length && terms.every(term => plain(text).includes(term));
-    if (!lists.classList.contains('hidden')) scroll = window.scrollY;
+    if (isHome && !lists.classList.contains('hidden')) scroll = window.scrollY;
+    pageContent.forEach(el => el.classList.toggle('search-hidden', Boolean(query)));
     lists.classList.toggle('hidden', Boolean(query));
+    if (!isHome) lists.classList.add('hidden');
     results.replaceChildren();
     context.updateTopBar();
     if (query) {

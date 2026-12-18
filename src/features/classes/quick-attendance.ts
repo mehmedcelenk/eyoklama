@@ -5,8 +5,8 @@ import { toast } from '../../shared/toast';
 
 export function quickMenu(group: NotebookGroup) {
   return `<button type="button" class="icon-btn ghost quick-trigger" data-action="quick-menu"
-    aria-haspopup="dialog" aria-label="${escapeHtml(group.name)} hızlı yoklama"
-    data-yoklama-id="${escapeHtml(group.yoklamaId)}">⚡</button>`;
+    aria-haspopup="dialog" aria-label="${escapeHtml(group.name)} hızlı yoklama" title="Hızlı yoklama"
+    data-yoklama-id="${escapeHtml(group.yoklamaId)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.09 12.56a1 1 0 0 0 .76 1.64H12l-1 7.8 8.91-10.56a1 1 0 0 0-.76-1.64H12z"/></svg></button>`;
 }
 
 export function showQuickMenu(trigger: HTMLElement, group: NotebookGroup, requireNote: boolean) {

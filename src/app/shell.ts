@@ -69,12 +69,12 @@ export function renderCurrentTab(tab: TabName, context: FeatureContext): void {
 
   if (tab === 'classes') {
     renderClassesView(context);
-    attachHomeSearch(context);
   } else if (tab === 'history') {
     renderHistoryView(context);
   } else if (tab === 'settings') {
     renderSettingsView(context);
   }
+  attachHomeSearch(context);
 }
 
 let delegationInitialized = false;

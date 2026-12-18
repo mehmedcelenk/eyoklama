@@ -42,7 +42,7 @@ export {
   resetRosterUpdateState
 } from './roster-update';
 
-function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean, canEdit: boolean): string {
+export function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean, canEdit: boolean): string {
   const activeCount = group.students.filter((s) => s.status === 'aktif').length;
 
   return `

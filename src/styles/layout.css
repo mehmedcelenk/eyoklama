@@ -177,4 +177,5 @@
   .card { padding: 17px; }
 }
 
-.home-search { width: min(420px, calc(100% - 48px)); }
+.home-search { width: min(380px, calc(100% - 48px)); bottom: max(90px, calc(env(safe-area-inset-bottom) + 76px)); }
+.search-hidden { display: none !important; }

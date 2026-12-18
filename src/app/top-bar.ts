@@ -163,6 +163,14 @@ function handleUniversalBack(context: FeatureContext): void {
   const state = context.getState();
   const tab = state.session.currentTab;
 
+  const activeSearch = document.querySelector<HTMLInputElement>('#homeSearch');
+  if (activeSearch?.value && !getWizardState().isOpen) {
+    activeSearch.value = '';
+    activeSearch.dispatchEvent(new Event('input'));
+    activeSearch.blur();
+    return;
+  }
+
   if (tab === 'classes') {
     const wiz = getWizardState();
     if (wiz.isOpen) {
@@ -213,13 +221,6 @@ function handleUniversalBack(context: FeatureContext): void {
       return;
     }
 
-    const search = document.querySelector<HTMLInputElement>('#homeSearch');
-    if (search?.value) {
-      search.value = '';
-      search.dispatchEvent(new Event('input'));
-      search.blur();
-      return;
-    }
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
