@@ -10,6 +10,15 @@ const date = new Date(2027, 0, 5, 13, 15);
 const demo = makeDemoBook(date);
 const { records } = demo.history;
 
+test('2. sınıfların her birinde altı ders ve 30 günlük yoklama bulunur', () => {
+  for (const name of ['2-A', '2-B', '2-C']) {
+    const group = demo.classes.groups.find(item => item.name === name)!;
+    const sessions = records.filter(record => record.listId === group.yoklamaId);
+    expect(new Set(sessions.map(record => dayKey(record.takenAt))).size).toBe(30);
+    expect(new Set(sessions.map(record => record.courseName))).toEqual(new Set(['Usulü Hadis', 'Kudûrî', 'Tefsir', 'Meal', 'Tufe', "Kur'an"]));
+  }
+});
+
 test('30 gün, dersler, düzenli devamsızlıklar ve iki izin türü tekrar üretilebilir', () => {
   expect(new Set(records.map(record => dayKey(record.takenAt))).size).toBe(30);
   expect(new Set(records.map(record => record.takenByName)).size).toBe(3);
