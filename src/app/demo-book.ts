@@ -55,7 +55,7 @@ export function makeDemoBook(today = new Date()) {
   for (const record of records) {
     record.takenByName = teachers[lessons.indexOf(record.courseName || '')]!;
   }
-  const name = 'Demo · Örnek Akademi';
+  const name = 'Demo · İBKK eYoklama';
   const daily = large.students[3]!;
   const short = large.students[4]!;
   const book: ConnectedNotebook = {
