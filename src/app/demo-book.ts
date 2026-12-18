@@ -4,8 +4,8 @@ import { buildHistoryFromNotebookGroups, formatSessionHeaderTitle } from '../fea
 
 const names = ['İpek', 'Yağız', 'Şeyma', 'Ömer', 'Tuğçe', 'Çınar', 'Gökçe', 'Uğur', 'Çağla', 'Işıl', 'Yiğit', 'Ayşe'];
 const surnames = ['Örnek', 'Güneş', 'Üçışık', 'Dağlı', 'Şahin', 'Ağaç', 'Özçelik', 'Işık', 'Yalçın', 'Kılıç', 'Şen', 'Çelik'];
-const lessons = ['Matematik', 'Türk Dili ve Edebiyatı', 'Coğrafya'];
-const teachers = ['Şule Hoca', 'Çağrı Hoca', 'İlker Hoca'];
+const lessons = ['Matematik 1', 'Türk Dili ve Edebiyatı Joker', 'Coğrafya Joker', 'Yabancı Dil Joker'];
+const teachers = ['Şule Hoca', 'Çağrı Hoca', 'İlker Hoca', 'Şule Hoca'];
 
 function makeStudent(number: number, index: number, size: number): NotebookStudent {
   const fullName = index === 1
@@ -45,12 +45,12 @@ function makeGroup(id: number, size: number, start: number, today: Date): Notebo
       sessionColumns.push(column);
     }
   }
-  return { yoklamaId: 'sample-' + id, name: (8 + id) + '-A', sheetId: id, students, sessionHeaders, sessionColumns };
+  return { yoklamaId: 'sample-' + id, name: 'Sınıf ' + id, sheetId: id, students, sessionHeaders, sessionColumns };
 }
 
 export function makeDemoBook(today = new Date()) {
-  const large = makeGroup(1, 86, 0, today);
-  const groups = [large, makeGroup(2, 26, 86, today), makeGroup(3, 18, 112, today)];
+  const large = makeGroup(1, 20, 0, today);
+  const groups = [large, ...Array.from({ length: 5 }, (_, index) => makeGroup(index + 2, 20, (index + 1) * 20, today))];
   const { lists, records, sessionDetailsCache } = buildHistoryFromNotebookGroups(groups);
   for (const record of records) {
     record.takenByName = teachers[lessons.indexOf(record.courseName || '')]!;
