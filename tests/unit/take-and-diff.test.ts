@@ -21,71 +21,10 @@ import {
   submitTakeAttendance
 } from '../../src/features/classes/take-attendance';
 import { renderTakeAttendanceViewHtml } from '../../src/features/classes/take-attendance-view';
-import type { AppState, FeatureContext, NotebookGroup } from '../../src/data/models/types';
+import type { NotebookGroup } from '../../src/data/models/types';
 import { getOfflineAttendanceQueue } from '../../src/data/storage/local-storage';
 
-const sampleGroup: NotebookGroup = {
-  yoklamaId: 'yok_9a',
-  sheetId: 200,
-  name: '9-A',
-  totalColumns: 26,
-  sessionHeaders: [],
-  sessionColumns: [],
-  students: [
-    { studentNo: '101', fullName: 'Ayşe Yılmaz', status: 'aktif' },
-    { studentNo: '102', fullName: 'Ali Kaya', status: 'aktif' },
-    { studentNo: '103', fullName: 'Eski Pasif Öğrenci', status: 'pasif' }
-  ]
-};
-
-function makeMockContext(): { state: AppState; context: FeatureContext } {
-  const state: AppState = {
-    session: {
-      isAuthenticated: true,
-      displayName: 'Mehmet Hoca',
-      email: 'mehmet@okul.edu.tr',
-      accessToken: 'tok-valid',
-      currentTab: 'classes'
-    },
-    classes: {
-      notebooks: [
-        {
-          fileId: 'sheet-1',
-          name: 'eYoklama — Atatürk Lisesi',
-          ownedByMe: true,
-          canEdit: true
-        }
-      ],
-      activeNotebookId: 'sheet-1',
-      groups: [JSON.parse(JSON.stringify(sampleGroup)) as NotebookGroup],
-      starredIds: [],
-      lists: [],
-      isLoading: false
-    },
-    history: {
-      records: [],
-      groupingMode: 'day',
-      groupIndex: {},
-      sessionDetailsCache: {},
-      showArchived: false
-    }
-  };
-
-  const context: FeatureContext = {
-    getState: () => state,
-    setState: (updater) => {
-      const partial = typeof updater === 'function' ? updater(state) : updater;
-      if (partial.session) state.session = { ...state.session, ...partial.session };
-      if (partial.classes) state.classes = { ...state.classes, ...partial.classes };
-      if (partial.history) state.history = { ...state.history, ...partial.history };
-    },
-    navigate: vi.fn(),
-    refresh: vi.fn().mockResolvedValue(undefined),
-    updateTopBar: vi.fn()
-  };
-
-  return { state, context };
-}
+import { sampleGroup, makeMockContext } from './attendance-fixture';
 
 beforeEach(() => {
   localStorage.clear();
@@ -167,6 +106,7 @@ describe('3-Second Attendance Tap Cycle, Safety Guards & Offline Queue (take-att
       .fn()
       // First save returns 401 Unauthorized
       .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({sub: 'teacher', email: context.getState().session.email}) })
       // Retry after refresh succeeds
       .mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);

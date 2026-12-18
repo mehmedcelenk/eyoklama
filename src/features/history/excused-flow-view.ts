@@ -1,14 +1,15 @@
+import { leaveDuration } from './leave-duration';
 /**
  * 3-Step `İzinli Ver` Flow (Multi-Select Students + iOS Wheel Day Picker + Multi-Day Calendar)
  * 1. "Kim izinli?" (multi-select students by default)
- * 2. "Kaç gün izinli?" (iOS-style wheel roller starting at 1)
+ * 2. "Ne kadar izinli?" (iOS-style wheel roller starting at 1)
  * 3. "Hangi gün(ler)?" (1 day -> Bugün / Yarın / Tarih Seç; 2+ days -> Multi-select pills + calendar)
  */
 
-import { saveNotebooks } from '../../data/storage/local-storage';
-import { writeNotebookMetadata } from '../../data/google/sheets-meta';
-import { addDaysLocal, toLocalDateStr, upsertExcusedSchedule } from '../../data/models/excused';
-import type { FeatureContext, NotebookMeta } from '../../data/models/types';
+import { renderMultiCalendarHtml } from './leave-calendar';
+import { leaveList, saveLeave } from './leave-records';
+import type { FeatureContext } from '../../data/models/types';
+import { addDaysLocal, toLocalDateStr } from '../../data/models/excused';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
 
@@ -21,15 +22,13 @@ interface SelectedStudent {
   groupName: string;
 }
 
-const TR_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const TR_DAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-
 const state = {
   step: 'student' as ExcusedStep,
   searchQuery: '',
   filterGroupId: '',
   selectedStudents: new Map<string, SelectedStudent>(),
   dayCount: 1,
+  useMinutes: false,
   showCalendar: false,
   selectedDates: new Set<string>(),
   viewYear: new Date().getFullYear(),
@@ -44,6 +43,7 @@ export function resetExcusedFlow(): void {
   state.filterGroupId = '';
   state.selectedStudents = new Map<string, SelectedStudent>();
   state.dayCount = 1;
+  state.useMinutes = false;
   state.showCalendar = false;
   state.selectedDates = new Set<string>();
   state.viewYear = now.getFullYear();
@@ -64,41 +64,6 @@ export function handleExcusedSearchInput(inputEl: HTMLInputElement, context: Fea
     const next = document.getElementById('excusedStudentSearchInput') as HTMLInputElement | null;
     if (next) { next.focus(); next.setSelectionRange(cursor, cursor); }
   });
-}
-
-function renderMultiCalendarHtml(todayStr: string): string {
-  const firstOfMonth = new Date(state.viewYear, state.viewMonth, 1);
-  const startOffset = (firstOfMonth.getDay() + 6) % 7;
-  const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
-  const cells: string[] = [];
-
-  for (let i = 0; i < startOffset; i++) {
-    cells.push('<span class="dtp-cell empty" aria-hidden="true"></span>');
-  }
-  for (let day = 1; day <= daysInMonth; day++) {
-    const ds = `${state.viewYear}-${String(state.viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const isPast = ds < todayStr;
-    const isSel = state.selectedDates.has(ds);
-    const isToday = ds === todayStr;
-    const cls = ['dtp-cell', 'dtp-day', isSel ? 'selected' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
-    cells.push(
-      `<button type="button" class="${cls}" data-action="excused-toggle-date" data-date="${ds}" ${isPast ? 'disabled style="opacity:0.25"' : ''} aria-pressed="${isSel}">${day}</button>`
-    );
-  }
-
-  return `
-    <div class="dtp-panel">
-      <div class="dtp-head" style="justify-content:center">
-        <div class="dtp-nav">
-          <button type="button" class="dtp-nav-btn" data-action="excused-cal-prev" aria-label="Önceki ay">‹</button>
-          <span class="dtp-month-label">${TR_MONTHS[state.viewMonth]} ${state.viewYear}</span>
-          <button type="button" class="dtp-nav-btn" data-action="excused-cal-next" aria-label="Sonraki ay">›</button>
-        </div>
-      </div>
-      <div class="dtp-weekdays" aria-hidden="true">${TR_DAYS.map((d) => `<span>${d}</span>`).join('')}</div>
-      <div class="dtp-grid">${cells.join('')}</div>
-    </div>
-  `;
 }
 
 function selectedSummaryLabel(): string {
@@ -130,6 +95,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
           <h2 class="wizard-hero-question" style="margin:0">Kimler izinli?</h2>
           <p class="muted tiny" style="margin:0">Bir veya birden fazla öğrenci seçebilirsin.</p>
         </div>
+        ${leaveList(context)}
         <input type="search" id="excusedStudentSearchInput" class="clean-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="Öğrenci adı yaz..." aria-label="Öğrenci ara" autocomplete="off" />
         ${renderGroupFilterChipsHtml(groups, state.filterGroupId, 'excused-filter-group')}
         <div class="ios-settings-group hide-scrollbar" style="max-height:46vh;overflow-y:auto">
@@ -155,40 +121,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
     `;
   }
 
-  if (state.step === 'days') {
-    const prev2 = state.dayCount > 2 ? state.dayCount - 2 : null;
-    const prev1 = state.dayCount > 1 ? state.dayCount - 1 : null;
-    const next1 = state.dayCount < 30 ? state.dayCount + 1 : null;
-    const next2 = state.dayCount < 29 ? state.dayCount + 2 : null;
-    const wheelItem = (val: number | null, cls: string) =>
-      val === null
-        ? `<span class="ios-wheel-item ${cls}" aria-hidden="true"></span>`
-        : `<button type="button" class="ios-wheel-item ${cls}" data-action="excused-set-day-count" data-days="${val}">${val}</button>`;
-
-    return `
-      <div class="stack wizard-focus-stage" style="gap:16px">
-        <div class="stack" style="gap:4px">
-          <span class="onboarding-eyebrow">${escapeHtml(selectedSummaryLabel())}</span>
-          <h2 class="wizard-hero-question" style="margin:0">Kaç gün izinli?</h2>
-        </div>
-        <div class="ios-wheel-wrap">
-          <button type="button" class="ios-wheel-step" data-action="excused-step-days" data-delta="-1" aria-label="Azalt" ${state.dayCount <= 1 ? 'disabled' : ''}>−</button>
-          <div class="ios-wheel-drum" role="spinbutton" aria-valuenow="${state.dayCount}" aria-valuemin="1" aria-valuemax="30" aria-label="İzin gün sayısı">
-            <div class="ios-wheel-band" aria-hidden="true"></div>
-            ${wheelItem(prev2, 'far')}
-            ${wheelItem(prev1, 'near')}
-            <div class="ios-wheel-item active">${state.dayCount} <span>gün</span></div>
-            ${wheelItem(next1, 'near')}
-            ${wheelItem(next2, 'far')}
-          </div>
-          <button type="button" class="ios-wheel-step" data-action="excused-step-days" data-delta="1" aria-label="Artır" ${state.dayCount >= 30 ? 'disabled' : ''}>+</button>
-        </div>
-        <button type="button" class="btn wizard-primary-cta" data-action="excused-confirm-days">
-          Devam Et (${state.dayCount} Gün)
-        </button>
-      </div>
-    `;
-  }
+  if (state.step === 'days') return leaveDuration(selectedSummaryLabel(), state);
 
   const todayStr = toLocalDateStr();
   const tomorrowStr = addDaysLocal(1);
@@ -227,7 +160,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
         <button type="button" class="ops-pill ${state.selectedDates.has(todayStr) ? 'active' : ''}" data-action="excused-toggle-date" data-date="${todayStr}">Bugün</button>
         <button type="button" class="ops-pill ${state.selectedDates.has(tomorrowStr) ? 'active' : ''}" data-action="excused-toggle-date" data-date="${tomorrowStr}">Yarın</button>
       </div>
-      ${renderMultiCalendarHtml(todayStr)}
+      ${renderMultiCalendarHtml(todayStr, state)}
       <button type="button" class="btn wizard-primary-cta ${state.isSaving ? 'loading' : ''}" data-action="excused-save-selected" ${selCount === 0 || state.isSaving ? 'disabled' : ''}>
         ${state.isSaving ? 'Kaydediliyor…' : `✓ Kaydet (${selCount} gün)`}
       </button>
@@ -235,7 +168,7 @@ export function renderExcusedFlowHtml(context: FeatureContext): string {
   `;
 }
 
-async function persistExcusedDates(dates: string[], context: FeatureContext, onDone: () => void): Promise<void> {
+async function persistExcusedDates(dates: string[], context: FeatureContext, onDone: () => void, minutes = 0): Promise<void> {
   const appState = context.getState();
   const notebooks = appState.classes.notebooks || [];
   const activeId = appState.classes.activeNotebookId || notebooks[0]?.fileId || '';
@@ -248,30 +181,8 @@ async function persistExcusedDates(dates: string[], context: FeatureContext, onD
   state.isSaving = true;
   await context.refresh();
   try {
-    let schedules = activeNb.meta?.excusedSchedules;
-    for (const stu of chosen) {
-      schedules = upsertExcusedSchedule(schedules, {
-        studentNo: stu.studentNo,
-        fullName: stu.fullName,
-        groupId: stu.groupId,
-        dates
-      });
-    }
-    const updatedMeta: NotebookMeta = {
-      notebookName: activeNb.meta?.notebookName || activeNb.name,
-      version: activeNb.meta?.version ?? 4,
-      sortMode: activeNb.meta?.sortMode || 'kaynak_sira',
-      courseTags: activeNb.meta?.courseTags || [],
-      requireCourseNote: activeNb.meta?.requireCourseNote,
-      sourceMapping: activeNb.meta?.sourceMapping,
-      createdAt: activeNb.meta?.createdAt || new Date().toISOString(),
-      excusedSchedules: schedules
-    };
-    await writeNotebookMetadata(appState.session.accessToken, activeNb.fileId, updatedMeta);
-    const nextNotebooks = notebooks.map((n) => (n.fileId === activeNb.fileId ? { ...n, meta: updatedMeta } : n));
-    saveNotebooks(nextNotebooks);
-    context.setState({ classes: { notebooks: nextNotebooks } });
-    toast(`${chosen.length === 1 ? chosen[0]!.fullName : `${chosen.length} öğrenci`} — ${dates.length} gün izinli kaydedildi.`);
+    await saveLeave(context, chosen, dates, minutes);
+    toast(`${chosen.length === 1 ? chosen[0]!.fullName : `${chosen.length} öğrenci`} — ${minutes ? minutes + ' dakika' : dates.length + ' gün'} izinli kaydedildi.`);
     resetExcusedFlow();
     onDone();
   } catch (err) {
@@ -287,6 +198,22 @@ export async function handleExcusedFlowAction(
   context: FeatureContext,
   onDone: () => void
 ): Promise<boolean> {
+  if (action === 'leave-unit') {
+    state.useMinutes = ds.unit === '1';
+    await context.refresh();
+    return true;
+  }
+  if (action === 'minute-step') {
+    const input = document.querySelector<HTMLInputElement>('#leaveMinutes');
+    if (input) input.valueAsNumber = Math.max(1, Math.min(1440, (input.valueAsNumber || 0) + Number(ds.delta)));
+    return true;
+  }
+  if (action === 'excused-minutes' && state.step === 'days' && !state.isSaving) {
+    const minutes = document.querySelector<HTMLInputElement>('#leaveMinutes')?.valueAsNumber || 0;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) toast('1–1440 dakika girin.', 'err');
+    else await persistExcusedDates([], context, onDone, minutes);
+    return true;
+  }
   if (action === 'excused-filter-group' && ds.groupId) { state.filterGroupId = state.filterGroupId === ds.groupId ? '' : ds.groupId; await context.refresh(); return true; }
   if (action === 'excused-toggle-student' && ds.studentNo && ds.groupId) {
     const key = `${ds.groupId}::${ds.studentNo}`;

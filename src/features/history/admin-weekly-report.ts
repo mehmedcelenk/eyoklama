@@ -53,6 +53,7 @@ export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Da
   for (const rec of weekRecords) {
     const ts = Date.parse(rec.takenAt || '');
     const weekday = Number.isFinite(ts) ? new Date(ts).getDay() : -1;
+    const group = rec.courseName ? rec.listName.split(' · ')[0]! : rec.listName;
     const shortDate = formatShortDay(dayKey(rec.takenAt));
 
     for (const e of rec.entries || []) {
@@ -64,12 +65,12 @@ export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Da
         presentMarks++;
       } else if (e.status === 'absent') {
         if (weekday >= 0) dayAbsences.set(weekday, (dayAbsences.get(weekday) || 0) + 1);
-        groupAbsences.set(rec.listName, (groupAbsences.get(rec.listName) || 0) + 1);
-        const cur = absents.get(key) || { name, group: rec.listName, count: 0 };
+        groupAbsences.set(group, (groupAbsences.get(group) || 0) + 1);
+        const cur = absents.get(key) || { name, group, count: 0 };
         cur.count++;
         absents.set(key, cur);
       } else if (e.status === 'excused') {
-        const cur = excused.get(key) || { name, group: rec.listName, dates: new Set<string>() };
+        const cur = excused.get(key) || { name, group, dates: new Set<string>() };
         cur.dates.add(shortDate);
         excused.set(key, cur);
       }

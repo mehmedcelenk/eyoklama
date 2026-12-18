@@ -1,3 +1,4 @@
+import { quickMenu } from './quick-attendance';
 /**
  * Yoklamalar (Classes & Notebooks) Main View
  * Apple / Typeform / Duolingo Level Simplicity:
@@ -41,7 +42,7 @@ export {
   resetRosterUpdateState
 } from './roster-update';
 
-function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
+function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean, canEdit: boolean): string {
   const activeCount = group.students.filter((s) => s.status === 'aktif').length;
 
   return `
@@ -54,6 +55,7 @@ function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
         <strong style="font-size:1.02rem">${escapeHtml(group.name)}</strong>
         <span class="muted tiny">${activeCount} öğrenci</span>
       </div>
+      ${canEdit && activeCount ? quickMenu(group) : ''}
       <button
         type="button"
         class="icon-btn ghost star-btn ${isStarred ? 'star-active' : ''}"
@@ -214,7 +216,7 @@ export function renderClassesView(context: FeatureContext): void {
     ? `
       <section class="stack" style="gap:8px">
         <span class="tiny muted" style="font-weight:750">★ Yıldızlı Sınıflarım</span>
-        ${starredGroups.map((g) => renderGroupCardHtml(g, true)).join('')}
+        ${starredGroups.map((g) => renderGroupCardHtml(g, true, Boolean(activeNotebook?.canEdit))).join('')}
       </section>
     `
     : '';
@@ -223,7 +225,7 @@ export function renderClassesView(context: FeatureContext): void {
     ? `
       <section class="stack" style="gap:8px">
         ${starredGroups.length ? '<span class="tiny muted" style="font-weight:750">Tüm Sınıflar</span>' : ''}
-        ${otherGroups.map((g) => renderGroupCardHtml(g, false)).join('')}
+        ${otherGroups.map((g) => renderGroupCardHtml(g, false, Boolean(activeNotebook?.canEdit))).join('')}
       </section>
     `
     : !starredGroups.length
@@ -231,7 +233,7 @@ export function renderClassesView(context: FeatureContext): void {
       : '';
 
   page.innerHTML = `
-    <div class="stack" style="gap:16px">
+    <div id="homeLists" class="stack" style="gap:16px">
       ${notebookHeaderHtml}
       ${starredHtml}
       ${allGroupsHtml}

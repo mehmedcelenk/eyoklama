@@ -51,6 +51,9 @@ function resolveTopBarModel(context: FeatureContext): {
     const notebooks = state.classes.notebooks || [];
     const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
     const activeNb = notebooks.find((n) => n.fileId === activeId);
+    if (document.querySelector<HTMLInputElement>('#homeSearch')?.value.trim()) {
+      return { isHome: false, title: 'Arama', backLabel: 'Geri' };
+    }
     const homeTitle = activeNb
       ? activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR')
       : 'eyoklama';
@@ -210,6 +213,13 @@ function handleUniversalBack(context: FeatureContext): void {
       return;
     }
 
+    const search = document.querySelector<HTMLInputElement>('#homeSearch');
+    if (search?.value) {
+      search.value = '';
+      search.dispatchEvent(new Event('input'));
+      search.blur();
+      return;
+    }
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }

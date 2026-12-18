@@ -1,3 +1,4 @@
+import { markLastAttendance } from './last-attendance';
 import type { AttendanceSymbol, NotebookGroup } from '../models/types';
 import { buildAttendanceColumnRules, columnIndexToLetter, escapeSheetTabForFormula, SHEETS_API_BASE } from './sheets-matrix';
 import { UnauthorizedSheetError } from './sheets-errors';
@@ -9,6 +10,7 @@ export interface AppendAttendanceSessionInput {
   group: NotebookGroup;
   headerTitle: string;
   teacherNote?: string;
+  teacherEmail?: string;
   marksByStudentNo: Record<string, AttendanceSymbol>;
   missingMark?: '' | '-';
 }
@@ -81,6 +83,30 @@ export async function appendAttendanceSessionColumn(
     [headerTitle.trim()],
     ...group.students.map((stu) => [stu.status === 'pasif' ? '' : (marksByStudentNo[stu.studentNo] ?? input.missingMark ?? '-')])
   ];
+
+  if (input.teacherEmail?.trim()) {
+    // İşaretler, öğretmen notu ve son kayıt kimliği aynı işlemde yazılır.
+    const rows = columnValues.map(([value], index) => ({
+      values: [{
+        userEnteredValue: { stringValue: value || '' },
+        ...(index === 0 ? { note: 'Yoklamayı Alan: ' + (teacherNote || input.teacherEmail) } : {})
+      }]
+    }));
+    const updateCells = {
+      start: { sheetId: group.sheetId, rowIndex: 0, columnIndex: targetColumnIndex },
+      rows, fields: 'userEnteredValue,note'
+    };
+    const response = await fetch(SHEETS_API_BASE + '/' + encodeURIComponent(spreadsheetId) + ':batchUpdate', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({requests: [
+        { updateCells }, ...markLastAttendance(input.teacherEmail, group.sheetId, targetColumnIndex)
+      ]})
+    });
+    if (response.status === 401) throw new UnauthorizedSheetError();
+    if (!response.ok) throw new Error('Yoklama kaydedilemedi.');
+    return { columnIndex: targetColumnIndex, columnLetter: colLetter, expandedColumnsBy };
+  }
 
   const range = `'${escapeSheetTabForFormula(group.name)}'!${colLetter}1:${colLetter}${columnValues.length}`;
   const writeUrl = new URL(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`);

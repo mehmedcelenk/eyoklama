@@ -123,7 +123,7 @@ export function analyzeStudentAbsences(records: AttendanceRecord[]): StudentAbse
       const cur = map.get(key) || {
         studentNo: e.studentId || '',
         name: `${e.firstName} ${e.lastName}`.trim(),
-        group: rec.listName,
+        group: rec.courseName ? rec.listName.split(' · ')[0]! : rec.listName,
         absent: 0,
         excused: 0,
         points: []

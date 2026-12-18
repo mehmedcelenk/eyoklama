@@ -11,7 +11,7 @@ import {
   type FeatureContext,
   listNotebookPermissions,
   removeNotebookPermission,
-  requestGoogleToken,
+  refreshSameAccount,
   shareNotebookWithEmail
 } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
@@ -227,7 +227,9 @@ export async function handleSharingAction(
 
   if (action === 'settings-refresh-permissions') {
     try {
-      const freshToken = await requestGoogleToken();
+      const account = context.getState().session;
+      const freshToken = await refreshSameAccount(account.email);
+      if (context.getState().session.email !== account.email) throw new Error('Hesap değişti.');
       context.setState({ session: { accessToken: freshToken, isAuthenticated: true } });
       await openTeachersSubView(activeId, context);
     } catch (err) {

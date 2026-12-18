@@ -1,3 +1,6 @@
+import { handlePreviewAction } from '../features/history/preview';
+import { attachHomeSearch, openSearchTarget } from './home-search';
+import { cancelMyLast } from '../features/history/cancel-last';
 /**
  * Application Shell & Central Event Delegation
  * Thin Operator & Reporting Architecture (3 screens: classes, history, settings)
@@ -21,6 +24,7 @@ import {
   handleTakeAttendanceSearchInput
 } from '../features/classes/attendance-actions';
 import {
+  activateAndLoadNotebook,
   discoverAndLoadInitialNotebooks,
   flushOfflineAttendanceQueue,
   handleClassesWizardAction,
@@ -35,7 +39,7 @@ import {
   handleHistoryFilterAction
 } from '../features/history/history-view';
 import { nextGroupingMode } from '../features/history/grouping';
-import { copySingleAttendance, copyHistoryAll } from '../features/history/export-actions';
+import { copyRecords } from '../features/history/export-actions';
 import { handleHistoryExportAction } from '../features/history/group-export';
 import { toggleExportMenu } from '../features/history/export-menu';
 import { renderSettingsView, handleSettingsAction } from '../features/settings/settings-view';
@@ -65,6 +69,7 @@ export function renderCurrentTab(tab: TabName, context: FeatureContext): void {
 
   if (tab === 'classes') {
     renderClassesView(context);
+    attachHomeSearch(context);
   } else if (tab === 'history') {
     renderHistoryView(context);
   } else if (tab === 'settings') {
@@ -104,9 +109,14 @@ export function initEventDelegation(context: FeatureContext): void {
     if (shouldSkipClickDelegation(el)) return;
 
     const a = el.dataset.action;
+    if (a === 'preview-download' || a === 'preview-share') return handlePreviewAction(el);
     const ds = el.dataset;
+    if (ds.searchTab) openSearchTarget(ds.searchTab, context);
 
-    if (a === 'landing-enter' && isLandingPreviewMode()) {
+    if (a === 'cancel-my-last') {
+      const fileId = context.getState().classes.activeNotebookId;
+      if (fileId && await cancelMyLast(context, el)) await activateAndLoadNotebook(fileId, context);
+    } else if (a === 'landing-enter' && isLandingPreviewMode()) {
       closeLandingPreview();
     } else if (a === 'open-landing-preview') {
       openLandingPreview();
@@ -151,9 +161,10 @@ export function initEventDelegation(context: FeatureContext): void {
       });
       renderCurrentTab(context.getState().session.currentTab, context);
     } else if (a === 'copy-history-all' && ds.groupKey) {
-      await copyHistoryAll(ds.groupKey, context, el);
+      await copyRecords(historyGroupCache[ds.groupKey]?.items || [], context, el);
     } else if (a === 'copy-single-attendance' && ds.attendanceId) {
-      await copySingleAttendance(ds.attendanceId, context, el);
+      const records = context.getState().history.records.filter(item => item.id === ds.attendanceId);
+      await copyRecords(records, context, el);
     } else if (a === 'scroll-history-right' && ds.target) {
       document.getElementById(ds.target)?.scrollBy({ left: 160, behavior: 'smooth' });
     } else if (a === 'toggle-export-menu' && ds.target) {

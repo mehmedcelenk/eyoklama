@@ -8,7 +8,8 @@ import type { AttendanceRecord, FeatureContext } from '../../data/models/types';
 import { dayKey } from '../../shared/date';
 import { escapeHtml } from '../../shared/sanitization';
 import { toast } from '../../shared/toast';
-import { downloadAttendanceCsv } from './export-formats';
+import { copyRecords } from './export-actions';
+import { quickExport } from './quick-export';
 import { handleExcusedFlowAction, renderExcusedFlowHtml, resetExcusedFlow, stepBackExcusedFlow } from './excused-flow-view';
 import {
   getUnseenPatternCount,
@@ -17,7 +18,7 @@ import {
   renderAbsencesSummaryHtml,
   renderPatternsOnlyHtml
 } from './history-absences-view';
-import { renderCategoryMenuHtml, renderHistoryHomeHtml } from './history-home-menus';
+import { reportFormats, renderCategoryMenuHtml, renderHistoryHomeHtml } from './history-home-menus';
 import { handleParentNotifyAction, renderParentNotifyFlowHtml, resetParentNotifyFlow, stepBackParentNotifyFlow } from './parent-notify-view';
 
 export type ExportDatePreset = 'all' | 'today' | 'week' | 'month' | 'custom';
@@ -101,10 +102,6 @@ export function filterHistoryRecords(
   });
 }
 
-const PRESET_LABELS: Record<ExportDatePreset, string> = {
-  today: 'Bugün', week: 'Bu Hafta', month: 'Bu Ay', all: 'Tüm Zamanlar', custom: 'Özel'
-};
-
 export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCount: number): string {
   const state = context.getState();
   const lists = state.classes.lists || [];
@@ -112,7 +109,10 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
 
   const unseenPatterns = getUnseenPatternCount(state.history.records);
 
-  if (flowStep === 'home') return renderHistoryHomeHtml(totalRecords, unseenPatterns);
+  if (flowStep === 'home') {
+    const book = state.classes.notebooks?.find(item => item.fileId === state.classes.activeNotebookId);
+    return renderHistoryHomeHtml(totalRecords, unseenPatterns, book?.canEdit);
+  }
   if (flowStep === 'cat-absence' || flowStep === 'cat-export') {
     return renderCategoryMenuHtml(flowStep, totalRecords, unseenPatterns);
   }
@@ -176,56 +176,10 @@ export function renderHistoryFilterBarHtml(context: FeatureContext, filteredCoun
     const grpName = filterState.selectedGroupId === 'all'
       ? 'Tüm Sınıflar'
       : lists.find((l) => l.id === filterState.selectedGroupId)?.name || 'Sınıf';
-    return `
-      <div class="stack wizard-focus-stage" style="gap:14px">
-        <div class="stack" style="gap:4px">
-          <span class="onboarding-eyebrow">${PRESET_LABELS[filterState.datePreset]} · ${escapeHtml(grpName)} · ${filteredCount} ders</span>
-          <h2 class="wizard-hero-question" style="margin:0">Nasıl indirmek istersin?</h2>
-        </div>
-        <div class="ios-settings-group">
-          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="class-pdf">
-            <div class="ios-list-row-copy"><span class="ios-list-row-title">Sınıf Raporu (PDF)</span><span class="ios-list-row-sub">Tek sınıfın devamsızlık özeti</span></div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="day-pdf">
-            <div class="ios-list-row-copy"><span class="ios-list-row-title">Günlük Rapor (PDF)</span><span class="ios-list-row-sub">Günün tüm sınıfları tek sayfada</span></div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-list-row" data-action="history-quick-export" data-format="pdf">
-            <div class="ios-list-row-copy"><span class="ios-list-row-title">Genel Çizelge (PDF)</span><span class="ios-list-row-sub">Seçili dönemin tam matrisi</span></div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-        </div>
-        <div class="ops-format-strip">
-          <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="csv">Excel</button>
-          <button type="button" class="ops-format-btn" data-action="history-quick-export" data-format="whatsapp">WhatsApp</button>
-        </div>
-      </div>
-    `;
+    return reportFormats(filterState.datePreset, grpName, filteredCount);
   }
 
   return '';
-}
-
-async function copyFilteredWhatsAppSummary(records: AttendanceRecord[], context: FeatureContext): Promise<void> {
-  if (!records.length) { toast('Kopyalanacak yoklama kaydı bulunamadı.'); return; }
-  const cache = context.getState().history.sessionDetailsCache;
-  const lines: string[] = [];
-  for (const rec of records.slice(0, 15)) {
-    const entries = cache[rec.id]?.entries || rec.entries || [];
-    const absent = entries.filter((e) => e.status === 'absent');
-    const excused = entries.filter((e) => e.status === 'excused');
-    const dateStr = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(rec.takenAt));
-    lines.push(`${rec.listName} · ${dateStr}`);
-    if (!absent.length && !excused.length) lines.push('+');
-    else {
-      absent.forEach((e) => lines.push(`- ${e.firstName} ${e.lastName}`.trim()));
-      excused.forEach((e) => lines.push(`i ${e.firstName} ${e.lastName}`.trim()));
-    }
-    lines.push('');
-  }
-  if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(lines.join('\n').trim());
-  toast(`${records.length} yoklama WhatsApp için kopyalandı.`);
 }
 
 export async function handleHistoryFilterAction(
@@ -237,14 +191,14 @@ export async function handleHistoryFilterAction(
   const lists = context.getState().classes.lists || [];
 
   if (await handleExcusedFlowAction(action, ds, context, () => { flowStep = 'home'; })) return true;
-  if (await handleParentNotifyAction(action, ds, context)) return true;
+  if (await handleParentNotifyAction(action, ds, context, el)) return true;
 
   if (action === 'history-copy-today-absent') {
-    const todayRecs = filterHistoryRecords(context.getState().history.records, {
+    const todayRecs = filterHistoryRecords(context.getState().history.records.filter(record => !record.archivedAt), {
       datePreset: 'today', customStart: '', customEnd: '', selectedGroupId: 'all'
     });
     if (!todayRecs.length) { toast('Bugün alınmış yoklama kaydı yok.'); return true; }
-    await copyFilteredWhatsAppSummary(todayRecs, context);
+    await copyRecords(todayRecs, context, el, true);
     return true;
   }
 
@@ -303,42 +257,15 @@ export async function handleHistoryFilterAction(
     const state = context.getState();
     const visible = state.history.records.filter((r) => !r.archivedAt || state.history.showArchived);
     const matching = filterHistoryRecords(visible);
-    const fmt = ds.format;
-
-    if (fmt === 'blank-pdf') {
-      if (filterState.selectedGroupId !== 'all') {
-        const grpList = state.classes.lists.find((l) => l.id === filterState.selectedGroupId);
-        if (grpList) { const { downloadClassBlankPdf } = await import('./pdf-backup'); await downloadClassBlankPdf(grpList); return true; }
-      }
-      if (!matching.length && state.classes.lists.length > 0) {
-        const { downloadClassBlankPdf } = await import('./pdf-backup'); await downloadClassBlankPdf(state.classes.lists[0]!); return true;
-      }
-      const { downloadMasterBlankPdf } = await import('./pdf-backup');
-      await downloadMasterBlankPdf(matching, 'Yedek-Yoklama', context);
-      return true;
+    try {
+      await quickExport(ds.format, matching, filterState.selectedGroupId, el, context);
+    } catch {
+      toast('Belge hazırlanamadı.', 'err');
     }
-
-    if (!matching.length) { toast('Seçili filtrede indirilecek yoklama kaydı bulunamadı.'); return true; }
-
-    if (fmt === 'class-pdf') {
-      const targetListId = filterState.selectedGroupId !== 'all' ? filterState.selectedGroupId : matching[0]?.listId || '';
-      const { downloadAllClassPdf } = await import('./pdf-class');
-      await downloadAllClassPdf(targetListId, context);
-      return true;
-    }
-    if (fmt === 'day-pdf') {
-      const { downloadDayPdf } = await import('./pdf-day');
-      await downloadDayPdf(dayKey(matching[0]!.takenAt), context);
-      return true;
-    }
-    const label = filterState.datePreset === 'today' ? 'Bugün' : 'Genel-Cizelge';
-    if (fmt === 'pdf') { const { downloadMasterRangePdf } = await import('./pdf-master'); await downloadMasterRangePdf(matching, label, context); }
-    else if (fmt === 'csv') await downloadAttendanceCsv(matching, label, context);
-    else if (fmt === 'whatsapp') await copyFilteredWhatsAppSummary(matching, context);
     return true;
   }
 
-  if (await handleAbsenceSummaryAction(action, ds, context)) return true;
+  if (await handleAbsenceSummaryAction(action, ds, context, el)) return true;
 
   return false;
 }

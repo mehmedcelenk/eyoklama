@@ -1,3 +1,4 @@
+import { copyRow } from './copy';
 /**
  * History Feature View & Accordion Controller (Read-Only)
  * Thin Operator & Reporting Architecture
@@ -42,7 +43,6 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
   const groups = buildHistoryGroups(filteredRecords, state.history.groupingMode, state.history.showArchived);
 
   Object.keys(historyGroupCache).forEach((k) => delete historyGroupCache[k]);
-  (context as unknown as { _historyGroupCache?: Record<string, HistoryGroup> })._historyGroupCache = historyGroupCache;
 
   const cards = renderHistoryCardsHtml(groups, historyGroupCache, context);
 
@@ -175,12 +175,8 @@ export function renderHistoryBody(key: string, context: FeatureContext): void {
       <div class="history-group-actions">
         ${
           g.items[0]
-            ? `<button type="button" class="ops-pill" data-action="share-single-pdf" data-attendance-id="${escapeHtml(g.items[0].id)}" aria-label="PDF Paylaş">
-                PDF Paylaş
-              </button>
-              <button type="button" class="ops-pill" data-action="copy-history-all" data-group-key="${key}" aria-label="Kopyala">
-                Kopyala
-              </button>`
+            ? `<button type="button" class="ops-pill" data-action="download-history-pdf" data-group-key="${key}">PDF</button>
+              ${copyRow(`<button type="button" class="ops-pill" data-action="copy-history-all" data-group-key="${key}">Yoklamayı Kopyala</button>`)}`
             : ''
         }
       </div>

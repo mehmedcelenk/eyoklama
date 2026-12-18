@@ -4,7 +4,7 @@
  * Thin Operator & Reporting Architecture
  */
 
-import type { ConnectedNotebook, NotebookGroup, StudentSortMode } from '../../data/index';
+import type { ConnectedNotebook, NotebookGroup } from '../../data/index';
 import { escapeHtml } from '../../shared/sanitization';
 
 /** Renders main iOS-style Settings screen (Hesabım + Yoklama Defterlerim). */
@@ -192,52 +192,6 @@ export function renderAdvancedSubViewHtml(notebook: ConnectedNotebook): string {
   `;
 }
 
-/** Renders focused "Yoklama Tercihleri" sub-screen (Sıralama, Ders/Not, Ders Etiketleri). */
-export function renderPreferencesSubViewHtml(
-  notebook: ConnectedNotebook,
-  sortMode: StudentSortMode,
-  requireCourseNote: boolean
-): string {
-  const currentTags = (notebook.meta?.courseTags || []).join(', ');
-  const sortButtons: Array<{ mode: StudentSortMode; label: string }> = [
-    { mode: 'kaynak_sira', label: 'Tablodaki sıra' },
-    { mode: 'alfabetik', label: 'Alfabetik (A–Z)' },
-    { mode: 'ogrenci_no', label: 'Öğrenci No' }
-  ];
-
-  return `
-    <div class="stack" style="gap:16px">
-      <div class="ios-settings-group">
-        <div class="ios-settings-row-stack">
-          <div class="row between" style="gap:8px">
-            <span class="ios-settings-title">Öğrenci Sıralaması</span>
-            <button type="button" class="help-q-btn" style="margin-right:0" data-action="settings-open-help-guide" data-guide="sort-mode" aria-label="Sıralama nedir">?</button>
-          </div>
-          <div class="ios-segmented" role="group" aria-label="Öğrenci sıralaması">
-            ${sortButtons.map((b) => `<button type="button" class="ios-segmented-btn ${sortMode === b.mode ? 'active' : ''}" data-action="settings-set-sort-draft" data-sort="${b.mode}" aria-pressed="${sortMode === b.mode}">${b.label}</button>`).join('')}
-          </div>
-        </div>
-        <div class="ios-settings-row">
-          <div class="ios-settings-copy">
-            <span class="ios-settings-title">Ders / Not zorunlu olsun</span>
-            <span class="ios-settings-sub">Yoklama ekranında ders veya not alanı açılır.</span>
-          </div>
-          <button type="button" role="switch" class="ios-switch" aria-checked="${requireCourseNote}" aria-label="Ders veya not zorunlu olsun" data-action="settings-toggle-require-course"></button>
-        </div>
-        ${
-          requireCourseNote
-            ? `<div class="ios-settings-row-stack">
-                <label for="settingsCourseTagsInput" class="ios-settings-title">Ders Etiketleri (Virgülle ayır)</label>
-                <input type="text" id="settingsCourseTagsInput" autocomplete="off" value="${escapeHtml(currentTags)}" placeholder="Matematik, Fizik, Türkçe…" />
-              </div>`
-            : ''
-        }
-      </div>
-      <button type="button" class="btn wizard-primary-cta" data-action="settings-save-meta-prefs">Tercihleri Kaydet</button>
-    </div>
-  `;
-}
-
 /** Renders "Yoklamaları Yönet" sub-screen with Hide (eye-off) & Delete (trash) icon actions. */
 export function renderManageGroupsSubViewHtml(groups: NotebookGroup[], hiddenIds: string[], deletedIds: string[] = []): string {
   const hiddenSet = new Set(hiddenIds);
@@ -264,83 +218,5 @@ export function renderManageGroupsSubViewHtml(groups: NotebookGroup[], hiddenIds
     </div>
   `;
 }
-
-/** Renders clean confirmation screen before removing a notebook from app or trashing in Drive. */
-export function renderDeleteConfirmSubViewHtml(
-  notebook: ConnectedNotebook,
-  isOwner: boolean,
-  isBusy: boolean
-): string {
-  const cleanName = notebook.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR');
-
-  if (!isOwner) {
-    return `
-      <div class="stack" style="gap:16px">
-        <div class="ios-preview-card">
-          <strong>${escapeHtml(cleanName)}</strong>
-          <span class="muted tiny">
-            Bu defter cihazındaki listeden kaldırılır; sahibinin Google Drive dosyasını etkilemez.
-          </span>
-        </div>
-
-        <div class="stack" style="gap:8px">
-          <button type="button" class="btn danger wizard-primary-cta" data-action="settings-leave-notebook">
-            Listemden Kaldır (Defterden Ayrıl)
-          </button>
-          <button type="button" class="btn secondary" data-action="settings-back-detail">
-            Vazgeç
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  const requiredPhrase = `${cleanName} yoklamasını sil`;
-  return `
-    <div class="stack" style="gap:16px">
-      <div class="ios-preview-card" style="gap:8px">
-        <strong>${escapeHtml(cleanName)}</strong>
-        <span class="muted tiny">
-          Silmeyi onaylamak için aşağıya <strong>${escapeHtml(requiredPhrase)}</strong> yazın.
-        </span>
-      </div>
-
-      <div class="field">
-        <label for="settingsDeleteConfirmInput" class="visually-hidden">Silme onay metni</label>
-        <input
-          type="text"
-          id="settingsDeleteConfirmInput"
-          data-required-phrase="${escapeHtml(requiredPhrase)}"
-          placeholder="${escapeHtml(requiredPhrase)}"
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          ${isBusy ? 'disabled' : ''}
-        />
-      </div>
-
-      <div class="stack" style="gap:8px">
-        <button
-          type="button"
-          id="settingsConfirmDeleteBtn"
-          class="btn danger wizard-primary-cta ${isBusy ? 'loading' : ''}"
-          data-action="settings-trash-notebook"
-          disabled
-        >
-          ${isBusy ? 'Siliniyor…' : 'Onaylıyorum, silinsin'}
-        </button>
-        <button
-          type="button"
-          class="btn secondary"
-          data-action="settings-leave-notebook"
-          ${isBusy ? 'disabled' : ''}
-        >
-          Sadece bu uygulamadan kaldır
-        </button>
-        <button type="button" class="btn secondary" data-action="settings-back-main" ${isBusy ? 'disabled' : ''}>
-          Vazgeç
-        </button>
-      </div>
-    </div>
-  `;
-}
+export { renderDeleteConfirmSubViewHtml } from './delete-view';
+export { renderPreferencesSubViewHtml } from './preferences';

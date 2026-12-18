@@ -1,3 +1,4 @@
+import { cancelledHeader } from './last-attendance';
 /**
  * Google Sheets Matrix I/O Engine
  * Handles Source Sheet preview/reading, eYoklama notebook parsing, attendance session writing,
@@ -168,7 +169,10 @@ export async function loadEYoklamaNotebook(
 
   const groups: NotebookGroup[] = groupSheets.map((gs, idx) => {
     const rows = valueRanges[rangeCursor++]?.values || [];
-    const sessionHeaders = (rows[0] || []).slice(3).map((h) => String(h ?? '').trim());
+    const sessionHeaders = (rows[0] || []).slice(3).map(cell => {
+      const title = String(cell ?? '').trim();
+      return title.startsWith(cancelledHeader) ? '' : title;
+    });
     const sessionColumns: Record<string, AttendanceSymbol>[] = sessionHeaders.map(() => ({}));
     const students: NotebookStudent[] = [];
 

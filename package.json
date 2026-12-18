@@ -6,6 +6,7 @@
   "description": "eYoklama - Vibecoding-Safe Native DOM Architecture",
   "scripts": {
     "dev": "vite",
+    "dev:plus": "VITE_PLUS_PILOT=true vite --host localhost --strictPort --open /demo",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check:types": "tsc --noEmit",

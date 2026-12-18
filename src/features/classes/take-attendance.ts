@@ -20,7 +20,7 @@ import {
   getRecentSaveTimestamps,
   isUnauthorizedSheetError,
   recordSaveTimestamp,
-  requestGoogleToken
+  refreshSameAccount
 } from '../../data/index';
 import { isStudentExcusedOnDate } from '../../data/models/excused';
 import { toast } from '../../shared/toast';
@@ -210,8 +210,7 @@ export async function submitTakeAttendance(
   );
   const teacherNote = state.session.displayName || state.session.email || 'Öğretmen';
 
-  // Check offline status first
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  const queueForLater = () => {
     const payload: PendingAttendancePayload = {
       id: `pending_${Date.now()}`,
       spreadsheetId: activeNotebookId,
@@ -221,10 +220,16 @@ export async function submitTakeAttendance(
       headerTitle,
       takenAtIso: new Date(takeState.dateTimeLocal || Date.now()).toISOString(),
       teacherNote,
+      teacherEmail: state.session.email,
       marksByStudentNo: { ...takeState.marksByStudentNo },
       createdAtMs: Date.now()
     };
     enqueueOfflineAttendance(payload);
+  };
+
+  // Check offline status first
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    queueForLater();
     toast('Çevrimdışısınız. Yoklama cihaz kuyruğuna kaydedildi; internet gelince gönderilecek.');
     return true;
   }
@@ -239,6 +244,7 @@ export async function submitTakeAttendance(
       group,
       headerTitle,
       teacherNote,
+      teacherEmail: state.session.email,
       marksByStudentNo: takeState.marksByStudentNo
     });
 
@@ -267,19 +273,7 @@ export async function submitTakeAttendance(
     }
 
     // Network failure fallback -> enqueue to offline queue so work is never lost
-    const payload: PendingAttendancePayload = {
-      id: `pending_${Date.now()}`,
-      spreadsheetId: activeNotebookId,
-      yoklamaId: group.yoklamaId,
-      sheetId: group.sheetId,
-      groupName: group.name,
-      headerTitle,
-      takenAtIso: new Date(takeState.dateTimeLocal || Date.now()).toISOString(),
-      teacherNote,
-      marksByStudentNo: { ...takeState.marksByStudentNo },
-      createdAtMs: Date.now()
-    };
-    enqueueOfflineAttendance(payload);
+    queueForLater();
     toast('Bağlantı hatası: Yoklama bekleyen kuyruğa alındı.');
     await context.refresh();
     return false;
@@ -291,7 +285,9 @@ export async function submitTakeAttendance(
  */
 export async function refreshSessionAndRetrySave(context: FeatureContext): Promise<boolean> {
   try {
-    const freshToken = await requestGoogleToken();
+    const account = context.getState().session;
+    const freshToken = await refreshSameAccount(account.email);
+    if (context.getState().session.email !== account.email) throw new Error('Hesap değişti.');
     context.setState({ session: { accessToken: freshToken, isAuthenticated: true } });
     takeState.needsTokenRefresh = false;
     return await submitTakeAttendance(context, true);
@@ -314,6 +310,9 @@ export async function flushOfflineAttendanceQueue(context: FeatureContext): Prom
   const groups = context.getState().classes.groups || [];
 
   for (const item of queue) {
+    const state = context.getState();
+    if (item.spreadsheetId !== state.classes.activeNotebookId) continue;
+    if (item.teacherEmail && item.teacherEmail !== state.session.email) continue;
     const grp = groups.find((g) => g.yoklamaId === item.yoklamaId);
     if (!grp) continue;
     try {
@@ -322,6 +321,7 @@ export async function flushOfflineAttendanceQueue(context: FeatureContext): Prom
         group: grp,
         headerTitle: item.headerTitle,
         teacherNote: item.teacherNote,
+        teacherEmail: item.teacherEmail,
         marksByStudentNo: item.marksByStudentNo
       });
       dequeueOfflineAttendance(item.id);

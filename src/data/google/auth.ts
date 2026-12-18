@@ -219,3 +219,12 @@ export async function getGoogleSession(accessToken: string): Promise<GoogleSessi
     accessToken
   };
 }
+
+export async function refreshSameAccount(email: string): Promise<string> {
+  const token = await requestGoogleToken({loginHint: email});
+  const profile = await getGoogleSession(token);
+  if (!email.trim() || profile.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    throw new Error('Farklı Google hesabı seçildi. İşleme aynı hesapla devam edin.');
+  }
+  return token;
+}

@@ -176,3 +176,5 @@
   .grid { grid-template-columns: repeat(2, 1fr); }
   .card { padding: 17px; }
 }
+
+.home-search { width: min(420px, calc(100% - 48px)); }

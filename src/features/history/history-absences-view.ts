@@ -1,3 +1,4 @@
+import { copyRow, copyText, whatsappIcon } from './copy';
 /**
  * Read-Only Absence Summary (`Devamsızlık Özeti`) & Regular Patterns (`Düzenli Devamsızlıklar`)
  * Includes unseen-pattern badge tracking via localStorage and 1-tap WhatsApp messaging.
@@ -5,14 +6,11 @@
 
 import type { AttendanceRecord, FeatureContext } from '../../data/models/types';
 import { escapeHtml } from '../../shared/sanitization';
-import { toast } from '../../shared/toast';
 import { analyzeStudentAbsences, type StudentAbsenceSummary } from './absence-patterns';
 import { buildWeeklyAdminReport } from './admin-weekly-report';
 import { buildParentNotifyMessage, normalizeTrWaPhone } from './parent-notify-format';
 
 const SEEN_PATTERNS_KEY = 'eyoklama_seen_patterns_v1';
-const WA_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
-
 function getPatternSignature(s: StudentAbsenceSummary): string {
   return `${s.key}::${s.patterns.map((p) => p.label).join('|')}`;
 }
@@ -59,7 +57,7 @@ function renderWaButton(s: StudentAbsenceSummary): string {
       data-student-name="${escapeHtml(s.name)}"
       aria-label="${escapeHtml(s.name)} velisine WhatsApp mesajı gönder"
       title="Veliye WhatsApp'tan yaz"
-    >${WA_SVG}</button>`;
+    >${whatsappIcon}</button>`;
 }
 
 function renderBulkBar(hasItems: boolean): string {
@@ -109,11 +107,12 @@ export function renderPatternsOnlyHtml(records: AttendanceRecord[]): string {
 }
 
 export function renderAbsencesSummaryHtml(records: AttendanceRecord[]): string {
-  const ranked = analyzeStudentAbsences(records).slice(0, 40);
+  const ranked = analyzeStudentAbsences(records);
 
   return `
     <div class="stack wizard-focus-stage" style="gap:16px">
       <h2 class="wizard-hero-question" style="margin:0">Devamsızlık Özeti</h2>
+      ${ranked.length ? copyRow('<button type="button" class="btn secondary" data-action="copy-absence-report">Devamsızlık Raporunu Kopyala</button>') : ''}
       <div class="ios-settings-group">
         ${
           ranked.length
@@ -143,18 +142,20 @@ export function renderAbsencesSummaryHtml(records: AttendanceRecord[]): string {
 export async function handleAbsenceSummaryAction(
   action: string,
   ds: DOMStringMap,
-  context: FeatureContext
+  context: FeatureContext,
+  button: HTMLElement
 ): Promise<boolean> {
+  if (action === 'copy-absence-report') {
+    const students = analyzeStudentAbsences(context.getState().history.records);
+    const lines = students.map(student =>
+      `${student.name} · ${student.group} · ${student.absent} yok · ${student.excused} izinli`
+    );
+    await copyText(button, ['Devamsızlık Özeti', ...lines].join('\n'));
+    return true;
+  }
   if (action === 'history-copy-weekly-admin') {
     const text = buildWeeklyAdminReport(context.getState().history.records);
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-    } catch {
-      // clipboard optional
-    }
-    toast('Haftalık idare özeti kopyalandı', 'ok');
+    await copyText(button, text);
     return true;
   }
   if (action !== 'absence-wa-student') return false;
@@ -171,14 +172,6 @@ export async function handleAbsenceSummaryAction(
     records: state.history.records
   });
 
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(msg);
-    }
-  } catch {
-    // clipboard optional
-  }
-
   const activeNb = (state.classes.notebooks || []).find((n) => n.fileId === state.classes.activeNotebookId);
   const rawPhone = studentNo ? activeNb?.meta?.parentPhones?.[studentNo] || '' : '';
   const waPhone = normalizeTrWaPhone(rawPhone);
@@ -186,6 +179,5 @@ export async function handleAbsenceSummaryAction(
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`
     : `https://wa.me/?text=${encodeURIComponent(msg)}`;
   window.open(url, '_blank', 'noopener,noreferrer');
-  toast('Mesaj kopyalandı, WhatsApp açılıyor', 'ok');
   return true;
 }

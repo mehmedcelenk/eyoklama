@@ -18,37 +18,16 @@ import type { TakeAttendanceSessionState } from './take-attendance';
 import { renderCustomDatePickerHtml } from './take-date-picker';
 import { sortNotebookStudents } from './wizard-model';
 
-export interface TakeToolbarUiState {
-  showMoreMenu: boolean;
-  showAllSubmenu: boolean;
-  confirmSavePending: boolean;
-  dateConfirmed: boolean;
-}
-
-const toolbarUi: TakeToolbarUiState = {
-  showMoreMenu: false,
-  showAllSubmenu: false,
-  confirmSavePending: false,
-  dateConfirmed: false
-};
-
-export function getTakeToolbarUiState(): TakeToolbarUiState {
-  return toolbarUi;
-}
-
-export function resetTakeToolbarUiState(): void {
-  toolbarUi.showMoreMenu = false;
-  toolbarUi.showAllSubmenu = false;
-  toolbarUi.confirmSavePending = false;
-  toolbarUi.dateConfirmed = false;
-}
-
-const REPEAT_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+import { getTakeToolbarUiState } from './take-toolbar';
+export { getTakeToolbarUiState, resetTakeToolbarUiState, isTakeDateNotToday, renderTakePageActionsHtml, type TakeToolbarUiState } from './take-toolbar';
+const toolbarUi = getTakeToolbarUiState();
 
 export function applyPreviousSessionMarks(group: NotebookGroup, take: TakeAttendanceSessionState): boolean {
   const cols = group.sessionColumns;
   if (!cols || !cols.length) return false;
-  const lastCol = cols[cols.length - 1];
+  let index = cols.length - 1;
+  while (index >= 0 && group.sessionHeaders?.[index] === '') index--;
+  const lastCol = cols[index];
   if (!lastCol) return false;
   for (const stu of group.students) {
     if (stu.status !== 'aktif') continue;
@@ -56,119 +35,6 @@ export function applyPreviousSessionMarks(group: NotebookGroup, take: TakeAttend
     take.marksByStudentNo[stu.studentNo] = prev === '+' || prev === 'i' || prev === '-' ? prev : '-';
   }
   return true;
-}
-
-const LUCIDE_LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-const SEARCH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
-const MORE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>`;
-
-export function isTakeDateNotToday(dateTimeLocal: string, now = new Date()): boolean {
-  if (!dateTimeLocal || dateTimeLocal.length < 10) return false;
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return dateTimeLocal.slice(0, 10) !== `${yyyy}-${mm}-${dd}`;
-}
-
-/**
- * Renders the bottom-center floating capsule for Take Attendance:
- * [Lock Kaydet / Emin misin?] [Search] [...] + dropdown
- */
-export function renderTakePageActionsHtml(params: {
-  notebook?: ConnectedNotebook;
-  takeState: TakeAttendanceSessionState;
-}): string {
-  const { notebook, takeState } = params;
-  const canEdit = notebook ? notebook.canEdit : true;
-  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-  const saveLabel = takeState.isSaving
-    ? 'Kaydediliyor...'
-    : toolbarUi.confirmSavePending
-      ? 'Eminim'
-      : 'Kaydet';
-  const confirmClass = isOffline || !toolbarUi.dateConfirmed
-    ? 'is-locked-unconfirmed'
-    : toolbarUi.confirmSavePending
-      ? 'is-confirming'
-      : '';
-
-  const saveBtnHtml = canEdit
-    ? `<button
-        type="button"
-        class="top-save-btn ${confirmClass} ${takeState.isSaving ? 'loading' : ''}"
-        data-action="submit-take-attendance"
-        ${takeState.isSaving || isOffline ? 'disabled' : ''}
-      >
-        ${LUCIDE_LOCK_SVG}
-        <span>${saveLabel}</span>
-      </button>`
-    : '';
-
-  const allSubmenuHtml = toolbarUi.showAllSubmenu
-    ? `<div class="take-menu-sub" role="menu" aria-label="Tümünü işaretle">
-        <button type="button" class="take-menu-item" data-action="take-mark-all" data-symbol="+">
-          <span>Var (+)</span>
-          <span style="color:var(--green);font-weight:800">+</span>
-        </button>
-        <button type="button" class="take-menu-item" data-action="take-mark-all" data-symbol="-">
-          <span>Yok (-)</span>
-          <span style="color:var(--red);font-weight:800">-</span>
-        </button>
-        <button type="button" class="take-menu-item" data-action="take-mark-all" data-symbol="i">
-          <span>İzinli (i)</span>
-          <span style="color:var(--yellow);font-weight:800">i</span>
-        </button>
-      </div>`
-    : '';
-
-  const dropdownHtml = toolbarUi.showMoreMenu
-    ? `<div class="take-more-dropdown" role="menu">
-        <button type="button" class="take-menu-item ${toolbarUi.showAllSubmenu ? 'active' : ''}" data-action="take-toggle-all-submenu">
-          <span>Tümü</span>
-          <span aria-hidden="true">${toolbarUi.showAllSubmenu ? '▾' : '›'}</span>
-        </button>
-        ${allSubmenuHtml}
-      </div>`
-    : '';
-
-  const copyPrevBtnHtml = canEdit
-    ? `<button
-        type="button"
-        class="top-icon-btn"
-        data-action="take-copy-previous"
-        aria-label="Önceki dersi kopyala"
-        title="Önceki dersi kopyala"
-      >
-        ${REPEAT_SVG}
-      </button>`
-    : '';
-
-  return `
-    ${dropdownHtml}
-    <div class="top-capsule top-page-actions">
-      ${saveBtnHtml}
-      ${copyPrevBtnHtml}
-      <button
-        type="button"
-        class="top-icon-btn ${takeState.showSearchInput || takeState.searchQuery ? 'active' : ''}"
-        data-action="take-toggle-search-box"
-        aria-label="Öğrenci ara"
-        title="Öğrenci ara"
-      >
-        ${SEARCH_SVG}
-      </button>
-      <button
-        type="button"
-        class="top-icon-btn ${toolbarUi.showMoreMenu ? 'active' : ''}"
-        data-action="take-toggle-more-menu"
-        aria-label="Diğer seçenekler"
-        aria-expanded="${toolbarUi.showMoreMenu}"
-        title="Seçenekler"
-      >
-        ${MORE_SVG}
-      </button>
-    </div>
-  `;
 }
 
 function renderStudentRowHtml(

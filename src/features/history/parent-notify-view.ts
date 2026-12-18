@@ -1,3 +1,4 @@
+import { copyText, copyRow } from './copy';
 /**
  * Step-by-Step `Veli Bilgilendir` Flow (Zero Friction, Zero Server Storage)
  * Parent phone numbers are stored exclusively inside the institution's own Google Sheet (`_eYoklamaMeta`).
@@ -185,25 +186,14 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
         <h2 class="wizard-hero-question" style="margin:0">Veli Mesajı</h2>
       </div>
       <div class="ios-preview-card" style="white-space:pre-wrap;font-size:0.88rem;line-height:1.5">${escapeHtml(msg)}</div>
-      ${
-        savedPhone
-          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-              <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
-              <button type="button" class="btn" data-action="parent-send-whatsapp">WhatsApp'ta Aç</button>
-            </div>`
-          : `<div class="stack" style="gap:10px">
-              <input type="tel" id="parentPhoneInput" class="clean-search-input" placeholder="Veli telefon no (05xx...)" aria-label="Veli telefon numarası" autocomplete="tel" />
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
-                <button type="button" class="btn" data-action="parent-save-and-whatsapp">WhatsApp'ta Aç</button>
-              </div>
-            </div>`
-      }
+      ${savedPhone ? '' : '<input type="tel" id="parentPhoneInput" class="clean-search-input" placeholder="Veli telefon no (05xx...)" aria-label="Veli telefon numarası" autocomplete="tel" />'}
+      ${copyRow('<button type="button" class="btn secondary" data-action="parent-copy-message">Veli Mesajını Kopyala</button>')}
+      <button type="button" class="btn" data-action="${savedPhone ? 'parent-send-whatsapp' : 'parent-save-and-whatsapp'}">Velinin WhatsApp’ını Aç</button>
     </div>
   `;
 }
 
-export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext): Promise<boolean> {
+export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext, button: HTMLElement): Promise<boolean> {
   if (action === 'parent-mode-single') {
     state.step = 'student';
     await context.refresh();
@@ -240,8 +230,7 @@ export async function handleParentNotifyAction(action: string, ds: DOMStringMap,
       fullName: state.fullName, studentNo: state.studentNo, period: state.period,
       style: state.style, records: context.getState().history.records || []
     });
-    if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(msg);
-    toast('Veli mesajı kopyalandı.');
+    await copyText(button, msg);
     return true;
   }
   if (action === 'parent-send-whatsapp' || action === 'parent-save-and-whatsapp') {
@@ -256,6 +245,7 @@ export async function handleParentNotifyAction(action: string, ds: DOMStringMap,
 
     if (action === 'parent-save-and-whatsapp' && activeNb) {
       const updatedMeta: NotebookMeta = {
+        ...activeNb.meta,
         notebookName: activeNb.meta?.notebookName || activeNb.name, version: activeNb.meta?.version ?? 4,
         sortMode: activeNb.meta?.sortMode || 'kaynak_sira', courseTags: activeNb.meta?.courseTags || [],
         requireCourseNote: activeNb.meta?.requireCourseNote, sourceMapping: activeNb.meta?.sourceMapping,

@@ -34,6 +34,17 @@ export default defineConfig({
     }
   },
   plugins: [
+    {
+      name: 'local-report-demo',
+      apply: 'serve',
+      transformIndexHtml(html, context) {
+        if (context.originalUrl?.split('?')[0] !== '/demo') return;
+        return html
+          .replace('<script src="https://accounts.google.com/gsi/client" async></script>',
+            `<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; script-src 'self'; frame-src 'self' blob:">`)
+          .replace('/src/app/main.ts', '/src/app/demo.ts');
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.svg', 'icon-512.svg', 'apple-touch-icon.png'],
