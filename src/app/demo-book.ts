@@ -49,8 +49,8 @@ function makeGroup(id: number, size: number, start: number, today: Date): Notebo
 }
 
 export function makeDemoBook(today = new Date()) {
-  const large = makeGroup(1, 20, 0, today);
-  const groups = [large, ...Array.from({ length: 5 }, (_, index) => makeGroup(index + 2, 20, (index + 1) * 20, today))];
+  const large = makeGroup(1, 12, 0, today);
+  const groups = [large, ...Array.from({ length: 5 }, (_, index) => makeGroup(index + 2, 12, (index + 1) * 12, today))];
   const { lists, records, sessionDetailsCache } = buildHistoryFromNotebookGroups(groups);
   for (const record of records) {
     record.takenByName = teachers[lessons.indexOf(record.courseName || '')]!;
