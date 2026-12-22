@@ -17,6 +17,7 @@ import { toast } from '../../shared/toast';
 import {
   activateAndLoadNotebook,
   advanceWizardStep,
+  discoverAndLoadInitialNotebooks,
   getWizardState,
   handleConnectSharedNotebook,
   handlePickedSourceSheet,
@@ -78,6 +79,16 @@ export async function handleClassesWizardAction(
 
   if (action === 'connect-shared-notebook') {
     await handleConnectSharedNotebook(context);
+    return true;
+  }
+
+  if (action === 'retry-load-notebooks') {
+    const { notebooks, activeNotebookId } = context.getState().classes;
+    if (notebooks?.length && activeNotebookId) {
+      await activateAndLoadNotebook(activeNotebookId, context);
+    } else {
+      await discoverAndLoadInitialNotebooks(context);
+    }
     return true;
   }
 

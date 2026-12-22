@@ -63,37 +63,12 @@ export function getLastTokenExpiresIn(): number {
 }
 
 export function getCachedGoogleSession(): GoogleSession | null {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(CACHED_SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<GoogleSession> & { expiresAt?: number };
-    if (!parsed.accessToken || !parsed.email || !parsed.expiresAt || Date.now() >= parsed.expiresAt) {
-      localStorage.removeItem(CACHED_SESSION_KEY);
-      return null;
-    }
-    return {
-      userId: parsed.userId || '',
-      displayName: parsed.displayName || '',
-      email: parsed.email,
-      accessToken: parsed.accessToken
-    };
-  } catch {
-    return null;
-  }
+  clearCachedGoogleSession();
+  return null;
 }
 
-export function saveCachedGoogleSession(session: GoogleSession, expiresInSec = lastTokenExpiresInSec): void {
-  if (typeof localStorage === 'undefined' || !session.accessToken) return;
-  try {
-    const safeTtlMs = Math.max(60, expiresInSec - 120) * 1000;
-    localStorage.setItem(CACHED_SESSION_KEY, JSON.stringify({
-      ...session,
-      expiresAt: Date.now() + safeTtlMs
-    }));
-  } catch {
-    // Ignore storage quota errors
-  }
+export function saveCachedGoogleSession(_session: GoogleSession, _expiresInSec = lastTokenExpiresInSec): void {
+  clearCachedGoogleSession();
 }
 
 export function clearCachedGoogleSession(): void {
@@ -218,4 +193,13 @@ export async function getGoogleSession(accessToken: string): Promise<GoogleSessi
     email: profile.email || '',
     accessToken
   };
+}
+
+export async function refreshSameAccount(email: string): Promise<string> {
+  const token = await requestGoogleToken({loginHint: email});
+  const profile = await getGoogleSession(token);
+  if (!email.trim() || profile.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    throw new Error('Farklı Google hesabı seçildi. İşleme aynı hesapla devam edin.');
+  }
+  return token;
 }

@@ -56,6 +56,8 @@ export interface ExcusedSchedule {
   studentNo: string;
   fullName: string;
   groupId: string;
+  startsAt?: number;
+  endsAt?: number;
   dates: string[]; // YYYY-MM-DD
 }
 
@@ -69,6 +71,7 @@ export interface NotebookMeta {
   excusedSchedules?: ExcusedSchedule[];
   hiddenGroupIds?: string[];
   deletedGroupIds?: string[];
+  managerPhone?: string;
   parentPhones?: Record<string, string>;
   createdAt: string;
 }
@@ -118,6 +121,7 @@ export interface PendingAttendancePayload {
   headerTitle: string;
   takenAtIso: string;
   teacherNote: string;
+  teacherEmail?: string;
   marksByStudentNo: Record<string, AttendanceSymbol>;
   createdAtMs: number;
 }

@@ -35,4 +35,4 @@ Whenever reading or mutating state:
 - **Immutability:** `store.setState()` shallow-merges each provided slice and notifies subscribers inside `try/catch` blocks.
 - **No Direct Mutation:** Views must never mutate `getState()` directly.
 - **Google Sheet as Source of Truth:** All authoritative student rosters, metadata (`_eYoklamaMeta`), and attendance logs live inside the user's `eYoklama` Google Sheet.
-- **Local Storage (`src/data/storage/local-storage.ts`):** Stores ONLY lightweight device preferences (last active notebook ID, starred group IDs `★`, recent save timestamps for the 3-minute duplicate guard) and the **offline/401 retry queue** for already-submitted attendances that failed to reach Google Sheets.
+- **Local Storage (`src/data/storage/local-storage.ts`):** Stores ONLY lightweight device preferences (last active notebook ID, starred group IDs `★`, recent save timestamps for the 3-minute duplicate guard). No new offline attendance queue is persisted and notebooks are not persisted across accounts; any legacy pending queue entries are only recovered for a verified matching account and never silently deleted when ownership is uncertain.

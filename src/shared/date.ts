@@ -117,17 +117,18 @@ export function formatHistoryDay(day: string): string {
 /**
  * Calculates start/end dates and ISO week number for a given timestamp.
  */
-export function getWeekDetails(iso: string): WeekDetails {
-  const dt = new Date(iso);
-  const dayOfWeek = (dt.getDay() + 6) % 7; // 0 = Monday, 6 = Sunday
+export function weekStartDay(day: string): string {
+  const date = new Date(day + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
 
-  const mon = new Date(dt);
-  mon.setDate(dt.getDate() - dayOfWeek);
+export function getWeekDetails(iso: string): WeekDetails {
+  const startDayStr = weekStartDay(dayKey(iso));
+  const mon = new Date(startDayStr + 'T12:00:00Z');
 
   const sun = new Date(mon);
-  sun.setDate(mon.getDate() + 6);
-
-  const startDayStr = dayKey(mon.toISOString());
+  sun.setUTCDate(mon.getUTCDate() + 6);
   const fStart = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(mon);
   const fEnd = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(sun);
 
@@ -144,11 +145,8 @@ export function getWeekDetails(iso: string): WeekDetails {
  * Calculates month key (YYYY-MM) and Turkish display label.
  */
 export function getMonthDetails(iso: string): MonthDetails {
-  const dt = new Date(iso);
-  const y = dt.getFullYear();
-  const m = dt.getMonth() + 1;
-  const monthStr = `${y}-${String(m).padStart(2, '0')}`;
-  const label = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(dt);
+  const monthStr = dayKey(iso).slice(0, 7);
+  const label = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }).format(new Date(iso));
 
   return {
     key: `month-${monthStr}`,

@@ -6,7 +6,6 @@
 import type { AppState, StateUpdater } from '../data/models/types';
 import {
   getSavedActiveNotebookId,
-  getSavedNotebooks,
   getSavedStarredGroups
 } from '../data/storage/local-storage';
 
@@ -20,7 +19,7 @@ function createInitialState(): AppState {
       currentTab: 'classes'
     },
     classes: {
-      notebooks: getSavedNotebooks(),
+      notebooks: [],
       activeNotebookId: getSavedActiveNotebookId(),
       groups: [],
       starredIds: getSavedStarredGroups(),

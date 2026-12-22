@@ -5,6 +5,7 @@
 
 import type { FeatureContext } from '../../data/models/types';
 import { clearCachedGoogleSession } from '../../data/google/auth';
+import { clearAccountLocalPreferences } from '../../data/storage/local-storage';
 import { toast } from '../../shared/toast';
 
 const $ = (id: string): HTMLElement | null =>
@@ -19,6 +20,7 @@ export async function logout(context: FeatureContext): Promise<void> {
   }
 
   clearCachedGoogleSession();
+  clearAccountLocalPreferences();
   context.setState({
     session: {
       isAuthenticated: false,
@@ -28,7 +30,15 @@ export async function logout(context: FeatureContext): Promise<void> {
       accessToken: '',
       currentTab: 'classes'
     },
-    classes: { lists: [], isLoading: false, loadError: undefined },
+    classes: {
+      notebooks: [],
+      activeNotebookId: '',
+      groups: [],
+      starredIds: [],
+      lists: [],
+      isLoading: false,
+      loadError: undefined
+    },
     history: { records: [], sessionDetailsCache: {}, groupIndex: {} }
   });
 

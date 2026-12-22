@@ -51,6 +51,9 @@ function resolveTopBarModel(context: FeatureContext): {
     const notebooks = state.classes.notebooks || [];
     const activeId = state.classes.activeNotebookId || notebooks[0]?.fileId || '';
     const activeNb = notebooks.find((n) => n.fileId === activeId);
+    if (document.querySelector<HTMLInputElement>('#homeSearch')?.value.trim()) {
+      return { isHome: false, title: 'Arama', backLabel: 'Geri' };
+    }
     const homeTitle = activeNb
       ? activeNb.name.replace(/^eYoklama\s*[—-]\s*/i, '').toLocaleUpperCase('tr-TR')
       : 'eyoklama';
@@ -159,6 +162,14 @@ export function updateTopBar(context: FeatureContext): void {
 function handleUniversalBack(context: FeatureContext): void {
   const state = context.getState();
   const tab = state.session.currentTab;
+
+  const activeSearch = document.querySelector<HTMLInputElement>('#homeSearch');
+  if (activeSearch?.value && !getWizardState().isOpen) {
+    activeSearch.value = '';
+    activeSearch.dispatchEvent(new Event('input'));
+    activeSearch.blur();
+    return;
+  }
 
   if (tab === 'classes') {
     const wiz = getWizardState();

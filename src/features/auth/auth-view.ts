@@ -2,13 +2,12 @@ import type { FeatureContext } from '../../data/models/types';
 import {
   clearCachedGoogleSession,
   clearRememberedGoogleAccount,
-  getCachedGoogleSession,
   getGoogleSession,
   getRememberedGoogleAccount,
   requestGoogleToken,
-  saveCachedGoogleSession,
   saveRememberedGoogleAccount
 } from '../../data/google/auth';
+import { clearAccountLocalPreferences } from '../../data/storage/local-storage';
 import { toast } from '../../shared/toast';
 import { logout } from './logout';
 import { initPwaInstall, handlePwaInstallClick } from './pwa-install';
@@ -33,6 +32,7 @@ const $ = (id: string): HTMLElement | null =>
   typeof document !== 'undefined' ? document.getElementById(id) : null;
 
 export function renderLoginMode(): void {
+  clearCachedGoogleSession();
   $('loginMsg')?.classList.add('hidden');
   const remembered = getRememberedGoogleAccount();
   const rememberedWrap = $('rememberedAccountWrap');
@@ -59,14 +59,9 @@ export function renderLoginMode(): void {
   initLandingView();
 }
 
-export function tryRestoreRememberedSession(context: FeatureContext): boolean {
-  const cached = getCachedGoogleSession();
-  if (!cached) return false;
-  context.setState({ session: { ...cached, isAuthenticated: true } });
-  $('loginView')?.classList.add('hidden');
-  $('appView')?.classList.remove('hidden');
-  context.navigate('classes');
-  return true;
+export function tryRestoreRememberedSession(_context: FeatureContext): boolean {
+  clearCachedGoogleSession();
+  return false;
 }
 
 export async function handleGoogleSignIn(
@@ -83,22 +78,40 @@ export async function handleGoogleSignIn(
   if (activeBtn) activeBtn.disabled = true;
   message?.classList.add('hidden');
   try {
+    const previousEmail = (
+      context.getState().session.email || getRememberedGoogleAccount()?.email || ''
+    ).trim().toLowerCase();
     const remembered = mode === 'remembered' ? getRememberedGoogleAccount() : null;
     const token = await requestGoogleToken({
       loginHint: remembered?.email,
       forceAccountSelect: mode === 'switch'
     });
     const session = await getGoogleSession(token);
+    const nextEmail = session.email.trim().toLowerCase();
+    clearCachedGoogleSession();
+    if (!previousEmail || previousEmail !== nextEmail) {
+      clearAccountLocalPreferences();
+    }
     const rememberBox = $('rememberMeCheck') as HTMLInputElement | null;
     const shouldRemember = rememberBox ? rememberBox.checked : true;
     if (shouldRemember) {
       saveRememberedGoogleAccount({ displayName: session.displayName, email: session.email });
-      saveCachedGoogleSession(session);
     } else {
       clearRememberedGoogleAccount();
-      clearCachedGoogleSession();
     }
-    context.setState({ session: { ...session, isAuthenticated: true } });
+    context.setState({
+      session: { ...session, isAuthenticated: true },
+      classes: {
+        notebooks: [],
+        activeNotebookId: previousEmail === nextEmail ? context.getState().classes.activeNotebookId : '',
+        groups: [],
+        starredIds: previousEmail === nextEmail ? context.getState().classes.starredIds : [],
+        lists: [],
+        isLoading: false,
+        loadError: undefined
+      },
+      history: { records: [], sessionDetailsCache: {}, groupIndex: {} }
+    });
     $('loginView')?.classList.add('hidden');
     $('appView')?.classList.remove('hidden');
     toast('Giriş yapıldı.');

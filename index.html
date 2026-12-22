@@ -11,8 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="eYoklama" />
   <title>eYoklama</title>
 
-  <script src="https://accounts.google.com/gsi/client" async></script>
-  <script type="module" src="./src/app/bootstrap.ts"></script>
+  <script type="module" src="./src/app/main.ts"></script>
 </head>
 
 <body>
@@ -132,6 +131,7 @@
         </div>
       </div>
 
+      <div class="top-nav-right">
       <nav id="topNavActions" class="top-capsule top-nav-actions" aria-label="Ana menü">
         <button id="topClassesBtn" type="button" class="top-icon-btn active" title="Yoklamalar" aria-label="Yoklamalar">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -152,6 +152,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
         </button>
       </nav>
+      <button id="topAiBtn" type="button" class="top-capsule top-icon-btn" data-action="plus-home" aria-label="AI görünümü" title="AI görünümü">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></svg>
+      </button>
+      </div>
     </header>
 
     <section id="classesPage" class="page" tabindex="-1"></section>

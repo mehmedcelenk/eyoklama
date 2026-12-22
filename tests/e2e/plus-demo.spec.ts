@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [390, 1280]) test(`(${width}px) Plus demosunda örnek deftere sorup klasik sınıf ekranına geçilebilir`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto('/demo/plus');
+  await expect(page.getByText('Demo · İBKK eYoklama', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#topNavActions button:visible')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Bu hafta en çok kim gelmedi?' }).click();
+  await expect(page.locator('#plus-answer')).toContainText('En çok gelmeyenler');
+  await page.getByRole('textbox', { name: 'Sorun' }).fill('Bugün sil');
+  await page.getByRole('button', { name: 'Sor', exact: true }).click();
+  await expect(page.locator('#plus-answer')).toContainText('Bu soruyu yanıtlayamadım.');
+  await page.locator('.plus-menu summary').click();
+  await page.getByRole('button', { name: 'Klasik görünüm' }).click();
+  await expect(page.locator('#homeLists')).toBeVisible();
+  await page.locator('#homeLists [data-action="open-take-attendance"]').first().click();
+  await expect(page.locator('.student-tap-row').first()).toBeVisible();
+  await page.locator('#topBackBtn').click();
+  await page.getByRole('button', { name: 'AI görünümü' }).click();
+  await expect(page.getByRole('heading', { name: 'Deftere ne soralım?' })).toBeVisible();
+  await expect(page.locator('#plus-answer')).toContainText('En çok gelmeyenler');
+  await page.locator('.plus-menu summary').click();
+  await page.getByRole('button', { name: 'İzinli Ver' }).click();
+  await expect(page.locator('#historyPage')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kimler izinli?' })).toBeVisible();
+  await page.goto('/demo');
+  await expect(page.locator('#homeLists')).toBeVisible();
+  await expect(page.locator('#plus-question')).toHaveCount(0);
+  await page.getByRole('button', { name: 'AI görünümü' }).click();
+  await expect(page.locator('#plus-question')).toBeVisible();
+});

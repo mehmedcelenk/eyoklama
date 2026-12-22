@@ -1,3 +1,4 @@
+import { copyRow } from './copy';
 /**
  * History Feature View & Accordion Controller (Read-Only)
  * Thin Operator & Reporting Architecture
@@ -39,10 +40,11 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
     return `<div class="history-section stack" style="gap:18px">${renderHistoryFilterBarHtml(context, filteredRecords.length)}</div>`;
   }
 
-  const groups = buildHistoryGroups(filteredRecords, state.history.groupingMode, state.history.showArchived);
+  const { groupingMode, showArchived } = state.history;
+  const groups = buildHistoryGroups(filteredRecords, groupingMode, showArchived);
+  const periods = [['day', 'Gün'], ['week', 'Hafta'], ['month', 'Ay']] as const;
 
   Object.keys(historyGroupCache).forEach((k) => delete historyGroupCache[k]);
-  (context as unknown as { _historyGroupCache?: Record<string, HistoryGroup> })._historyGroupCache = historyGroupCache;
 
   const cards = renderHistoryCardsHtml(groups, historyGroupCache, context);
 
@@ -52,6 +54,10 @@ export function buildHistorySectionHtml(context: FeatureContext): string {
         <div class="history">
           ${cards || `<div class="ios-preview-card" style="text-align:center;padding:24px 16px"><span class="muted tiny">Henüz kayıtlı yoklama yok.</span></div>`}
         </div>
+      </div>
+      <div class="page-actions-dock top-capsule top-page-actions" aria-label="Yoklama dönemi">
+        ${periods.map(([mode, label]) => `<button type="button" class="ios-segmented-btn ${groupingMode === mode ? 'active' : ''}" data-action="history-past-period"
+          data-mode="${mode}" aria-pressed="${groupingMode === mode}">${label}</button>`).join('')}
       </div>
       ${renderHistoryFabHtml()}
     </div>
@@ -175,12 +181,8 @@ export function renderHistoryBody(key: string, context: FeatureContext): void {
       <div class="history-group-actions">
         ${
           g.items[0]
-            ? `<button type="button" class="ops-pill" data-action="share-single-pdf" data-attendance-id="${escapeHtml(g.items[0].id)}" aria-label="PDF Paylaş">
-                PDF Paylaş
-              </button>
-              <button type="button" class="ops-pill" data-action="copy-history-all" data-group-key="${key}" aria-label="Kopyala">
-                Kopyala
-              </button>`
+            ? `<button type="button" class="ops-pill" data-action="download-history-pdf" data-group-key="${key}">PDF</button>
+              ${copyRow(`<button type="button" class="ops-pill" data-action="copy-history-all" data-group-key="${key}">Yoklamayı Kopyala</button>`)}`
             : ''
         }
       </div>

@@ -1,6 +1,15 @@
+node_modules/
+dist/
 test-results/
 playwright-report/
 .vite/
+.wrangler/
+.aws/
+.codex/
 *.log
+.env
 .env.local
-
+.env.*.local
+/*.csv
+/*.html
+!/index.html

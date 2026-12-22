@@ -1,0 +1,53 @@
+.quick-trigger { margin-left: auto; }
+body:has(.quick-menu[open]) { overflow: hidden; }
+.quick-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(215px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 4px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 15px;
+  background: #161618;
+  box-shadow: 0 12px 34px #0009;
+}
+.quick-menu::backdrop {
+  background: #0003;
+}
+.quick-menu .take-menu-item { min-height: 44px; border-radius: 0; }
+.quick-menu .take-menu-item + .take-menu-item { border-top: 1px solid var(--line); }
+.quick-menu button:disabled { opacity: .45; }
+.quick-menu button:focus-visible { outline: 2px solid var(--blue); }
+.manager-phone { margin-top: 16px; }
+.manager-phone summary { cursor: pointer; justify-content: space-between; }
+.manager-phone summary::-webkit-details-marker { display: none; }
+.manager-phone > .stack { padding: 14px; border-top: 1px solid var(--line); }
+.minute-picker { min-height: 160px; }
+.minute-picker label {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 120px;
+  background: #222226;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.minute-picker input[type="number"] {
+  appearance: textfield;
+  width: 4ch;
+  padding: 0;
+  border: none;
+  text-align: center;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+}
+.minute-picker input::-webkit-inner-spin-button { appearance: none; }
+body:has(.quick-menu[open]) :is(.list-card:not(.quick-active), .top-nav) {
+  filter: blur(5px);
+}
+.quick-menu .take-menu-item.is-selected {
+  background: #28282b;
+  border-radius: 8px;
+}
+.quick-menu input { margin-block: 6px; }

@@ -46,6 +46,36 @@ describe('Google Drive Discovery & Sharing (drive.ts)', () => {
     expect(calledUrl.searchParams.get('q')).toContain("appProperties has { key='eyoklama' and value='true' }");
   });
 
+  it('discoverNotebooks follows nextPageToken across paginated Drive responses and deduplicates', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          nextPageToken: 'page-2',
+          files: [
+            { id: 'nb-1', name: 'eYoklama — A', ownedByMe: true, capabilities: { canEdit: true } }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          files: [
+            { id: 'nb-1', name: 'eYoklama — A', ownedByMe: true, capabilities: { canEdit: true } },
+            { id: 'nb-2', name: 'eYoklama — B', ownedByMe: false, capabilities: { canEdit: true } }
+          ]
+        })
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const notebooks = await discoverNotebooks('token-abc');
+    expect(notebooks.map((n) => n.fileId)).toEqual(['nb-1', 'nb-2']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondUrl = new URL(fetchMock.mock.calls[1]?.[0] as string);
+    expect(secondUrl.searchParams.get('pageToken')).toBe('page-2');
+  });
+
   it('getNotebookDriveInfo fetches single file metadata', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

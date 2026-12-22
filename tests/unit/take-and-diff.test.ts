@@ -10,82 +10,25 @@ import {
 } from '../../src/features/classes/matrix-history-bridge';
 import {
   cycleStudentAttendanceMark,
-  flushOfflineAttendanceQueue,
+  getRecoverableLegacyQueueItems,
   getTakeAttendanceState,
   isWithinDuplicateSaveWindow,
   nextAttendanceTapSymbol,
   openTakeAttendanceForGroup,
+  recoverLegacyQueueForActiveAccount,
   refreshSessionAndRetrySave,
   resetTakeAttendanceState,
   setAllActiveStudentMarks,
   submitTakeAttendance
 } from '../../src/features/classes/take-attendance';
 import { renderTakeAttendanceViewHtml } from '../../src/features/classes/take-attendance-view';
-import type { AppState, FeatureContext, NotebookGroup } from '../../src/data/models/types';
-import { getOfflineAttendanceQueue } from '../../src/data/storage/local-storage';
+import type { NotebookGroup } from '../../src/data/models/types';
+import {
+  getOfflineAttendanceQueue,
+  saveOfflineAttendanceQueue
+} from '../../src/data/storage/local-storage';
 
-const sampleGroup: NotebookGroup = {
-  yoklamaId: 'yok_9a',
-  sheetId: 200,
-  name: '9-A',
-  totalColumns: 26,
-  sessionHeaders: [],
-  sessionColumns: [],
-  students: [
-    { studentNo: '101', fullName: 'Ayşe Yılmaz', status: 'aktif' },
-    { studentNo: '102', fullName: 'Ali Kaya', status: 'aktif' },
-    { studentNo: '103', fullName: 'Eski Pasif Öğrenci', status: 'pasif' }
-  ]
-};
-
-function makeMockContext(): { state: AppState; context: FeatureContext } {
-  const state: AppState = {
-    session: {
-      isAuthenticated: true,
-      displayName: 'Mehmet Hoca',
-      email: 'mehmet@okul.edu.tr',
-      accessToken: 'tok-valid',
-      currentTab: 'classes'
-    },
-    classes: {
-      notebooks: [
-        {
-          fileId: 'sheet-1',
-          name: 'eYoklama — Atatürk Lisesi',
-          ownedByMe: true,
-          canEdit: true
-        }
-      ],
-      activeNotebookId: 'sheet-1',
-      groups: [JSON.parse(JSON.stringify(sampleGroup)) as NotebookGroup],
-      starredIds: [],
-      lists: [],
-      isLoading: false
-    },
-    history: {
-      records: [],
-      groupingMode: 'day',
-      groupIndex: {},
-      sessionDetailsCache: {},
-      showArchived: false
-    }
-  };
-
-  const context: FeatureContext = {
-    getState: () => state,
-    setState: (updater) => {
-      const partial = typeof updater === 'function' ? updater(state) : updater;
-      if (partial.session) state.session = { ...state.session, ...partial.session };
-      if (partial.classes) state.classes = { ...state.classes, ...partial.classes };
-      if (partial.history) state.history = { ...state.history, ...partial.history };
-    },
-    navigate: vi.fn(),
-    refresh: vi.fn().mockResolvedValue(undefined),
-    updateTopBar: vi.fn()
-  };
-
-  return { state, context };
-}
+import { sampleGroup, makeMockContext } from './attendance-fixture';
 
 beforeEach(() => {
   localStorage.clear();
@@ -167,6 +110,7 @@ describe('3-Second Attendance Tap Cycle, Safety Guards & Offline Queue (take-att
       .fn()
       // First save returns 401 Unauthorized
       .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({sub: 'teacher', email: context.getState().session.email}) })
       // Retry after refresh succeeds
       .mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
@@ -200,24 +144,87 @@ describe('3-Second Attendance Tap Cycle, Safety Guards & Offline Queue (take-att
     expect(getTakeAttendanceState().needsTokenRefresh).toBe(false);
   });
 
-  it('queues attendance in localStorage when offline and flushes when back online', async () => {
+  it('keeps marks in memory without queueing offline and shows retry banner when offline', async () => {
     const { context } = makeMockContext();
     vi.stubGlobal('navigator', { onLine: false });
 
     openTakeAttendanceForGroup(sampleGroup);
     cycleStudentAttendanceMark('102');
 
-    const queued = await submitTakeAttendance(context, true);
-    expect(queued).toBe(true);
-    expect(getOfflineAttendanceQueue()).toHaveLength(1);
-
-    // Back online -> flush queue
-    vi.stubGlobal('navigator', { onLine: true });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
-
-    const flushed = await flushOfflineAttendanceQueue(context);
-    expect(flushed).toBe(1);
+    const saved = await submitTakeAttendance(context, true);
+    expect(saved).toBe(false);
     expect(getOfflineAttendanceQueue()).toHaveLength(0);
+    expect(getTakeAttendanceState().marksByStudentNo['102']).toBe('+');
+    expect(getTakeAttendanceState().saveErrorMessage).toContain('İnternet bağlantınız yok');
+
+    const html = renderTakeAttendanceViewHtml({
+      group: sampleGroup,
+      takeState: getTakeAttendanceState()
+    });
+    expect(html).toContain('İnternet bağlantınız yok. Yoklamanız henüz kaydedilmedi.');
+    expect(html).toContain('Tekrar dene');
+    expect(html).toContain('Açık sekme kapanırsa');
+  });
+
+  it('recovers only matching-account legacy queue items and preserves unknown/other-account items untouched', async () => {
+    const { context } = makeMockContext();
+    saveOfflineAttendanceQueue([
+      {
+        id: 'legacy-mine',
+        spreadsheetId: 'sheet-1',
+        yoklamaId: 'yok_9a',
+        sheetId: 200,
+        groupName: '9-A',
+        headerTitle: '22.11.2026 · 09:15',
+        takenAtIso: '2026-11-22T09:15:00.000Z',
+        teacherNote: 'Mehmet Hoca',
+        teacherEmail: 'mehmet@okul.edu.tr',
+        marksByStudentNo: { '101': '+', '102': '-' },
+        createdAtMs: 1000
+      },
+      {
+        id: 'legacy-unknown-owner',
+        spreadsheetId: 'sheet-1',
+        yoklamaId: 'yok_9a',
+        sheetId: 200,
+        groupName: '9-A',
+        headerTitle: '21.11.2026 · 09:15',
+        takenAtIso: '2026-11-21T09:15:00.000Z',
+        teacherNote: 'Bilinmiyor',
+        marksByStudentNo: { '101': '-', '102': '-' },
+        createdAtMs: 900
+      },
+      {
+        id: 'legacy-other-account',
+        spreadsheetId: 'sheet-1',
+        yoklamaId: 'yok_9a',
+        sheetId: 200,
+        groupName: '9-A',
+        headerTitle: '20.11.2026 · 09:15',
+        takenAtIso: '2026-11-20T09:15:00.000Z',
+        teacherNote: 'Başka Hoca',
+        teacherEmail: 'baska@okul.edu.tr',
+        marksByStudentNo: { '101': '+', '102': '+' },
+        createdAtMs: 800
+      }
+    ]);
+
+    expect(getRecoverableLegacyQueueItems(context).map((i) => i.id)).toEqual(['legacy-mine']);
+
+    const fetchMock = vi
+      .fn()
+      // Pre-write verification: not yet on sheet
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ values: [] }) })
+      // Append column succeeds
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const recovered = await recoverLegacyQueueForActiveAccount(context);
+    expect(recovered).toBe(1);
+    expect(getOfflineAttendanceQueue().map((i) => i.id)).toEqual([
+      'legacy-unknown-owner',
+      'legacy-other-account'
+    ]);
   });
 });
 

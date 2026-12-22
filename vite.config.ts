@@ -4,6 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: '/',
+  define: {
+    __PLUS_SANDBOX__: JSON.stringify(process.env.EYOKLAMA_PLUS_TEST_PORT !== undefined)
+  },
   resolve: {
     alias: {
       '@app': path.resolve(__dirname, './src/app'),
@@ -15,13 +18,20 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: true
+    host: process.env.EYOKLAMA_PLUS_TEST_PORT ? '127.0.0.1' : true,
+    proxy: process.env.EYOKLAMA_PLUS_TEST_PORT ? {
+      '^/_plus-test/(access|question|notice|notice-status)$': {
+        target: `http://127.0.0.1:${Number(process.env.EYOKLAMA_PLUS_TEST_PORT)}`,
+        rewrite: path => path.replace('/_plus-test/', '/plus/'),
+        headers: { Authorization: 'Bearer eyoklama-sandbox' }
+      }
+    } : undefined
   },
   build: {
     target: 'es2022',
     outDir: 'dist',
     assetsDir: 'assets',
-    sourcemap: true,
+    sourcemap: false,
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html')

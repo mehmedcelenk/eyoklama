@@ -5,8 +5,9 @@
  * and excused students with dates.
  */
 
-import type { AttendanceRecord } from '../../data/models/types';
-import { dayKey } from '../../shared/date';
+import { coversTime } from '../../data/models/excused';
+import type { AttendanceRecord, ExcusedSchedule } from '../../data/models/types';
+import { dayKey, formatCardTime, weekStartDay } from '../../shared/date';
 
 const WEEKDAYS_TR = [
   'Pazar',
@@ -24,19 +25,26 @@ function formatShortDay(isoOrKey: string): string {
   return `${parts[2]}.${parts[1]}`;
 }
 
-export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Date()): string {
+function leaveDetails(schedule: ExcusedSchedule): string {
+  if (schedule.startsAt === undefined || schedule.endsAt === undefined) return '';
+  const start = formatCardTime(new Date(schedule.startsAt).toISOString());
+  const end = formatCardTime(new Date(schedule.endsAt).toISOString());
+  const minutes = Math.round((schedule.endsAt - schedule.startsAt) / 60000);
+  const hours = Math.floor(minutes / 60);
+  const duration = [hours ? `${hours} saat` : '', minutes % 60 ? `${minutes % 60} dk` : ''].filter(Boolean).join(' ');
+  return ` · ${start}–${end} (${duration})`;
+}
+
+export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Date(), schedules: ExcusedSchedule[] = []): string {
   const todayStr = dayKey(now.toISOString());
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  startOfWeek.setHours(0, 0, 0, 0);
-  const weekStartStr = dayKey(startOfWeek.toISOString());
+  const weekStartStr = weekStartDay(todayStr);
 
   const weekRecords = records.filter((r) => {
     const d = dayKey(r.takenAt);
     return d >= weekStartStr && d <= todayStr;
   });
 
-  const year = now.getFullYear();
+  const year = todayStr.slice(0, 4);
   const header = `📊 Haftalık Yoklama Özeti (${formatShortDay(weekStartStr)} – ${formatShortDay(todayStr)}.${year})`;
   if (!weekRecords.length) {
     return `${header}\n• Bu hafta henüz kayıtlı yoklama bulunmuyor.`;
@@ -52,7 +60,8 @@ export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Da
 
   for (const rec of weekRecords) {
     const ts = Date.parse(rec.takenAt || '');
-    const weekday = Number.isFinite(ts) ? new Date(ts).getDay() : -1;
+    const weekday = new Date(dayKey(rec.takenAt) + 'T12:00:00Z').getUTCDay();
+    const group = rec.courseName ? rec.listName.split(' · ')[0]! : rec.listName;
     const shortDate = formatShortDay(dayKey(rec.takenAt));
 
     for (const e of rec.entries || []) {
@@ -64,13 +73,15 @@ export function buildWeeklyAdminReport(records: AttendanceRecord[], now = new Da
         presentMarks++;
       } else if (e.status === 'absent') {
         if (weekday >= 0) dayAbsences.set(weekday, (dayAbsences.get(weekday) || 0) + 1);
-        groupAbsences.set(rec.listName, (groupAbsences.get(rec.listName) || 0) + 1);
-        const cur = absents.get(key) || { name, group: rec.listName, count: 0 };
+        groupAbsences.set(group, (groupAbsences.get(group) || 0) + 1);
+        const cur = absents.get(key) || { name, group, count: 0 };
         cur.count++;
         absents.set(key, cur);
       } else if (e.status === 'excused') {
-        const cur = excused.get(key) || { name, group: rec.listName, dates: new Set<string>() };
-        cur.dates.add(shortDate);
+        const cur = excused.get(key) || { name, group, dates: new Set<string>() };
+        const scheduled = schedules.find(item => item.studentNo === e.studentId && item.groupId === rec.listId && item.endsAt !== undefined
+          && coversTime(item, ts, dayKey(rec.takenAt)));
+        cur.dates.add(shortDate + (scheduled ? leaveDetails(scheduled) : ''));
         excused.set(key, cur);
       }
     }

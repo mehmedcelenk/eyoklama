@@ -1,3 +1,4 @@
+import { copyText, copyRow } from './copy';
 /**
  * Step-by-Step `Veli Bilgilendir` Flow (Zero Friction, Zero Server Storage)
  * Parent phone numbers are stored exclusively inside the institution's own Google Sheet (`_eYoklamaMeta`).
@@ -18,10 +19,10 @@ import {
 import { renderGroupFilterChipsHtml } from './history-home-menus';
 export { buildParentNotifyMessage, type NotifyDatePreset, type ParentMessageStyle };
 
-type NotifyStep = 'mode' | 'student' | 'period' | 'style' | 'preview';
+type NotifyStep = 'student' | 'period' | 'style' | 'preview';
 
 const state = {
-  step: 'mode' as NotifyStep,
+  step: 'student' as NotifyStep,
   searchQuery: '',
   filterGroupId: '',
   studentNo: '',
@@ -33,7 +34,7 @@ const state = {
 };
 
 export function resetParentNotifyFlow(): void {
-  state.step = 'mode';
+  state.step = 'student';
   state.searchQuery = '';
   state.filterGroupId = '';
   state.studentNo = '';
@@ -48,7 +49,6 @@ export function stepBackParentNotifyFlow(): boolean {
   if (state.step === 'preview') { state.step = 'style'; return true; }
   if (state.step === 'style') { state.step = 'period'; return true; }
   if (state.step === 'period') { state.step = 'student'; return true; }
-  if (state.step === 'student') { state.step = 'mode'; return true; }
   return false;
 }
 
@@ -63,33 +63,6 @@ export function handleParentNotifySearchInput(inputEl: HTMLInputElement, context
 
 export function renderParentNotifyFlowHtml(context: FeatureContext): string {
   const appState = context.getState();
-
-  if (state.step === 'mode') {
-    return `
-      <div class="stack wizard-focus-stage" style="gap:14px">
-        <h2 class="wizard-hero-question" style="margin:0">Nasıl bilgilendirmek istersin?</h2>
-        <div class="ios-option-list" style="gap:10px">
-          <button type="button" class="ios-option-card" data-action="parent-mode-single">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title">Tek Tek Bilgilendir</strong>
-              <span class="ios-option-sub">Öğrenci seç, hazır WhatsApp mesajını kopyala veya gönder</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="ios-option-card" style="opacity:0.72" data-action="open-quote">
-            <div class="ios-option-copy">
-              <strong class="ios-option-title" style="display:inline-flex;align-items:center;gap:8px">
-                <span>🔒 Toplu Bilgilendir</span>
-                <span class="smart-col-badge">Kurumsal</span>
-              </strong>
-              <span class="ios-option-sub">Gelmeyen tüm öğrencilerin velilerine tek tıkla otomatik WhatsApp gönder</span>
-            </div>
-            <span class="ios-chevron" aria-hidden="true">›</span>
-          </button>
-        </div>
-      </div>
-    `;
-  }
 
   if (state.step === 'student') {
     const q = state.searchQuery.trim().toLocaleLowerCase('tr-TR');
@@ -185,30 +158,14 @@ export function renderParentNotifyFlowHtml(context: FeatureContext): string {
         <h2 class="wizard-hero-question" style="margin:0">Veli Mesajı</h2>
       </div>
       <div class="ios-preview-card" style="white-space:pre-wrap;font-size:0.88rem;line-height:1.5">${escapeHtml(msg)}</div>
-      ${
-        savedPhone
-          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-              <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
-              <button type="button" class="btn" data-action="parent-send-whatsapp">WhatsApp'ta Aç</button>
-            </div>`
-          : `<div class="stack" style="gap:10px">
-              <input type="tel" id="parentPhoneInput" class="clean-search-input" placeholder="Veli telefon no (05xx...)" aria-label="Veli telefon numarası" autocomplete="tel" />
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-                <button type="button" class="btn secondary" data-action="parent-copy-message">Kopyala</button>
-                <button type="button" class="btn" data-action="parent-save-and-whatsapp">WhatsApp'ta Aç</button>
-              </div>
-            </div>`
-      }
+      ${savedPhone ? '' : '<input type="tel" id="parentPhoneInput" class="clean-search-input" placeholder="Veli telefon no (05xx...)" aria-label="Veli telefon numarası" autocomplete="tel" />'}
+      ${copyRow('<button type="button" class="btn secondary" data-action="parent-copy-message">Veli Mesajını Kopyala</button>')}
+      <button type="button" class="btn" data-action="${savedPhone ? 'parent-send-whatsapp' : 'parent-save-and-whatsapp'}">Velinin WhatsApp’ını Aç</button>
     </div>
   `;
 }
 
-export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext): Promise<boolean> {
-  if (action === 'parent-mode-single') {
-    state.step = 'student';
-    await context.refresh();
-    return true;
-  }
+export async function handleParentNotifyAction(action: string, ds: DOMStringMap, context: FeatureContext, button: HTMLElement): Promise<boolean> {
   if (action === 'parent-filter-group' && ds.groupId) {
     state.filterGroupId = state.filterGroupId === ds.groupId ? '' : ds.groupId;
     await context.refresh();
@@ -240,8 +197,7 @@ export async function handleParentNotifyAction(action: string, ds: DOMStringMap,
       fullName: state.fullName, studentNo: state.studentNo, period: state.period,
       style: state.style, records: context.getState().history.records || []
     });
-    if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(msg);
-    toast('Veli mesajı kopyalandı.');
+    await copyText(button, msg);
     return true;
   }
   if (action === 'parent-send-whatsapp' || action === 'parent-save-and-whatsapp') {
@@ -256,6 +212,7 @@ export async function handleParentNotifyAction(action: string, ds: DOMStringMap,
 
     if (action === 'parent-save-and-whatsapp' && activeNb) {
       const updatedMeta: NotebookMeta = {
+        ...activeNb.meta,
         notebookName: activeNb.meta?.notebookName || activeNb.name, version: activeNb.meta?.version ?? 4,
         sortMode: activeNb.meta?.sortMode || 'kaynak_sira', courseTags: activeNb.meta?.courseTags || [],
         requireCourseNote: activeNb.meta?.requireCourseNote, sourceMapping: activeNb.meta?.sourceMapping,

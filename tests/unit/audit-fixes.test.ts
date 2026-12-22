@@ -183,7 +183,7 @@ describe('Audit Fix #4: iOS Settings Screen, Auto-Loading 2-Step Teachers & Driv
     await handleSettingsAction('settings-open-advanced', { fileId: 'nb-1' }, document.createElement('button'), context);
     const advHtml = document.getElementById('settingsPage')?.innerHTML || '';
     expect(advHtml).toContain('Hocalar ve Erişim');
-    expect(advHtml).toContain('Öğrenci Listesini Güncelle');
+    expect(advHtml).toContain('Öğrenci listesi');
   });
 
   it('auto-loads teachers in Hocalar ve Erişim and walks through 2-step add flow', async () => {

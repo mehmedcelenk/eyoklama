@@ -2,9 +2,9 @@
  * 3-Second Attendance Taking Engine (`Gelene Tıkla · İzinliye Çift Tıkla`)
  * - Default mark: `-` (Absent) -> 1st tap: `+` (Present) -> 2nd tap: `i` (Excused) -> 3rd tap: `-`
  * - Speed tools: "Tümünü Var (+)" / "Tümünü Sıfırla (-)", quick search, editable date-time, course tags
- * - Safety guards: double-submit lock, 3-minute duplicate guard, 401 refresh-and-save, offline retry queue
- * - Post-save mini bar: 1-tap WhatsApp Copy & PDF Download
- * Thin Operator & Reporting Architecture — Phase 2D
+ * - Online-only save with double-submit lock, 3-minute duplicate guard, 401 refresh-and-save,
+ *   and pre-retry server verification so dropped responses never create duplicate columns.
+ * Thin Operator & Reporting Architecture
  */
 
 import {
@@ -12,22 +12,25 @@ import {
   type FeatureContext,
   type NotebookGroup,
   type NotebookMeta,
-  type PendingAttendancePayload,
   appendAttendanceSessionColumn,
-  dequeueOfflineAttendance,
-  enqueueOfflineAttendance,
-  getOfflineAttendanceQueue,
+  findWrittenAttendanceColumn,
   getRecentSaveTimestamps,
   isUnauthorizedSheetError,
   recordSaveTimestamp,
-  requestGoogleToken
+  refreshSameAccount
 } from '../../data/index';
 import { isStudentExcusedOnDate } from '../../data/models/excused';
 import { toast } from '../../shared/toast';
+import {
+  getRecoverableLegacyQueueItems,
+  recoverLegacyOfflineQueue
+} from './legacy-queue-recovery';
 import { formatSessionHeaderTitle } from './matrix-history-bridge';
 import { syncNotebookGroupsIntoStore } from './notebook-connect';
 
 export const DUPLICATE_GUARD_WINDOW_MS = 3 * 60 * 1000; // 3 minutes
+
+export type TakeSaveErrorKind = 'offline' | 'uncertain' | 'error';
 
 export interface TakeAttendanceSessionState {
   isOpen: boolean;
@@ -41,6 +44,11 @@ export interface TakeAttendanceSessionState {
   showSearchInput: boolean;
   isSaving: boolean;
   needsTokenRefresh: boolean;
+  saveErrorKind?: TakeSaveErrorKind;
+  saveErrorMessage: string;
+  pendingVerifyColumnIndex?: number;
+  pendingVerifyHeaderTitle?: string;
+  pendingVerifyMarks?: Record<string, AttendanceSymbol>;
   lastSavedRecordId: string;
   lastSavedHeaderTitle: string;
 }
@@ -67,6 +75,11 @@ function createInitialTakeState(): TakeAttendanceSessionState {
     showSearchInput: false,
     isSaving: false,
     needsTokenRefresh: false,
+    saveErrorKind: undefined,
+    saveErrorMessage: '',
+    pendingVerifyColumnIndex: undefined,
+    pendingVerifyHeaderTitle: undefined,
+    pendingVerifyMarks: undefined,
     lastSavedRecordId: '',
     lastSavedHeaderTitle: ''
   };
@@ -109,25 +122,14 @@ export function openTakeAttendanceForGroup(
     }
   }
   takeState = {
+    ...createInitialTakeState(),
     isOpen: true,
     yoklamaId: group.yoklamaId,
     marksByStudentNo: marks,
-    searchQuery: '',
-    dateTimeLocal,
-    courseName: '',
-    showDatePicker: false,
-    showCourseInput: false,
-    showSearchInput: false,
-    isSaving: false,
-    needsTokenRefresh: false,
-    lastSavedRecordId: '',
-    lastSavedHeaderTitle: ''
+    dateTimeLocal
   };
 }
 
-/**
- * Toggles a single student's mark (`-` -> `+` -> `i` -> `-`).
- */
 export function cycleStudentAttendanceMark(studentNo: string): AttendanceSymbol {
   const current = takeState.marksByStudentNo[studentNo] || '-';
   const next = nextAttendanceTapSymbol(current);
@@ -135,9 +137,6 @@ export function cycleStudentAttendanceMark(studentNo: string): AttendanceSymbol 
   return next;
 }
 
-/**
- * Sets all `aktif` students in the current taking-attendance session to `+`, `-`, or `i`.
- */
 export function setAllActiveStudentMarks(group: NotebookGroup, symbol: AttendanceSymbol): void {
   for (const stu of group.students) {
     if (stu.status === 'aktif') {
@@ -174,12 +173,21 @@ function applySavedSessionLocally(
   return newRecordId;
 }
 
+function clearSaveErrors(): void {
+  takeState.saveErrorKind = undefined;
+  takeState.saveErrorMessage = '';
+  takeState.pendingVerifyColumnIndex = undefined;
+  takeState.pendingVerifyHeaderTitle = undefined;
+  takeState.pendingVerifyMarks = undefined;
+}
+
 /**
- * Submits the current attendance session to Google Sheets with:
+ * Submits the current attendance session directly to Google Sheets (online-only):
  * - Double-submit lock (`isSaving`)
  * - 3-minute duplicate save confirmation prompt
+ * - Offline guard: preserves marks in memory, never queues to localStorage
+ * - Pre-retry verification when a prior attempt had an uncertain/dropped response
  * - `401` token-expiry protection (`needsTokenRefresh = true`)
- * - Offline retry queue (`localStorage`) when offline or network fails
  */
 export async function submitTakeAttendance(
   context: FeatureContext,
@@ -195,8 +203,10 @@ export async function submitTakeAttendance(
     return false;
   }
 
+  const isVerifyingRetry = takeState.pendingVerifyColumnIndex !== undefined;
+
   const dupKey = `${activeNotebookId}::${group.yoklamaId}`;
-  if (!bypassDuplicateConfirm && isWithinDuplicateSaveWindow(dupKey)) {
+  if (!bypassDuplicateConfirm && !isVerifyingRetry && isWithinDuplicateSaveWindow(dupKey)) {
     const confirmed =
       typeof window !== 'undefined'
         ? window.confirm('Az önce zaten kaydedildi, yeni ders olarak tekrar eklensin mi?')
@@ -204,60 +214,77 @@ export async function submitTakeAttendance(
     if (!confirmed) return false;
   }
 
-  const headerTitle = formatSessionHeaderTitle(
-    takeState.dateTimeLocal || new Date(),
-    takeState.courseName
-  );
+  const headerTitle = isVerifyingRetry && takeState.pendingVerifyHeaderTitle
+    ? takeState.pendingVerifyHeaderTitle
+    : formatSessionHeaderTitle(takeState.dateTimeLocal || new Date(), takeState.courseName);
   const teacherNote = state.session.displayName || state.session.email || 'Öğretmen';
+  const expectedColIndex = takeState.pendingVerifyColumnIndex ?? (3 + (group.sessionHeaders?.length ?? 0));
+  const marksToSubmit = isVerifyingRetry && takeState.pendingVerifyMarks
+    ? takeState.pendingVerifyMarks
+    : { ...takeState.marksByStudentNo };
 
-  // Check offline status first
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const payload: PendingAttendancePayload = {
-      id: `pending_${Date.now()}`,
-      spreadsheetId: activeNotebookId,
-      yoklamaId: group.yoklamaId,
-      sheetId: group.sheetId,
-      groupName: group.name,
-      headerTitle,
-      takenAtIso: new Date(takeState.dateTimeLocal || Date.now()).toISOString(),
-      teacherNote,
-      marksByStudentNo: { ...takeState.marksByStudentNo },
-      createdAtMs: Date.now()
-    };
-    enqueueOfflineAttendance(payload);
-    toast('Çevrimdışısınız. Yoklama cihaz kuyruğuna kaydedildi; internet gelince gönderilecek.');
-    return true;
+    takeState.saveErrorKind = isVerifyingRetry ? 'uncertain' : 'offline';
+    takeState.saveErrorMessage = isVerifyingRetry
+      ? 'İnternet bağlantınız yok. Önceki kayıt sonucu doğrulanamadı; bağlantı gelince Tekrar dene ile kontrol edin.'
+      : 'İnternet bağlantınız yok. Yoklamanız henüz kaydedilmedi.';
+    toast(takeState.saveErrorMessage, 'err');
+    await context.refresh();
+    return false;
   }
 
+  const token = state.session.accessToken;
   takeState.isSaving = true;
   takeState.needsTokenRefresh = false;
   await context.refresh();
 
   try {
-    const result = await appendAttendanceSessionColumn(state.session.accessToken, {
-      spreadsheetId: activeNotebookId,
-      group,
-      headerTitle,
-      teacherNote,
-      marksByStudentNo: takeState.marksByStudentNo
-    });
+    let columnIndexOverride: number | undefined;
+    let expandedColumnsBy = 0;
+    let alreadyWritten = false;
+
+    if (isVerifyingRetry && takeState.pendingVerifyColumnIndex !== undefined) {
+      const check = await findWrittenAttendanceColumn(token, {
+        spreadsheetId: activeNotebookId,
+        group,
+        headerTitle,
+        marksByStudentNo: marksToSubmit,
+        minColumnIndex: takeState.pendingVerifyColumnIndex
+      });
+      if (context.getState().session.accessToken !== token) return false;
+      if (check.found) {
+        alreadyWritten = true;
+      } else {
+        columnIndexOverride = check.nextColumnIndex;
+      }
+    }
+
+    if (!alreadyWritten) {
+      const result = await appendAttendanceSessionColumn(token, {
+        spreadsheetId: activeNotebookId,
+        group,
+        headerTitle,
+        teacherNote,
+        teacherEmail: state.session.email,
+        marksByStudentNo: marksToSubmit,
+        columnIndexOverride
+      });
+      if (context.getState().session.accessToken !== token) return false;
+      expandedColumnsBy = result.expandedColumnsBy;
+    }
 
     recordSaveTimestamp(dupKey);
-    const savedId = applySavedSessionLocally(
-      group,
-      headerTitle,
-      takeState.marksByStudentNo,
-      result.expandedColumnsBy,
-      context
-    );
+    const savedId = applySavedSessionLocally(group, headerTitle, marksToSubmit, expandedColumnsBy, context);
 
     takeState.isSaving = false;
+    clearSaveErrors();
     takeState.lastSavedRecordId = savedId;
     takeState.lastSavedHeaderTitle = headerTitle;
-    toast('Yoklama Google Sheets’e kaydedildi.');
+    toast(alreadyWritten ? 'Yoklama zaten kaydedilmişti, doğrulandı.' : 'Yoklama Google Sheets’e kaydedildi.');
     await context.refresh();
     return true;
   } catch (err) {
+    if (context.getState().session.accessToken !== token) return false;
     takeState.isSaving = false;
     if (isUnauthorizedSheetError(err)) {
       takeState.needsTokenRefresh = true;
@@ -266,32 +293,23 @@ export async function submitTakeAttendance(
       return false;
     }
 
-    // Network failure fallback -> enqueue to offline queue so work is never lost
-    const payload: PendingAttendancePayload = {
-      id: `pending_${Date.now()}`,
-      spreadsheetId: activeNotebookId,
-      yoklamaId: group.yoklamaId,
-      sheetId: group.sheetId,
-      groupName: group.name,
-      headerTitle,
-      takenAtIso: new Date(takeState.dateTimeLocal || Date.now()).toISOString(),
-      teacherNote,
-      marksByStudentNo: { ...takeState.marksByStudentNo },
-      createdAtMs: Date.now()
-    };
-    enqueueOfflineAttendance(payload);
-    toast('Bağlantı hatası: Yoklama bekleyen kuyruğa alındı.');
+    takeState.saveErrorKind = 'uncertain';
+    takeState.saveErrorMessage =
+      'Kayıt doğrulanamadı. Tekrar denediğinizde ikinci kez yazmadan önce defter kontrol edilir.';
+    takeState.pendingVerifyColumnIndex = expectedColIndex;
+    takeState.pendingVerifyHeaderTitle = headerTitle;
+    takeState.pendingVerifyMarks = marksToSubmit;
+    toast('Kayıt doğrulanamadı. Tekrar dene ile kontrol edebilirsiniz.', 'err');
     await context.refresh();
     return false;
   }
 }
 
-/**
- * Handles 1-tap "Oturumu Yenile ve Kaydet" when the 1-hour Google OAuth token expires (`401`).
- */
 export async function refreshSessionAndRetrySave(context: FeatureContext): Promise<boolean> {
   try {
-    const freshToken = await requestGoogleToken();
+    const account = context.getState().session;
+    const freshToken = await refreshSameAccount(account.email);
+    if (context.getState().session.email !== account.email) throw new Error('Hesap değişti.');
     context.setState({ session: { accessToken: freshToken, isAuthenticated: true } });
     takeState.needsTokenRefresh = false;
     return await submitTakeAttendance(context, true);
@@ -301,40 +319,8 @@ export async function refreshSessionAndRetrySave(context: FeatureContext): Promi
   }
 }
 
-/**
- * Flushes any queued offline attendances from `localStorage` once internet connection is restored.
- */
-export async function flushOfflineAttendanceQueue(context: FeatureContext): Promise<number> {
-  const queue = getOfflineAttendanceQueue();
-  if (!queue.length) return 0;
-  const token = context.getState().session.accessToken;
-  if (!token) return 0;
-
-  let flushed = 0;
-  const groups = context.getState().classes.groups || [];
-
-  for (const item of queue) {
-    const grp = groups.find((g) => g.yoklamaId === item.yoklamaId);
-    if (!grp) continue;
-    try {
-      const res = await appendAttendanceSessionColumn(token, {
-        spreadsheetId: item.spreadsheetId,
-        group: grp,
-        headerTitle: item.headerTitle,
-        teacherNote: item.teacherNote,
-        marksByStudentNo: item.marksByStudentNo
-      });
-      dequeueOfflineAttendance(item.id);
-      applySavedSessionLocally(grp, item.headerTitle, item.marksByStudentNo, res.expandedColumnsBy, context);
-      flushed++;
-    } catch {
-      break;
-    }
-  }
-
-  if (flushed > 0) {
-    toast(`Bekleyen ${flushed} çevrimdışı yoklama Google Sheets’e gönderildi.`);
-    await context.refresh();
-  }
-  return flushed;
+export async function recoverLegacyQueueForActiveAccount(context: FeatureContext): Promise<number> {
+  return await recoverLegacyOfflineQueue(context, applySavedSessionLocally);
 }
+
+export { getRecoverableLegacyQueueItems };

@@ -19,6 +19,7 @@ interface RawDriveFile {
 
 interface RawDriveFileListResponse {
   files?: RawDriveFile[];
+  nextPageToken?: string;
 }
 
 interface RawDrivePermission {
@@ -59,25 +60,39 @@ function mapRawFileToNotebook(file: RawDriveFile): ConnectedNotebook {
  * matching `appProperties has { key='eyoklama' and value='true' }` and `trashed = false`.
  */
 export async function discoverNotebooks(accessToken: string): Promise<ConnectedNotebook[]> {
-  const url = new URL(DRIVE_FILES_URL);
-  url.searchParams.set(
-    'q',
-    "trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and appProperties has { key='eyoklama' and value='true' }"
-  );
-  url.searchParams.set('fields', 'files(id,name,ownedByMe,capabilities(canEdit),appProperties)');
-  url.searchParams.set('orderBy', 'modifiedTime desc');
-  url.searchParams.set('pageSize', '50');
+  const byId = new Map<string, ConnectedNotebook>();
+  let pageToken = '';
 
-  const response = await fetch(url.toString(), {
-    headers: authHeaders(accessToken)
-  });
+  for (let page = 0; page < 20; page++) {
+    const url = new URL(DRIVE_FILES_URL);
+    url.searchParams.set(
+      'q',
+      "trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and appProperties has { key='eyoklama' and value='true' }"
+    );
+    url.searchParams.set('fields', 'nextPageToken,files(id,name,ownedByMe,capabilities(canEdit),appProperties)');
+    url.searchParams.set('orderBy', 'modifiedTime desc');
+    url.searchParams.set('pageSize', '50');
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
 
-  if (!response.ok) {
-    throw new Error('Yoklama defterleri Google Drive üzerinden listelenemedi.');
+    const response = await fetch(url.toString(), {
+      headers: authHeaders(accessToken)
+    });
+
+    if (!response.ok) {
+      throw new Error('Yoklama defterleri Google Drive üzerinden listelenemedi.');
+    }
+
+    const data = (await response.json()) as RawDriveFileListResponse;
+    for (const file of data.files || []) {
+      if (!file.id || byId.has(file.id)) continue;
+      byId.set(file.id, mapRawFileToNotebook(file));
+    }
+
+    if (!data.nextPageToken || data.nextPageToken === pageToken) break;
+    pageToken = data.nextPageToken;
   }
 
-  const data = (await response.json()) as RawDriveFileListResponse;
-  return (data.files || []).filter((f) => Boolean(f.id)).map(mapRawFileToNotebook);
+  return Array.from(byId.values());
 }
 
 /**

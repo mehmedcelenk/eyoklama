@@ -1,11 +1,15 @@
+import { handlePlusHomeAction, renderPlusHome } from './plus-home';
+import { closeReportPreview, handlePreviewAction } from '../features/history/preview';
+import { attachHomeSearch, openSearchTarget } from './home-search';
+import { cancelMyLast } from '../features/history/cancel-last';
 /**
  * Application Shell & Central Event Delegation
  * Thin Operator & Reporting Architecture (3 screens: classes, history, settings)
  */
 
-import { getOfflineAttendanceQueue, type FeatureContext, type TabName } from '../data/index';
+import type { FeatureContext, TabName } from '../data/index';
 import { toast } from '../shared/toast';
-import { updateOfflineAppBadge } from '../shared/web-apis';
+import { releaseWakeLock } from '../shared/web-apis';
 import {
   closeLandingPreview,
   handleGoogleSignIn,
@@ -21,10 +25,14 @@ import {
   handleTakeAttendanceSearchInput
 } from '../features/classes/attendance-actions';
 import {
+  activateAndLoadNotebook,
   discoverAndLoadInitialNotebooks,
-  flushOfflineAttendanceQueue,
   handleClassesWizardAction,
-  renderClassesView
+  renderClassesView,
+  resetRosterUpdateState,
+  resetTakeAttendanceState,
+  resetTakeToolbarUiState,
+  resetWizardState
 } from '../features/classes/classes-view';
 import { handleExcusedSearchInput } from '../features/history/excused-flow-view';
 import { handleParentNotifySearchInput } from '../features/history/parent-notify-view';
@@ -32,13 +40,14 @@ import {
   renderHistoryView,
   loadHistoryGroup,
   historyGroupCache,
-  handleHistoryFilterAction
+  handleHistoryFilterAction,
+  resetHistoryFilterState
 } from '../features/history/history-view';
 import { nextGroupingMode } from '../features/history/grouping';
-import { copySingleAttendance, copyHistoryAll } from '../features/history/export-actions';
+import { copyRecords } from '../features/history/export-actions';
 import { handleHistoryExportAction } from '../features/history/group-export';
 import { toggleExportMenu } from '../features/history/export-menu';
-import { renderSettingsView, handleSettingsAction } from '../features/settings/settings-view';
+import { renderSettingsView, handleSettingsAction, resetSharingState } from '../features/settings/settings-view';
 import { updateTopBar, initTopBarEvents, getPageTitle } from './top-bar';
 
 export { updateTopBar, initTopBarEvents, getPageTitle };
@@ -65,10 +74,33 @@ export function renderCurrentTab(tab: TabName, context: FeatureContext): void {
 
   if (tab === 'classes') {
     renderClassesView(context);
+    if (renderPlusHome(context)) return;
   } else if (tab === 'history') {
     renderHistoryView(context);
   } else if (tab === 'settings') {
     renderSettingsView(context);
+  }
+  attachHomeSearch(context);
+}
+
+function resetFeatureUiForAccountBoundary(): void {
+  resetTakeToolbarUiState();
+  resetTakeAttendanceState();
+  resetRosterUpdateState();
+  resetWizardState('');
+  resetHistoryFilterState();
+  resetSharingState();
+  closeReportPreview();
+  releaseWakeLock();
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll<HTMLDialogElement>('.quick-menu').forEach((d) => d.close());
+    for (const id of ['classesPage', 'historyPage', 'settingsPage']) {
+      const pageEl = document.getElementById(id);
+      if (pageEl) pageEl.innerHTML = '';
+    }
+  }
+  for (const key of Object.keys(historyGroupCache)) {
+    delete historyGroupCache[key];
   }
 }
 
@@ -85,15 +117,12 @@ export function initEventDelegation(context: FeatureContext): void {
   initTopBarEvents(context);
 
   window.addEventListener('offline', () => {
-    toast('Şu an çevrimdışısınız.', 'err');
+    toast('İnternet bağlantınız yok. Yoklamanız henüz kaydedilmedi.', 'err');
     updateTopBar(context);
   });
   window.addEventListener('online', () => {
     toast('İnternet bağlantısı yeniden kuruldu.');
     updateTopBar(context);
-    void flushOfflineAttendanceQueue(context).finally(() => {
-      updateOfflineAppBadge(getOfflineAttendanceQueue().length);
-    });
   });
 
   document.addEventListener('click', async (event: MouseEvent) => {
@@ -104,9 +133,22 @@ export function initEventDelegation(context: FeatureContext): void {
     if (shouldSkipClickDelegation(el)) return;
 
     const a = el.dataset.action;
+    if (a.startsWith('plus-') && await handlePlusHomeAction(a, el, context)) return;
+    if (a === 'demo-question') {
+      const input = document.querySelector<HTMLInputElement>('#homeSearch');
+      if (!input) return;
+      input.value = el.querySelector('.ios-list-row-title')?.textContent || '';
+      input.dispatchEvent(new Event('input'));
+      return;
+    }
+    if (a === 'preview-download' || a === 'preview-share') return handlePreviewAction(el);
     const ds = el.dataset;
+    if (ds.searchTab) openSearchTarget(ds.searchTab, context);
 
-    if (a === 'landing-enter' && isLandingPreviewMode()) {
+    if (a === 'cancel-my-last') {
+      const fileId = context.getState().classes.activeNotebookId;
+      if (fileId && await cancelMyLast(context, el)) await activateAndLoadNotebook(fileId, context);
+    } else if (a === 'landing-enter' && isLandingPreviewMode()) {
       closeLandingPreview();
     } else if (a === 'open-landing-preview') {
       openLandingPreview();
@@ -121,6 +163,7 @@ export function initEventDelegation(context: FeatureContext): void {
             : 'default';
       await handleGoogleSignIn(context, mode);
       if (context.getState().session.isAuthenticated) {
+        resetFeatureUiForAccountBoundary();
         await discoverAndLoadInitialNotebooks(context);
       }
     } else if (a === 'open-quote') {
@@ -129,7 +172,10 @@ export function initEventDelegation(context: FeatureContext): void {
       await handlePwaInstallClick();
     } else if (a === 'settings-logout') {
       await logout(context);
-      renderLoginMode();
+      if (!context.getState().session.isAuthenticated) {
+        resetFeatureUiForAccountBoundary();
+        renderLoginMode();
+      }
     } else if (await handleClassesWizardAction(a, ds, el, context)) {
       // handled by classes & setup wizard subsystem
     } else if (await handleTakeAndRosterAction(a, ds, el, context)) {
@@ -151,9 +197,10 @@ export function initEventDelegation(context: FeatureContext): void {
       });
       renderCurrentTab(context.getState().session.currentTab, context);
     } else if (a === 'copy-history-all' && ds.groupKey) {
-      await copyHistoryAll(ds.groupKey, context, el);
+      await copyRecords(historyGroupCache[ds.groupKey]?.items || [], context, el);
     } else if (a === 'copy-single-attendance' && ds.attendanceId) {
-      await copySingleAttendance(ds.attendanceId, context, el);
+      const records = context.getState().history.records.filter(item => item.id === ds.attendanceId);
+      await copyRecords(records, context, el);
     } else if (a === 'scroll-history-right' && ds.target) {
       document.getElementById(ds.target)?.scrollBy({ left: 160, behavior: 'smooth' });
     } else if (a === 'toggle-export-menu' && ds.target) {

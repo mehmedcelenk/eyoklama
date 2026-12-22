@@ -38,6 +38,7 @@ function createInitialRosterUpdateState(): RosterUpdateViewState {
     isBusy: false,
     errorMsg: '',
     diffItems: [],
+    diffSummary: null,
     selectedDiffIds: new Set<string>(),
     allowBulkLossOverride: false,
     mappingDraft: null
@@ -64,6 +65,7 @@ export async function loadRosterDiffFromSource(
 ): Promise<void> {
   if (updateState.isBusy) return;
   updateState.diffItems = [];
+  updateState.diffSummary = null;
   updateState.selectedDiffIds.clear();
   updateState.mappingValidated = false;
   const state = context.getState();
@@ -115,7 +117,10 @@ export async function loadRosterDiffFromSource(
 
     const endCol = Math.max(bounds.endCol, ...[mapping.studentNoCol, mapping.firstNameCol, mapping.lastNameCol, mapping.labelCol, mapping.groupCol].filter((col): col is number => col !== undefined && col >= 0));
     const rawRows = extractRangeDataRows(grid, { ...bounds, endCol }, mapping.hasHeaderRow, mapping.includeBottomRows);
-    const sourceStudents = rawRows.map(({ cells }) => mapSourceStudent(cells, mapping));
+    const sourceStudents = rawRows.map(({ sheetRowNumber, cells }) => ({
+      ...mapSourceStudent(cells, mapping),
+      rowNumber: sheetRowNumber
+    }));
 
     const analysis = computeControlledRosterDiff(
       state.classes.groups || [],
@@ -123,6 +128,7 @@ export async function loadRosterDiffFromSource(
       allowBulkLoss
     );
 
+    updateState.diffSummary = analysis.summary;
     if (!analysis.isSafe) {
       updateState.errorMsg = analysis.safetyError || 'Güvenlik denetimi başarısız oldu.';
     } else {

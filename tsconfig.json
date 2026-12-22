@@ -8,7 +8,7 @@
 
     /* Bundler module resolution */
     "moduleResolution": "bundler",
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "resolvePackageJsonExports": true,
     "resolvePackageJsonImports": true,
     "isolatedModules": true,

@@ -5,7 +5,6 @@
 
 import {
   type ClassList,
-  type ConnectedNotebook,
   type FeatureContext,
   type NotebookGroup,
   discoverNotebooks,
@@ -59,6 +58,10 @@ export function mapGroupsToLegacyClassLists(groups: NotebookGroup[]): ClassList[
   }));
 }
 
+function isSameSessionToken(context: FeatureContext, token: string): boolean {
+  return Boolean(token) && context.getState().session.accessToken === token;
+}
+
 /**
  * Loads a connected notebook's groups and metadata from Google Sheets into the central store.
  */
@@ -75,6 +78,8 @@ export async function activateAndLoadNotebook(
 
   try {
     const loaded = await loadEYoklamaNotebook(token, fileId);
+    if (!isSameSessionToken(context, token) || context.getState().classes.activeNotebookId !== fileId) return;
+
     const currentNotebooks = context.getState().classes.notebooks || [];
     const updatedNotebooks = currentNotebooks.map((nb) =>
       nb.fileId === fileId ? { ...nb, name: loaded.title, meta: loaded.meta || nb.meta } : nb
@@ -84,9 +89,11 @@ export async function activateAndLoadNotebook(
     syncNotebookGroupsIntoStore(loaded.groups, context, {
       notebooks: updatedNotebooks,
       activeNotebookId: fileId,
-      isLoading: false
+      isLoading: false,
+      loadError: undefined
     });
   } catch (err) {
+    if (!isSameSessionToken(context, token) || context.getState().classes.activeNotebookId !== fileId) return;
     context.setState({
       classes: {
         isLoading: false,
@@ -94,11 +101,13 @@ export async function activateAndLoadNotebook(
       }
     });
   }
+  if (!isSameSessionToken(context, token) || context.getState().classes.activeNotebookId !== fileId) return;
   await context.refresh();
 }
 
 /**
  * Auto-discovers eYoklama notebooks via Drive `appProperties: { eyoklama: 'true' }` after login.
+ * Drive is the sole source of truth; never merges with locally cached lists from previous accounts.
  */
 export async function discoverAndLoadInitialNotebooks(context: FeatureContext): Promise<void> {
   const token = context.getState().session.accessToken;
@@ -109,33 +118,42 @@ export async function discoverAndLoadInitialNotebooks(context: FeatureContext): 
 
   try {
     const discovered = await discoverNotebooks(token);
-    const saved = context.getState().classes.notebooks || [];
-    const mergedMap = new Map<string, ConnectedNotebook>();
-    for (const nb of [...discovered, ...saved]) {
-      if (!mergedMap.has(nb.fileId)) mergedMap.set(nb.fileId, nb);
-    }
-    const merged = Array.from(mergedMap.values());
-    saveNotebooks(merged);
+    if (!isSameSessionToken(context, token)) return;
+
+    saveNotebooks(discovered);
 
     const savedActive = context.getState().classes.activeNotebookId;
     const targetId =
-      merged.find((n) => n.fileId === savedActive)?.fileId || merged[0]?.fileId || '';
+      discovered.find((n) => n.fileId === savedActive)?.fileId || discovered[0]?.fileId || '';
 
     context.setState({
       classes: {
-        notebooks: merged,
+        notebooks: discovered,
         activeNotebookId: targetId,
-        isLoading: false
-      }
+        groups: [],
+        lists: [],
+        isLoading: false,
+        loadError: undefined
+      },
+      history: { records: [], sessionDetailsCache: {}, groupIndex: {} }
     });
 
     if (targetId) {
       await activateAndLoadNotebook(targetId, context);
       return;
     }
-  } catch {
-    context.setState({ classes: { isLoading: false } });
+  } catch (err) {
+    if (!isSameSessionToken(context, token)) return;
+    context.setState({
+      classes: {
+        isLoading: false,
+        loadError: err instanceof Error
+          ? err.message
+          : 'Yoklama defterleri Google Drive üzerinden yüklenemedi. Tekrar deneyin.'
+      }
+    });
   }
+  if (!isSameSessionToken(context, token)) return;
   await context.refresh();
 }
 
@@ -148,10 +166,12 @@ export async function handleConnectSharedNotebook(context: FeatureContext): Prom
 
   try {
     const picked = await openGooglePicker(token, 'connect-notebook');
-    if (!picked) return;
+    if (!picked || !isSameSessionToken(context, token)) return;
 
     const info = await getNotebookDriveInfo(token, picked.id);
+    if (!isSameSessionToken(context, token)) return;
     await tagNotebookAppProperties(token, picked.id).catch(() => {});
+    if (!isSameSessionToken(context, token)) return;
 
     const existing = context.getState().classes.notebooks || [];
     const nextList = [info, ...existing.filter((n) => n.fileId !== info.fileId)];
@@ -160,12 +180,14 @@ export async function handleConnectSharedNotebook(context: FeatureContext): Prom
     context.setState({
       classes: {
         notebooks: nextList,
-        activeNotebookId: info.fileId
+        activeNotebookId: info.fileId,
+        loadError: undefined
       }
     });
     toast(`"${info.name}" bağlandı.`);
     await activateAndLoadNotebook(info.fileId, context);
   } catch (err) {
+    if (!isSameSessionToken(context, token)) return;
     toast(err instanceof Error ? err.message : 'Yoklama defteri bağlanamadı.');
   }
 }

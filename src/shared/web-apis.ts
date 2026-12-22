@@ -2,7 +2,6 @@
  * Lightweight, Zero-Dependency Progressive Web API Helpers (Tier 0: shared)
  * - Haptic feedback (`navigator.vibrate`)
  * - Screen Wake Lock (`navigator.wakeLock`)
- * - Web Share API with Clipboard fallback (`navigator.share`)
  * - PWA App Badging (`navigator.setAppBadge`)
  * - View Transitions API (`document.startViewTransition`) with accessibility focus routing
  */
@@ -61,52 +60,6 @@ export function releaseWakeLock(): void {
     void activeWakeLock.release().catch(() => {});
   }
   activeWakeLock = null;
-}
-
-export async function shareOrCopyText(params: {
-  title: string;
-  text: string;
-}): Promise<'shared' | 'copied' | 'cancelled'> {
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ title: params.title, text: params.text });
-      return 'shared';
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return 'cancelled';
-    }
-  }
-  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-    await navigator.clipboard.writeText(params.text);
-  }
-  return 'copied';
-}
-
-export async function shareFileOrDownload(params: {
-  blob: Blob;
-  fileName: string;
-  title: string;
-}): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined') {
-    const file = new File([params.blob], params.fileName, { type: params.blob.type || 'application/pdf' });
-    const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
-    if (!nav.canShare || nav.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: params.title });
-        return 'shared';
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return 'cancelled';
-      }
-    }
-  }
-  if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
-    const url = URL.createObjectURL(params.blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = params.fileName;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
-  return 'downloaded';
 }
 
 export function updateOfflineAppBadge(pendingCount: number): void {

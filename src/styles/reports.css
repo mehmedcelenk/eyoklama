@@ -1,0 +1,50 @@
+.report-preview[open] {
+  width: min(900px, calc(100% - 20px));
+  max-height: 92dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 14px;
+}
+.report-preview h2 {
+  overflow-wrap: anywhere;
+  align-self: center;
+  font-size: .95rem;
+}
+.report-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: .82rem;
+  scrollbar-width: thin;
+}
+.report-body p { margin: 4px 0 8px; }
+.report-body table { border-spacing: 0; margin-bottom: 14px; min-width: 100%; }
+.report-body td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: center;
+  padding: 7px;
+  min-width: 32px;
+  white-space: pre-line;
+}
+.report-body thead { position: sticky; top: 0; z-index: 2; background: var(--surface2); }
+.report-body thead td { min-width: 44px; font-weight: 650; }
+.report-body tr > td:first-child:is(tbody td, thead tr:first-child td) {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  min-width: min(43vw, 210px);
+  overflow-wrap: anywhere;
+}
+.report-buttons { display: flex; gap: 10px; }
+.report-buttons button { flex: 1; justify-content: center; }
+body:has(.report-preview[open]) { overflow: hidden; }
+.report-preview .report-body thead, .report-body thead td { background-color: var(--surface2); }
+.copy-row { display: flex; align-items: center; gap: 4px; }
+.copy-row > button { flex: 1; min-width: 0; }
+.copy-row .ios-list-row-title { white-space: normal; }
+.ios-settings-group > * + .copy-row, .copy-row + .ios-list-row { border-top: 1px solid var(--line); }
+.copy-whatsapp.icon-btn { margin-right: 8px; display: grid; place-items: center; width: 42px; height: 42px; color: #25d366; flex: none; }
+.copy-whatsapp[hidden] { visibility: hidden; }
+.copy-whatsapp.icon-btn svg { stroke: currentColor; }
+.history-section .ops-format-strip { grid-template-columns: repeat(2, 1fr); }

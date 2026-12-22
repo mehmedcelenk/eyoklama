@@ -1,4 +1,9 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+const sandboxPort = process.env.EYOKLAMA_PLUS_TEST_PORT;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -8,7 +13,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: sandboxPort ? 'http://127.0.0.1:5173' : 'http://localhost:5173',
     trace: 'on-first-retry'
   },
   projects: [
@@ -17,10 +22,22 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] }
     }
   ],
-  webServer: {
-    command: 'npm run dev',
-    port: 5173,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120000
-  }
+  webServer: [
+    {
+      command: sandboxPort ? 'npm run dev -- --host 127.0.0.1 --strictPort' : 'npm run dev',
+      port: 5173,
+      reuseExistingServer: !process.env.CI && !sandboxPort,
+      timeout: 120000
+    },
+    ...(sandboxPort ? [{
+      command: 'node --experimental-strip-types services/plus/sandbox.mjs',
+      port: Number(sandboxPort),
+      env: {
+        EYOKLAMA_PLUS_FIXTURES_ONLY: '1',
+        EYOKLAMA_PLUS_TEST_STATE: join(mkdtempSync(join(tmpdir(), 'eyoklama-plus-e2e-')), 'state.json')
+      },
+      reuseExistingServer: false,
+      timeout: 10000
+    }] : [])
+  ]
 });

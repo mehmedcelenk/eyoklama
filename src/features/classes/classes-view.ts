@@ -1,3 +1,4 @@
+import { quickMenu } from './quick-attendance';
 /**
  * Yoklamalar (Classes & Notebooks) Main View
  * Apple / Typeform / Duolingo Level Simplicity:
@@ -14,7 +15,7 @@ import {
   renderRosterUpdateModalHtml
 } from './roster-update';
 import { getWizardState, renderSetupWizardHtml } from './setup-wizard';
-import { getTakeAttendanceState } from './take-attendance';
+import { getRecoverableLegacyQueueItems, getTakeAttendanceState } from './take-attendance';
 import { renderTakeAttendanceViewHtml } from './take-attendance-view';
 import { renderOnboardingEntryCardsHtml } from './wizard-view';
 
@@ -30,7 +31,7 @@ export { moveWizardBack } from './wizard-back';
 export {
   getTakeAttendanceState,
   resetTakeAttendanceState,
-  flushOfflineAttendanceQueue
+  recoverLegacyQueueForActiveAccount
 } from './take-attendance';
 export {
   renderTakePageActionsHtml,
@@ -41,7 +42,7 @@ export {
   resetRosterUpdateState
 } from './roster-update';
 
-function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
+export function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean, canEdit: boolean): string {
   const activeCount = group.students.filter((s) => s.status === 'aktif').length;
 
   return `
@@ -54,6 +55,7 @@ function renderGroupCardHtml(group: NotebookGroup, isStarred: boolean): string {
         <strong style="font-size:1.02rem">${escapeHtml(group.name)}</strong>
         <span class="muted tiny">${activeCount} öğrenci</span>
       </div>
+      ${canEdit && activeCount ? quickMenu(group) : ''}
       <button
         type="button"
         class="icon-btn ghost star-btn ${isStarred ? 'star-active' : ''}"
@@ -144,7 +146,8 @@ export function renderClassesView(context: FeatureContext): void {
       page.innerHTML = renderTakeAttendanceViewHtml({
         group: activeGroup,
         notebook: activeNotebook,
-        takeState
+        takeState,
+        recoverableLegacyCount: getRecoverableLegacyQueueItems(context).length
       });
       return;
     }
@@ -168,8 +171,10 @@ export function renderClassesView(context: FeatureContext): void {
         <div class="card stack" role="alert">
           <h2 class="section-title" style="margin:0">Bağlantı Sorunu</h2>
           <p class="muted" style="margin:0">${escapeHtml(state.loadError)}</p>
+          <button type="button" class="btn small" data-action="retry-load-notebooks" style="align-self:flex-start">
+            Tekrar Dene
+          </button>
         </div>
-        ${renderOnboardingEntryCardsHtml()}
       </div>
     `;
     return;
@@ -214,7 +219,7 @@ export function renderClassesView(context: FeatureContext): void {
     ? `
       <section class="stack" style="gap:8px">
         <span class="tiny muted" style="font-weight:750">★ Yıldızlı Sınıflarım</span>
-        ${starredGroups.map((g) => renderGroupCardHtml(g, true)).join('')}
+        ${starredGroups.map((g) => renderGroupCardHtml(g, true, Boolean(activeNotebook?.canEdit))).join('')}
       </section>
     `
     : '';
@@ -223,15 +228,29 @@ export function renderClassesView(context: FeatureContext): void {
     ? `
       <section class="stack" style="gap:8px">
         ${starredGroups.length ? '<span class="tiny muted" style="font-weight:750">Tüm Sınıflar</span>' : ''}
-        ${otherGroups.map((g) => renderGroupCardHtml(g, false)).join('')}
+        ${otherGroups.map((g) => renderGroupCardHtml(g, false, Boolean(activeNotebook?.canEdit))).join('')}
       </section>
     `
     : !starredGroups.length
       ? `<div class="card stack"><p class="muted" style="margin:0">Sınıf bulunamadı.</p></div>`
       : '';
 
+  const recoverableLegacyCount = getRecoverableLegacyQueueItems(context).length;
+  const legacyHomeBannerHtml =
+    recoverableLegacyCount > 0
+      ? `
+      <div class="notice row between" role="status">
+        <span>Önceki sürümden hesabınıza ait ${recoverableLegacyCount} bekleyen kayıt bulundu.</span>
+        <button type="button" class="btn secondary small" data-action="recover-legacy-queue">
+          Kontrol Et ve Aktar
+        </button>
+      </div>
+    `
+      : '';
+
   page.innerHTML = `
-    <div class="stack" style="gap:16px">
+    <div id="homeLists" class="stack" style="gap:16px">
+      ${legacyHomeBannerHtml}
       ${notebookHeaderHtml}
       ${starredHtml}
       ${allGroupsHtml}

@@ -136,8 +136,9 @@ export async function downloadSelectedExport(
     const { downloadMasterRangePdf } = await import('./pdf-master');
     await downloadMasterRangePdf(selected, title, context);
   } else if (format === 'blank-pdf') {
-    const { downloadMasterBlankPdf } = await import('./pdf-backup');
-    await downloadMasterBlankPdf(selected, title, context);
+    const { previewBlankLists } = await import('./pdf-backup');
+    const ids = new Set(selected.map(record => record.listId));
+    await previewBlankLists(state.classes.lists.filter(list => ids.has(list.id)), title);
   } else if (format === 'csv') {
     const { downloadAttendanceCsv } = await import('./export-formats');
     await downloadAttendanceCsv(selected, title, context);

@@ -8,7 +8,7 @@ import type { FeatureContext } from '../../data/models/types';
 import { cleanListName } from '../../shared/formatters';
 import { pdfCleanDate, dayKey, formatHistoryDay, getWeekDetails, getMonthDetails } from '../../shared/date';
 import { toast } from '../../shared/toast';
-import { ensurePdfMake } from '../../shared/pdf-loader';
+import { previewPdf } from './preview';
 import { downloadAttendanceCsv, downloadAttendanceWord } from './export-formats';
 import { closeExportMenu } from './export-menu';
 import { selectedHistoryItem, HistoryGroup } from './grouping';
@@ -50,16 +50,12 @@ export async function downloadGroupExport(
     const { buildPdfClassSection } = await import('./pdf-class');
     const sec = await buildPdfClassSection(items, context);
     if (sec) {
-      const pdfMake = await ensurePdfMake();
-      pdfMake
-        .createPdf({
-          pageSize: 'A4',
-          pageMargins: [24, 24, 24, 28],
-          defaultStyle: { font: 'Roboto', fontSize: 8.5, color: '#202020' },
-          content: sec.content
-        })
-        .download(`${sec.listName}-${sec.day}.pdf`);
-      toast('PDF dosyası indirildi.');
+      await previewPdf({
+        pageSize: 'A4',
+        pageMargins: [24, 24, 24, 28],
+        defaultStyle: { font: 'Roboto', fontSize: 8.5, color: '#202020' },
+        content: [{ text: formatHistoryDay(sec.day) }, ...sec.content]
+      }, `${sec.listName}-${sec.day}.pdf`);
     }
   } else if (format === 'csv') {
     await downloadAttendanceCsv(items, title, context);
@@ -108,14 +104,9 @@ export async function handleHistoryExportAction(
     await downloadGroupExport(ds.groupKey, 'pdf', historyGroupCache, context);
     return true;
   }
-  if (action === 'download-single-pdf' && ds.attendanceId) {
+  if ((action === 'download-single-pdf' || action === 'share-single-pdf') && ds.attendanceId) {
     const { downloadSingleAttendancePdf } = await import('./pdf-class');
     await downloadSingleAttendancePdf(ds.attendanceId, context);
-    return true;
-  }
-  if (action === 'share-single-pdf' && ds.attendanceId) {
-    const { downloadSingleAttendancePdf } = await import('./pdf-class');
-    await downloadSingleAttendancePdf(ds.attendanceId, context, 'share');
     return true;
   }
   if (action === 'download-day-pdf' && ds.day) {

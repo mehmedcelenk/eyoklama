@@ -10,21 +10,40 @@ import type {
 } from '../models/types';
 
 export function getSavedNotebooks(): ConnectedNotebook[] {
-  if (typeof localStorage === 'undefined') return [];
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return [];
+}
+
+export function saveNotebooks(_notebooks: ConnectedNotebook[]): void {
+  if (typeof localStorage === 'undefined') return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS);
-    return raw ? (JSON.parse(raw) as ConnectedNotebook[]) : [];
+    localStorage.removeItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS);
   } catch {
-    return [];
+    // Ignore storage errors
   }
 }
 
-export function saveNotebooks(notebooks: ConnectedNotebook[]): void {
+/**
+ * Clears account-scoped UI preferences on logout or account switch.
+ * Deliberately preserves legacy `OFFLINE_QUEUE` so records belonging to
+ * another account or an unknown owner are never silently deleted.
+ */
+export function clearAccountLocalPreferences(): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS, JSON.stringify(notebooks));
+    localStorage.removeItem(STORAGE_KEYS.CONNECTED_NOTEBOOKS);
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_NOTEBOOK_ID);
+    localStorage.removeItem(STORAGE_KEYS.STARRED_GROUPS);
+    localStorage.removeItem(STORAGE_KEYS.RECENT_SAVE_TIMESTAMPS);
+    localStorage.removeItem(STORAGE_KEYS.SEEN_PATTERNS);
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors
   }
 }
 
@@ -99,16 +118,14 @@ export function getOfflineAttendanceQueue(): PendingAttendancePayload[] {
 export function saveOfflineAttendanceQueue(queue: PendingAttendancePayload[]): void {
   if (typeof localStorage === 'undefined') return;
   try {
+    if (!queue.length) {
+      localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
+      return;
+    }
     localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(queue));
   } catch {
     // Ignore storage quota errors
   }
-}
-
-export function enqueueOfflineAttendance(payload: PendingAttendancePayload): void {
-  const queue = getOfflineAttendanceQueue().filter((item) => item.id !== payload.id);
-  queue.push(payload);
-  saveOfflineAttendanceQueue(queue);
 }
 
 export function dequeueOfflineAttendance(id: string): void {

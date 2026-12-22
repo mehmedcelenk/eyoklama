@@ -7,6 +7,7 @@
 import {
   type FeatureContext,
   type RosterDiffItem,
+  type RosterDiffSummary,
   type SourceMappingConfig,
   columnIndexToLetter
 } from '../../data/index';
@@ -18,6 +19,7 @@ export interface RosterUpdateViewState {
   isBusy: boolean;
   errorMsg: string;
   diffItems: RosterDiffItem[];
+  diffSummary?: RosterDiffSummary | null;
   selectedDiffIds: Set<string>;
   allowBulkLossOverride: boolean;
   mappingDraft: SourceMappingConfig | null;
@@ -37,6 +39,52 @@ export function formatDiffRowLabel(item: RosterDiffItem): string {
     case 'missing_in_source':
       return `? Kaynakta bulunamıyor: ${item.studentNo} · ${item.fullName} (${item.groupName}) — pasife al (eski yoklamalar silinmez)`;
   }
+}
+
+function renderSummaryPreviewHtml(updateState: RosterUpdateViewState): string {
+  const s = updateState.diffSummary;
+  if (!s) return '';
+
+  const lines: string[] = [`${s.totalStudents} öğrenci bulundu`];
+  if (s.addedCount !== null && s.addedCount > 0) lines.push(`${s.addedCount} yeni öğrenci`);
+  if (s.transferredCount !== null && s.transferredCount > 0) lines.push(`${s.transferredCount} sınıf değişikliği`);
+  if (s.renamedCount !== null && s.renamedCount > 0) lines.push(`${s.renamedCount} isim değişikliği`);
+  if (s.reactivatedCount !== null && s.reactivatedCount > 0) lines.push(`${s.reactivatedCount} yeniden aktif öğrenci`);
+  if (s.missingInSourceCount !== null && s.missingInSourceCount > 0) lines.push(`${s.missingInSourceCount} kaynakta bulunmayan öğrenci`);
+  if (s.missingStudentNoCount > 0) {
+    const rowHint = s.missingStudentNoRows.length
+      ? ` (Satır: ${s.missingStudentNoRows.slice(0, 5).join(', ')})`
+      : '';
+    lines.push(`${s.missingStudentNoCount} eksik öğrenci numarası${rowHint}`);
+  }
+  if (s.duplicateStudentNoCount > 0) {
+    lines.push(`${s.duplicateStudentNoCount} tekrarlanan öğrenci numarası`);
+  }
+
+  const hasError = Boolean(updateState.errorMsg);
+  const fixActionsHtml = hasError
+    ? `
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn small" data-action="roster-fix-issue" ${updateState.isBusy ? 'disabled' : ''}>
+          Sorunu Düzelt
+        </button>
+        <button type="button" class="btn secondary small" data-action="roster-rescan-source" ${updateState.isBusy ? 'disabled' : ''}>
+          Kaynağı Yeniden Kontrol Et
+        </button>
+      </div>
+    `
+    : '';
+
+  return `
+    <div class="card stack" style="gap:8px" role="status">
+      <strong>Listeniz kontrol edildi.</strong>
+      <ul style="margin:0;padding-left:18px">
+        ${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
+      </ul>
+      <p class="muted tiny" style="margin:0">Henüz hiçbir kayıt değiştirilmedi.</p>
+      ${fixActionsHtml}
+    </div>
+  `;
 }
 
 export function renderRosterUpdateModalHtml(
@@ -116,11 +164,12 @@ export function renderRosterUpdateModalHtml(
       </fieldset>
     `;
   } else {
-    bodyHtml = updateState.errorMsg ? '' : updateState.diffItems.length
+    const summaryHtml = renderSummaryPreviewHtml(updateState);
+    const itemsHtml = updateState.errorMsg ? '' : updateState.diffItems.length
       ? `
         <div class="stack" style="gap:8px">
           <div class="row between">
-            <strong>Tespit Edilen Değişiklikler (${updateState.diffItems.length})</strong>
+            <strong role="status">${updateState.diffItems.length} değişiklik bulundu</strong>
             <div class="row" style="gap:6px">
               <button type="button" class="btn secondary small" data-action="roster-select-all-diffs">
                 Tümünü Seç
@@ -156,7 +205,8 @@ export function renderRosterUpdateModalHtml(
           </div>
         </div>
       `
-      : `<div class="notice success" role="status">Kaynak liste ile eYoklama defteri birebir güncel (fark bulunamadı).</div>`;
+      : `<div class="notice success" role="status">Öğrenci listesi güncel.</div>`;
+    bodyHtml = `${summaryHtml}${itemsHtml}`;
   }
 
   return `

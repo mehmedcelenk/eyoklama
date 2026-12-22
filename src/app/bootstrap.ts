@@ -55,25 +55,18 @@ let appInitialized = false;
 /**
  * Main application bootstrap lifecycle.
  */
-export function initApp(): void {
+export function initApp(startLocal?: (app: FeatureContext) => void): void {
   if (appInitialized) return;
   appInitialized = true;
 
   setRouteRenderer((tab) => renderCurrentTab(tab, context));
-  renderLoginMode();
   initEventDelegation(context);
+  if (startLocal) return startLocal(context);
+  renderLoginMode();
   if (tryRestoreRememberedSession(context)) {
     void discoverAndLoadInitialNotebooks(context);
   }
   registerServiceWorker();
 
   console.info('[eYoklama] Thin Operator & Reporting Architecture initialized.');
-}
-
-if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initApp);
-  } else {
-    initApp();
-  }
 }

@@ -5,58 +5,17 @@
  */
 
 import type { FeatureContext, AttendanceRecord, AttendanceDetails } from '../../data/models/types';
-import {
-  cleanListName,
-  formatTitleCaseTR,
-  normalizeStudentKey,
-  safeFileName
-} from '../../shared/formatters';
-import { pdfStackedDate } from '../../shared/date';
+import { cleanListName, safeFileName } from '../../shared/formatters';
+import { pdfStackedDate, dayKey, formatHistoryDay } from '../../shared/date';
 import { toast } from '../../shared/toast';
-import { ensurePdfMake } from '../../shared/pdf-loader';
+import { previewPdf, type PdfBlock } from './preview';
+import { listStudents, loadSessions } from './export-data';
 
-/**
- * Extracts a prominent, clean date/range label according to period scale:
- * - Daily: "3 EKİM ÇARŞAMBA 2026"
- * - Weekly: "EKİM 2026 2. HAFTASI"
- * - Monthly ongoing: "1-19 EKİM 2026"
- * - Monthly finished: "EKİM 2026"
- */
-function extractProminentDateLabel(
-  sessions: Array<{ h: AttendanceRecord }>,
-  groupingMode: string,
-  fallback: string
-): string {
-  if (!sessions.length || !sessions[0]) return fallback;
-  const fD = new Date(sessions[0].h.takenAt);
-  const lastSess = sessions[sessions.length - 1] || sessions[0];
-  const lD = new Date(lastSess.h.takenAt);
-
-  // Daily scale
-  if (groupingMode === 'day' || fD.toDateString() === lD.toDateString()) {
-    const weekday = fD.toLocaleDateString('tr-TR', { weekday: 'long' }).toLocaleUpperCase('tr-TR');
-    return `${fD.getDate()} ${fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR')} ${weekday} ${fD.getFullYear()}`;
-  }
-
-  // Weekly scale (within 7 days)
-  const diffDays = Math.ceil(Math.abs(lD.getTime() - fD.getTime()) / (1000 * 60 * 60 * 24));
-  if (groupingMode === 'week' || diffDays <= 7) {
-    const month = fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
-    return `${month} ${fD.getFullYear()} ${Math.ceil(fD.getDate() / 7)}. HAFTASI`;
-  }
-
-  // Monthly / multi-day scale
-  const now = new Date();
-  const fMonth = fD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
-  const lMonth = lD.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
-  const year = lD.getFullYear();
-
-  if (fMonth === lMonth && fD.getFullYear() === lD.getFullYear()) {
-    const isOngoing = now.getFullYear() === year && now.getMonth() === lD.getMonth();
-    return isOngoing ? `1-${lD.getDate()} ${lMonth} ${year}` : `${lMonth} ${year}`;
-  }
-
-  return `${fD.getDate()} ${fMonth} – ${lD.getDate()} ${lMonth} ${year}`;
+function dateRange(records: AttendanceRecord[]) {
+  const start = dayKey(records[0]!.takenAt);
+  const end = dayKey(records.at(-1)!.takenAt);
+  if (start === end) return formatHistoryDay(start);
+  return [start, end].map(day => day.split('-').reverse().join('.')).join(' – ');
 }
 
 /**
@@ -65,13 +24,13 @@ function extractProminentDateLabel(
 function makeCourseHeaderCell(name: string, spanCols: number, colWidth: number, allVertical: boolean) {
   const cellW = Math.max(6, spanCols * colWidth - 1);
   if (allVertical) {
-    const fs = Math.min(6.8, Math.max(5.0, 52 / (name.length * 0.75)));
+    const fs = Math.min(6.8, Math.max(3.5, 85 / (name.length * 0.75)));
     const esc = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return {
       colSpan: spanCols,
       alignment: 'center',
       fillColor: '#ebebeb',
-      svg: `<svg width="${cellW}" height="54"><text x="-27" y="${cellW / 2 + 2}" transform="rotate(-90)" font-family="Roboto" font-size="${fs.toFixed(1)}" font-weight="bold" fill="#090909" text-anchor="middle">${esc}</text></svg>`
+      svg: `<svg width="${cellW}" height="88"><text x="-44" y="${cellW / 2 + 2}" transform="rotate(-90)" font-family="Roboto" font-size="${fs.toFixed(1)}" font-weight="bold" fill="#090909" text-anchor="middle">${esc}</text></svg>`
     };
   }
   return {
@@ -92,37 +51,63 @@ function makeCourseHeaderCell(name: string, spanCols: number, colWidth: number, 
 export async function downloadMasterRangePdf(
   items: AttendanceRecord[],
   titleLabel: string,
-  context: FeatureContext
+  context: FeatureContext,
+  classReport = false
 ): Promise<void> {
-  const pdfMake = await ensurePdfMake();
-  const state = context.getState();
-  const sortedItems = [...items].sort(
-    (a, b) => new Date(a.takenAt).getTime() - new Date(b.takenAt).getTime()
-  );
+  const sorted = [...items].sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt));
+  const details = await loadSessions(sorted, context);
+  if (!details.length) return toast('Yoklama verisi bulunamadı.');
 
-  const sessions: Array<{ h: AttendanceRecord; r: AttendanceDetails }> = [];
-  const cacheCopy = { ...state.history.sessionDetailsCache };
+  const groups = new Map<string, AttendanceDetails[]>();
+  for (const session of details) {
+    const id = classReport ? session.attendance.listId : 'all';
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(session);
+  }
 
-  for (const h of sortedItems) {
-    let r = cacheCopy[h.id];
-    if (!r && h.entries) {
-      r = { attendance: h, entries: h.entries };
-      cacheCopy[h.id] = r;
+  const content = [];
+  const landscape = [...groups.values()].some(group => group.length > 22);
+  for (const group of groups.values()) {
+    const students = listStudents(group);
+    const selected = classReport ? studentsWithAbsences(students, group) : students;
+    const limit = landscape ? 40 : 22;
+    for (let start = 0; start < group.length; start += limit) {
+      const part = group.slice(start, start + limit);
+      const stack = matrixSection(part, selected, landscape);
+      content.push({ stack, pageBreak: content.length ? 'before' : undefined });
     }
-    if (r) sessions.push({ h, r });
   }
-  context.setState({ history: { sessionDetailsCache: cacheCopy } });
+  const label = classReport ? 'Sınıf Raporu' : titleLabel;
+  await previewPdf({
+    pageSize: 'A4',
+    pageOrientation: landscape ? 'landscape' : 'portrait',
+    pageMargins: [12, 12, 12, 22],
+    defaultStyle: { font: 'Roboto', fontSize: 8, color: '#0f172a' },
+    footer: (page: number, count: number) => ({ text: page + ' / ' + count, alignment: 'center', fontSize: 7 }),
+    content
+  }, `${safeFileName(label)}-${safeFileName(dateRange(sorted))}.pdf`);
+}
 
-  if (!sessions.length) {
-    toast('Yoklama verisi bulunamadı.');
-    return;
+function studentsWithAbsences(students: [string, string][], group: AttendanceDetails[]) {
+  const counts = new Map<string, number>();
+  for (const session of group) {
+    for (const entry of session.entries) {
+      if (entry.status === 'present') continue;
+      const id = entry.studentId || entry.firstName + '|' + entry.lastName;
+      const count = counts.get(id) || 0;
+      counts.set(id, entry.status === 'absent' ? count + 1 : count);
+    }
   }
+  return students.filter(([id]) => counts.has(id)).sort(([a], [b]) => counts.get(b)! - counts.get(a)!);
+}
 
+function matrixSection(part: AttendanceDetails[], students: [string, string][], isLandscape: boolean) {
+  const sessions = part.map(detail => ({ h: detail.attendance, r: detail }));
   // 1) Group classes cleanly by normalized list name
   const classMap = new Map<string, { groupKey: string; listName: string; items: typeof sessions }>();
   sessions.forEach((sess) => {
     const cleanName = cleanListName(sess.h.listName);
-    const groupKey = cleanName.toLocaleUpperCase('tr-TR');
+    const groupKey = sess.h.listId + '|' + cleanName;
     if (!classMap.has(groupKey)) {
       classMap.set(groupKey, { groupKey, listName: cleanName, items: [] });
     }
@@ -140,89 +125,22 @@ export async function downloadMasterRangePdf(
     boundaryColIndices.add(runningCol);
   });
 
-  // 2) Collect all students across matching lists and sessions
-  const studentMap = new Map<
-    string,
-    { normKey: string; ids: Set<string>; name: string; listKeys: Set<string> }
-  >();
-
-  state.classes.lists.forEach((l) => {
-    const cName = cleanListName(l.name).toLocaleUpperCase('tr-TR');
-    if (classGroups.some((cg) => cg.groupKey === cName)) {
-      l.students.forEach((s) => {
-        const normKey = normalizeStudentKey(s.firstName, s.lastName, s.id);
-        if (!studentMap.has(normKey)) {
-          studentMap.set(normKey, {
-            normKey,
-            ids: new Set(s.id ? [s.id] : []),
-            name: formatTitleCaseTR(`${s.firstName || ''} ${s.lastName || ''}`),
-            listKeys: new Set([cName])
-          });
-        } else {
-          if (s.id) studentMap.get(normKey)!.ids.add(s.id);
-          studentMap.get(normKey)!.listKeys.add(cName);
-        }
-      });
-    }
-  });
-
-  sessions.forEach(({ r, h }) => {
-    const cName = cleanListName(h.listName).toLocaleUpperCase('tr-TR');
-    r.entries.forEach((e) => {
-      const normKey = normalizeStudentKey(e.firstName, e.lastName, e.studentId);
-      if (!studentMap.has(normKey)) {
-        studentMap.set(normKey, {
-          normKey,
-          ids: new Set(e.studentId ? [e.studentId] : []),
-          name: formatTitleCaseTR(`${e.firstName || ''} ${e.lastName || ''}`),
-          listKeys: new Set([cName])
-        });
-      } else {
-        if (e.studentId) studentMap.get(normKey)!.ids.add(e.studentId);
-        studentMap.get(normKey)!.listKeys.add(cName);
-      }
-    });
-  });
-
-  const allStudents = [...studentMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-  if (!allStudents.length) {
-    toast('Öğrenci bulunamadı.');
-    return;
-  }
-
-  // 3) Adaptive orientation (fit portrait first) & ultra-dense column scaling
+  const bigDateLabel = dateRange(part.map(item => item.attendance));
   const totalCols = sessions.length;
-  const canFitPortrait = Math.floor((563.28 - 110) / totalCols) >= 11;
-  const isLandscape = !canFitPortrait;
   const pageWidth = isLandscape ? 841.89 : 595.28;
-  const printableWidth = pageWidth - 32; // 8 left margin + 24 right margin
-  const nameColWidth = isLandscape ? (totalCols > 55 ? 105 : 120) : 110;
-  const colWidth = Math.max(7.5, Math.min(totalCols > 15 ? 13 : 18, Number(((printableWidth - nameColWidth) / totalCols).toFixed(2))));
-
-  const N = allStudents.length;
-  let bodyFont = 7.2;
-  let markFont = 8.0;
-  let sessionFont = 5.5;
-  let rowPad = 0.8;
-
-  if (N <= 20) {
-    bodyFont = 8.0; markFont = 8.8; sessionFont = 5.8; rowPad = 1.2;
-  } else if (N <= 45) {
-    bodyFont = 6.4; markFont = 7.2; sessionFont = 5.2; rowPad = 0.4;
-  } else {
-    bodyFont = 5.4; markFont = 6.2; sessionFont = 4.8; rowPad = 0.1;
-  }
-  if (colWidth < 10) {
-    markFont = Math.min(markFont, Math.max(5.5, colWidth * 0.72));
-    sessionFont = Math.min(sessionFont, Math.max(4.0, colWidth * 0.48));
-  }
+  const nameColWidth = 135;
+  const colWidth = Math.min(24, (pageWidth - 32 - nameColWidth) / totalCols - 2.5);
+  const bodyFont = 7.5;
+  const markFont = 8;
+  const sessionFont = 5.4;
+  const rowPad = 0.6;
 
   // 4) Build table headers with vertical orientation check
   const anyVertical = classGroups.some((cg) => cg.listName.length * 4.8 > cg.items.length * colWidth - 4);
-  const headerRow1: any[] = [
+  const headerRow1: PdfBlock[] = [
     { text: 'ÖĞRENCİ ADI SOYADI', rowSpan: 2, bold: true, fontSize: bodyFont, margin: anyVertical ? [2, 20, 0, 0] : [2, 4, 0, 0], color: '#090909', fillColor: '#f4f4f5' }
   ];
-  const headerRow2: any[] = [{}];
+  const headerRow2: PdfBlock[] = [{}];
 
   classGroups.forEach((cg) => {
     headerRow1.push(makeCourseHeaderCell(cg.listName, cg.items.length, colWidth, anyVertical));
@@ -230,7 +148,9 @@ export async function downloadMasterRangePdf(
 
     cg.items.forEach((sess) => {
       headerRow2.push({
-        text: pdfStackedDate(sess.h.takenAt),
+        text: pdfStackedDate(sess.h.takenAt) + '\n' + new Date(sess.h.takenAt).toLocaleTimeString('tr-TR', {
+          timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit'
+        }),
         bold: true,
         fontSize: sessionFont,
         alignment: 'center',
@@ -241,17 +161,14 @@ export async function downloadMasterRangePdf(
   });
 
   // 5) Build student rows
-  const rows = allStudents.map((s, idx) => {
-    const rowCells: any[] = [
-      { text: `${idx + 1}. ${s.name}`, fontSize: bodyFont, bold: true, margin: [2, rowPad, 0, rowPad], color: '#0f172a' }
+  const rows = students.map(([id, name], idx) => {
+    const rowCells: PdfBlock[] = [
+      { text: `${idx + 1}. ${name}`, fontSize: bodyFont, bold: true, margin: [2, rowPad, 0, rowPad], color: '#0f172a' }
     ];
 
     classGroups.forEach((cg) => {
       cg.items.forEach(({ r }) => {
-        const entry = r.entries.find((e) => {
-          const ek = normalizeStudentKey(e.firstName, e.lastName, e.studentId);
-          return ek === s.normKey || (e.studentId && s.ids.has(e.studentId));
-        });
+        const entry = r.entries.find(item => (item.studentId || item.firstName + '|' + item.lastName) === id);
 
         if (!entry) {
           rowCells.push({ text: '·', color: '#94a3b8', fontSize: markFont, alignment: 'center', margin: [0, rowPad, 0, rowPad] });
@@ -266,29 +183,16 @@ export async function downloadMasterRangePdf(
     return rowCells;
   });
 
-  // 6) Prominent Big Date Label in Top Right & Header Content
-  const bigDateLabel = extractProminentDateLabel(sessions, state.history.groupingMode, titleLabel);
-
-  const doc = {
-    pageSize: 'A4',
-    pageOrientation: isLandscape ? 'landscape' : 'portrait',
-    pageMargins: [8, 8, 24, 8],
-    defaultStyle: { font: 'Roboto', fontSize: bodyFont, color: '#0f172a' },
-    header: (currentPage: number, pageCount: number) => {
-      if (pageCount <= 1) return null;
-      return {
-        svg: `<svg width="24" height="110"><text x="12" y="55" transform="rotate(90 12,55)" font-family="Roboto" font-size="15" font-weight="bold" fill="#090909" text-anchor="middle">${currentPage}/${pageCount}. SAYFA</text></svg>`,
-        absolutePosition: { x: pageWidth - 24, y: 38 }
-      };
-    },
-    content: [
+  const title = classGroups.map(group => group.listName).join(' • ');
+  if (!rows.length) return [{ text: title }, { text: bigDateLabel }, { text: 'Devamsız veya izinli öğrenci yok.' }];
+  return [
       {
         columns: [
           {
             width: '*',
             stack: [
               {
-                text: classGroups.map((cg) => cg.listName).join(' • '),
+                text: title,
                 fontSize: 8.0,
                 bold: true,
                 color: '#334155',
@@ -315,15 +219,15 @@ export async function downloadMasterRangePdf(
           dontBreakRows: true
         },
         layout: {
-          hLineWidth: (i: number, node: any) => (i === 0 || i === 2 || i === node.table.body.length ? 0.8 : 0.2),
-          vLineWidth: (i: number, node: any) => {
+          hLineWidth: (i: number, node: { table: { body: unknown[]; widths: unknown[] } }) => (i === 0 || i === 2 || i === node.table.body.length ? 0.8 : 0.2),
+          vLineWidth: (i: number, node: { table: { body: unknown[]; widths: unknown[] } }) => {
             if (i === 0 || i === 1 || i === node.table.widths.length || boundaryColIndices.has(i)) {
               return 1.2;
             }
             return 0.2;
           },
           hLineColor: () => '#cbd5e1',
-          vLineColor: (i: number, node: any) => {
+          vLineColor: (i: number, node: { table: { body: unknown[]; widths: unknown[] } }) => {
             if (i === 0 || i === 1 || i === node.table.widths.length || boundaryColIndices.has(i)) {
               return '#1e293b';
             }
@@ -336,9 +240,5 @@ export async function downloadMasterRangePdf(
           fillColor: (rowIndex: number) => (rowIndex < 2 ? null : rowIndex % 2 === 0 ? '#f8fafc' : null)
         }
       }
-    ]
-  };
-
-  pdfMake.createPdf(doc).download(`yoklama-${safeFileName(bigDateLabel || titleLabel)}.pdf`);
-  toast('PDF dosyası indirildi.');
+  ];
 }

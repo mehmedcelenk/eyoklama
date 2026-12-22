@@ -2,40 +2,84 @@
  * Controlled Roster Diff & Google Sheets Roster Update Engine
  * Never auto-mutates rosters silently. Performs strict safety checks, computes itemized diffs
  * (`added`, `reactivated` [pasif -> aktif], `renamed`, `transferred` [2A pasif -> 2B aktif], `missing_in_source`),
- * and supports `Tek Seferlik Öğrenci Ekle`.
+ * and reports accurate preview summaries without fabricating missing student numbers.
  * Thin Operator & Reporting Architecture — Phase 2D
  */
 
 import type {
   NotebookGroup,
-  NotebookMeta,
   NotebookStudent,
   RosterDiffItem
 } from '../models/types';
-import {
-  INITIAL_SHEET_COLUMN_COUNT,
-  META_TAB_TITLE,
-  SHEETS_API_BASE,
-  SUMMARY_TAB_TITLE,
-  buildGroupTabConfigRequests,
-  buildSummarySheetRows,
-  escapeSheetTabForFormula
-} from './sheets-matrix';
+import { INITIAL_SHEET_COLUMN_COUNT } from './sheets-matrix';
+export { syncUpdatedGroupsToSheets } from './sheets-diff-sync';
 
 export interface SourceRosterStudent {
   studentNo: string;
   fullName: string;
   groupName: string;
+  rowNumber?: number;
+}
+
+export interface RosterDiffSummary {
+  totalStudents: number;
+  addedCount: number | null;
+  transferredCount: number | null;
+  renamedCount: number | null;
+  reactivatedCount: number | null;
+  missingInSourceCount: number | null;
+  missingStudentNoCount: number;
+  missingStudentNoRows: number[];
+  duplicateStudentNoCount: number;
+  duplicateStudentNos: string[];
 }
 
 export interface RosterDiffAnalysis {
   isSafe: boolean;
   safetyError?: string;
   items: RosterDiffItem[];
+  summary: RosterDiffSummary;
 }
 
 export const BULK_LOSS_THRESHOLD_RATIO = 0.4;
 export const BULK_LOSS_MIN_STUDENTS = 5;
+
+function buildBlockedSummary(
+  totalStudents: number,
+  missingStudentNoRows: number[],
+  duplicateStudentNos: string[]
+): RosterDiffSummary {
+  return {
+    totalStudents,
+    addedCount: null,
+    transferredCount: null,
+    renamedCount: null,
+    reactivatedCount: null,
+    missingInSourceCount: null,
+    missingStudentNoCount: missingStudentNoRows.length,
+    missingStudentNoRows,
+    duplicateStudentNoCount: duplicateStudentNos.length,
+    duplicateStudentNos
+  };
+}
+
+function buildComputedSummary(
+  totalStudents: number,
+  items: RosterDiffItem[]
+): RosterDiffSummary {
+  return {
+    totalStudents,
+    addedCount: items.filter((i) => i.type === 'added').length,
+    transferredCount: items.filter((i) => i.type === 'transferred').length,
+    renamedCount: items.filter((i) => i.type === 'renamed').length,
+    reactivatedCount: items.filter((i) => i.type === 'reactivated').length,
+    missingInSourceCount: items.filter((i) => i.type === 'missing_in_source').length,
+    missingStudentNoCount: 0,
+    missingStudentNoRows: [],
+    duplicateStudentNoCount: 0,
+    duplicateStudentNos: []
+  };
+}
 
 /**
  * Performs strict safety checks on incoming source students and computes itemized diff entries
@@ -46,35 +90,52 @@ export function computeControlledRosterDiff(
   sourceStudents: SourceRosterStudent[],
   allowBulkLoss = false
 ): RosterDiffAnalysis {
-  if (!sourceStudents.length) {
+  const filledRows = sourceStudents.filter(
+    (s) => Boolean(s.studentNo.trim() || s.fullName.trim())
+  );
+  const totalStudents = filledRows.length;
+
+  if (!totalStudents) {
     return {
       isSafe: false,
       safetyError: 'Kaynak listede hiçbir öğrenci satırı bulunamadı. Aralık veya sütun eşleştirmesini kontrol edin.',
-      items: []
+      items: [],
+      summary: buildBlockedSummary(0, [], [])
     };
   }
 
   const seenSourceNos = new Set<string>();
   const duplicateNos = new Set<string>();
-  for (const s of sourceStudents) {
+  const missingStudentNoRows: number[] = [];
+
+  filledRows.forEach((s, idx) => {
     const no = s.studentNo.trim();
     if (!no) {
-      return {
-        isSafe: false,
-        safetyError: 'Kaynak listede Öğrenci No alanı boş olan satırlar var. Güncelleme durduruldu.',
-        items: []
-      };
+      missingStudentNoRows.push(s.rowNumber ?? idx + 1);
+      return;
     }
     if (seenSourceNos.has(no)) duplicateNos.add(no);
     seenSourceNos.add(no);
+  });
+
+  if (missingStudentNoRows.length > 0) {
+    const sampleRows = missingStudentNoRows.slice(0, 5).join(', ');
+    return {
+      isSafe: false,
+      safetyError: `Kaynak listede ${missingStudentNoRows.length} satırda Öğrenci No eksik (Satır: ${sampleRows}). Hata giderilmeden kayıt yapılmaz.`,
+      items: [],
+      summary: buildBlockedSummary(totalStudents, missingStudentNoRows, Array.from(duplicateNos))
+    };
   }
 
   if (duplicateNos.size > 0) {
-    const sample = Array.from(duplicateNos).slice(0, 5).join(', ');
+    const duplicateList = Array.from(duplicateNos);
+    const sample = duplicateList.slice(0, 5).join(', ');
     return {
       isSafe: false,
-      safetyError: `Kaynak listede tekrarlanan Öğrenci No tespit edildi (${sample}). Güncelleme durduruldu.`,
-      items: []
+      safetyError: `Kaynak listede tekrarlanan Öğrenci No tespit edildi (${sample}). Hata giderilmeden kayıt yapılmaz.`,
+      items: [],
+      summary: buildBlockedSummary(totalStudents, [], duplicateList)
     };
   }
 
@@ -93,7 +154,7 @@ export function computeControlledRosterDiff(
 
   const diffItems: RosterDiffItem[] = [];
 
-  for (const src of sourceStudents) {
+  for (const src of filledRows) {
     const no = src.studentNo.trim();
     const name = src.fullName.trim() || `Öğrenci ${no}`;
     const targetGroup = src.groupName.trim() || 'Genel Grup';
@@ -152,6 +213,8 @@ export function computeControlledRosterDiff(
     }
   }
 
+  const summary = buildComputedSummary(totalStudents, diffItems);
+
   if (
     !allowBulkLoss &&
     activeByNo.size >= BULK_LOSS_MIN_STUDENTS &&
@@ -160,11 +223,12 @@ export function computeControlledRosterDiff(
     return {
       isSafe: false,
       safetyError: `Beklenmedik toplu öğrenci kaybı tespit edildi (${activeByNo.size} aktif öğrenciden ${missingCount} tanesi kaynakta bulunamadı). Yanlış sekme veya aralık seçilmiş olabilir.`,
-      items: diffItems
+      items: diffItems,
+      summary
     };
   }
 
-  return { isSafe: true, items: diffItems };
+  return { isSafe: true, items: diffItems, summary };
 }
 
 /**
@@ -230,110 +294,4 @@ export function applyApprovedDiffToGroups(
   }
 
   return groups;
-}
-
-async function ensureSummarySheetCapacityAndClear(
-  accessToken: string,
-  spreadsheetId: string,
-  requiredRows: number
-): Promise<void> {
-  const metaUrl = new URL(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}`);
-  metaUrl.searchParams.set('fields', 'sheets(properties(sheetId,title,gridProperties(rowCount)))');
-  const metaResp = await fetch(metaUrl.toString(), { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (metaResp.ok) {
-    const json = (await metaResp.json()) as {
-      sheets?: Array<{ properties?: { sheetId?: number; title?: string; gridProperties?: { rowCount?: number } } }>;
-    };
-    const summary = (json.sheets || []).find((s) => s.properties?.title === SUMMARY_TAB_TITLE);
-    const currentRows = summary?.properties?.gridProperties?.rowCount ?? 100;
-    const summaryId = summary?.properties?.sheetId;
-    if (summaryId !== undefined && requiredRows > currentRows) {
-      await fetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          requests: [{ appendDimension: { sheetId: summaryId, dimension: 'ROWS', length: requiredRows - currentRows + 50 } }]
-        })
-      });
-    }
-  }
-  const clearRange = `'${escapeSheetTabForFormula(SUMMARY_TAB_TITLE)}'!A1:F`;
-  await fetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(clearRange)}:clear`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({})
-  });
-}
-
-/**
- * Syncs updated `NotebookGroup[]` (Columns A, B, C in each group tab), `Öğrenci Özeti` COUNTIF formulas,
- * and `_eYoklamaMeta` back to Google Sheets without overwriting existing attendance columns (`Cols D+`).
- */
-export async function syncUpdatedGroupsToSheets(
-  accessToken: string,
-  spreadsheetId: string,
-  existingSheetIds: Set<number>,
-  updatedGroups: NotebookGroup[],
-  updatedMeta?: NotebookMeta | null
-): Promise<void> {
-  const newGroups = updatedGroups.filter((g) => !existingSheetIds.has(g.sheetId));
-  if (newGroups.length > 0) {
-    const addSheetRequests: Record<string, unknown>[] = [];
-    for (const ng of newGroups) {
-      addSheetRequests.push({
-        addSheet: {
-          properties: {
-            sheetId: ng.sheetId,
-            title: ng.name,
-            gridProperties: {
-              rowCount: Math.max(ng.students.length + 50, 200),
-              columnCount: INITIAL_SHEET_COLUMN_COUNT,
-              frozenRowCount: 1,
-              frozenColumnCount: 2
-            }
-          }
-        }
-      });
-      addSheetRequests.push(...buildGroupTabConfigRequests(ng.sheetId, ng.yoklamaId, ng.students.length));
-    }
-
-    const batchResp = await fetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requests: addSheetRequests })
-    });
-    if (!batchResp.ok) {
-      throw new Error('Yeni yoklama grubu sekmesi Google Sheets üzerinde oluşturulamadı.');
-    }
-  }
-
-  const summaryRows = buildSummarySheetRows(updatedGroups);
-  await ensureSummarySheetCapacityAndClear(accessToken, spreadsheetId, summaryRows.length);
-
-  const valueData: Array<{ range: string; values: string[][] }> = [
-    { range: `'${escapeSheetTabForFormula(SUMMARY_TAB_TITLE)}'!A1:F${summaryRows.length}`, values: summaryRows },
-    ...updatedGroups.map((grp) => ({
-      range: `'${escapeSheetTabForFormula(grp.name)}'!A1:C${grp.students.length + 1}`,
-      values: [['ÖğrenciNo', 'İsimler', 'Durum'], ...grp.students.map((s) => [s.studentNo, s.fullName, s.status])]
-    }))
-  ];
-
-  if (updatedMeta) {
-    valueData.push({
-      range: `'${META_TAB_TITLE}'!A1:B2`,
-      values: [['key', 'value'], ['meta_json', JSON.stringify(updatedMeta)]]
-    });
-  }
-
-  const valuesResp = await fetch(
-    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: valueData })
-    }
-  );
-  if (!valuesResp.ok) {
-    throw new Error('Güncellenen öğrenci listesi ve Öğrenci Özeti Google Sheets’e yazılamadı.');
-  }
 }

@@ -1,0 +1,56 @@
+.plus-home {
+  gap: 16px;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+.plus-home h1,
+.plus-home p {
+  margin: 0;
+}
+
+.plus-home-header {
+  gap: 10px;
+}
+
+.plus-menu {
+  position: relative;
+}
+
+.plus-menu summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.plus-menu .ios-settings-group {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(100% + 8px);
+  width: min(230px, 75vw);
+  background: #151515;
+  box-shadow: 0 10px 35px #0009;
+}
+
+#plus-answer:not(:empty) {
+  gap: 8px;
+}
+
+#plus-answer:empty {
+  display: none;
+}
+
+#plus-question-form {
+  gap: 8px;
+}
+
+#plus-question {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}

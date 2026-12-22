@@ -1,3 +1,4 @@
+import { markLastAttendance } from './last-attendance';
 import type { AttendanceSymbol, NotebookGroup } from '../models/types';
 import { buildAttendanceColumnRules, columnIndexToLetter, escapeSheetTabForFormula, SHEETS_API_BASE } from './sheets-matrix';
 import { UnauthorizedSheetError } from './sheets-errors';
@@ -9,14 +10,118 @@ export interface AppendAttendanceSessionInput {
   group: NotebookGroup;
   headerTitle: string;
   teacherNote?: string;
+  teacherEmail?: string;
   marksByStudentNo: Record<string, AttendanceSymbol>;
   missingMark?: '' | '-';
+  columnIndexOverride?: number;
 }
 
 export interface AppendAttendanceSessionResult {
   columnIndex: number;
   columnLetter: string;
   expandedColumnsBy: number;
+}
+
+export interface VerifyWrittenColumnResult {
+  found: boolean;
+  columnIndex: number;
+  columnLetter: string;
+  nextColumnIndex: number;
+}
+
+function buildExpectedColumnValues(
+  group: NotebookGroup,
+  headerTitle: string,
+  marksByStudentNo: Record<string, AttendanceSymbol>,
+  missingMark: '' | '-' = '-'
+): string[] {
+  return [
+    headerTitle.trim(),
+    ...group.students.map((stu) =>
+      stu.status === 'pasif' ? '' : (marksByStudentNo[stu.studentNo] ?? missingMark)
+    )
+  ];
+}
+
+function columnMatchesExpected(actual: string[], expected: string[]): boolean {
+  if ((actual[0] || '').trim() !== expected[0]) return false;
+  for (let i = 1; i < expected.length; i++) {
+    if ((actual[i] || '').trim() !== expected[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Checks Google Sheets starting at `minColumnIndex` to verify whether an interrupted
+ * attendance save already landed on the server before attempting a retry write.
+ */
+export async function findWrittenAttendanceColumn(
+  accessToken: string,
+  input: {
+    spreadsheetId: string;
+    group: NotebookGroup;
+    headerTitle: string;
+    marksByStudentNo: Record<string, AttendanceSymbol>;
+    missingMark?: '' | '-';
+    minColumnIndex: number;
+  }
+): Promise<VerifyWrittenColumnResult> {
+  const { spreadsheetId, group, headerTitle, marksByStudentNo, missingMark = '-', minColumnIndex } = input;
+  const startIndex = Math.max(3, minColumnIndex);
+  const scanCount = 10;
+  const expected = buildExpectedColumnValues(group, headerTitle, marksByStudentNo, missingMark);
+  const startLetter = columnIndexToLetter(startIndex);
+  const endLetter = columnIndexToLetter(startIndex + scanCount - 1);
+  const range = `'${escapeSheetTabForFormula(group.name)}'!${startLetter}1:${endLetter}${expected.length}`;
+  const buildUrl = (a1Range: string) => {
+    const u = new URL(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(a1Range)}`);
+    u.searchParams.set('majorDimension', 'COLUMNS');
+    return u.toString();
+  };
+
+  let response = await fetch(buildUrl(range), {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  let sliceFromStart = false;
+  if (response.status === 400) {
+    // Fallback to row-only range if endLetter exceeded current sheet columnCount (e.g., before +50 expand).
+    const rowOnlyRange = `'${escapeSheetTabForFormula(group.name)}'!1:${expected.length}`;
+    response = await fetch(buildUrl(rowOnlyRange), {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    sliceFromStart = true;
+  }
+  if (response.status === 401) throw new UnauthorizedSheetError();
+  if (!response.ok) throw new Error('Kayıt doğrulanamadı.');
+
+  const data = (await response.json()) as { values?: string[][] };
+  const rawCols = data.values || [];
+  const cols = sliceFromStart ? rawCols.slice(startIndex) : rawCols;
+  let nextColumnIndex = startIndex;
+
+  for (let offset = 0; offset < cols.length; offset++) {
+    const col = cols[offset] || [];
+    const hasHeader = Boolean((col[0] || '').trim());
+    if (hasHeader) {
+      nextColumnIndex = startIndex + offset + 1;
+    }
+    if (columnMatchesExpected(col, expected)) {
+      const matchedIdx = startIndex + offset;
+      return {
+        found: true,
+        columnIndex: matchedIdx,
+        columnLetter: columnIndexToLetter(matchedIdx),
+        nextColumnIndex
+      };
+    }
+  }
+
+  return {
+    found: false,
+    columnIndex: nextColumnIndex,
+    columnLetter: columnIndexToLetter(nextColumnIndex),
+    nextColumnIndex
+  };
 }
 
 /**
@@ -64,7 +169,7 @@ export async function appendAttendanceSessionColumn(
   input: AppendAttendanceSessionInput
 ): Promise<AppendAttendanceSessionResult> {
   const { spreadsheetId, group, headerTitle, teacherNote, marksByStudentNo } = input;
-  const targetColumnIndex = 3 + (group.sessionHeaders?.length ?? 0);
+  const targetColumnIndex = input.columnIndexOverride ?? (3 + (group.sessionHeaders?.length ?? 0));
   const currentTotalColumns = group.totalColumns ?? 26;
 
   const expandedColumnsBy = await expandGroupColumnsIfNeeded(
@@ -81,6 +186,30 @@ export async function appendAttendanceSessionColumn(
     [headerTitle.trim()],
     ...group.students.map((stu) => [stu.status === 'pasif' ? '' : (marksByStudentNo[stu.studentNo] ?? input.missingMark ?? '-')])
   ];
+
+  if (input.teacherEmail?.trim()) {
+    // İşaretler, öğretmen notu ve son kayıt kimliği aynı işlemde yazılır.
+    const rows = columnValues.map(([value], index) => ({
+      values: [{
+        userEnteredValue: { stringValue: value || '' },
+        ...(index === 0 ? { note: 'Yoklamayı Alan: ' + (teacherNote || input.teacherEmail) } : {})
+      }]
+    }));
+    const updateCells = {
+      start: { sheetId: group.sheetId, rowIndex: 0, columnIndex: targetColumnIndex },
+      rows, fields: 'userEnteredValue,note'
+    };
+    const response = await fetch(SHEETS_API_BASE + '/' + encodeURIComponent(spreadsheetId) + ':batchUpdate', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({requests: [
+        { updateCells }, ...markLastAttendance(input.teacherEmail, group.sheetId, targetColumnIndex)
+      ]})
+    });
+    if (response.status === 401) throw new UnauthorizedSheetError();
+    if (!response.ok) throw new Error('Yoklama kaydedilemedi.');
+    return { columnIndex: targetColumnIndex, columnLetter: colLetter, expandedColumnsBy };
+  }
 
   const range = `'${escapeSheetTabForFormula(group.name)}'!${colLetter}1:${colLetter}${columnValues.length}`;
   const writeUrl = new URL(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`);

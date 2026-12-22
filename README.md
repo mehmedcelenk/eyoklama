@@ -1,32 +1,19 @@
-# eYoklama (v3.0.0 — MVP)
+# eYoklama
 
-Hızlı, sade ve güvenilir dijital yoklama yönetim sistemi.
+Google Drive ve Google Sheets üzerinde çalışan, sade Native DOM PWA yoklama ve raporlama aracı.
 
-## 🎯 MVP Kapsamı (Mevcut Durum)
-- **Hoca Girişi:** Kurum Kodu ve T.C. Kimlik No ile şifresiz giriş, yeni cihazlar için yönetici cihaz onayı (`teacher_registrations`) ve 7 gün geçerli tek tıkla hatırlanan oturum.
-- **Kurum / Yönetici Girişi:** Kurum Kodu ve Yönetici Şifresi ile doğrudan giriş.
-- **Sınıf & Öğrenci Yönetimi:** Sınıf listeleri, sınıf içi öğrenci düzenleme çekmecesi, okul öğrenci havuzu.
-- **3-Durumlu Yoklama:** Var / Yok / İzinli (3-state cycle), tek tıkla Tümünü Var/Yok yapma, yarım kalan yoklamaya kaldığı yerden devam etme ve çevrimdışı güvence.
-- **Günün İzinlileri:** Önceden izinli girilen öğrenciler için kilitli rozet ve otomatik izinli yoklama kaydı.
-- **Geçmiş Yoklamalar:** Üst bardan ayrı sekme erişimi; gün, hafta ve ay bazlı gruplama; Excel (.csv), Word (.doc) ve Lazy-load PDF indirme.
-- **Mimari:** Native DOM (sıfır React/Vue/Svelte), katı 4-katmanlı mimari, 350 satır sınırına uyumlu modüler yapı.
+## Temel özellikler
+- **Google ile giriş:** Yalnızca `openid email profile` ve `drive.file` kapsamı + Google Picker.
+- **İki dosya ayrımı:** Kurumun kaynak listesi salt-okunur okunur; yoklamalar ayrı ve korumalı `eYoklama` matris defterinde tutulur.
+- **Yoklama ve çıktılar:** 3 durumlu yoklama (`+` / `-` / `i`), izin kaydı, hızlı arama, PDF, Word (`.doc`), Excel (`.csv`) ve pano/WhatsApp taslağı.
+- **Mimari:** Saf TypeScript + Native DOM, 4 katmanlı tek yönlü bağımlılık (`app → features → data → shared`) ve dosya başına 350 satır üst sınırı.
 
-## 🛣️ Sürüm Yol Haritası
-- **MVP (Mevcut):** Temel, kaya gibi sağlam yoklama akışı.
-- **v1.0.0 (Sıradaki):** Fiziksel ve hibrit yoklama şablonları (dijital yoklamayı kağıda aktarma / aylık matbu çıktılar).
-- **v2.0.0 (Sonraki):** Veli Not ve Yoklama Sorgu Portalı.
-- **v2.2.0 (Sonraki):** Not, Kanaat ve Karne değerlendirme modülü.
-- **v3.0.0 (Gelecek):** Bağımsız ve freelance öğretmenler için çoklu kurum araçları.
-
-## 🛠️ Geliştirme ve Test
+## Geliştirme ve doğrulama (Node 22)
 ```bash
-# Mimari kurallarını ve birim testlerini çalıştır
-npm run check
-
-# Tip kontrolü
-npm run check:types
-
-# Üretim derlemesi
-npm run build
+npm ci
+npm run dev
+npm run check:arch && npm run check:types && npm run test && npm run build
+npm run test:e2e
 ```
 
+Plan ve kurallar için [PLAN.md](PLAN.md) ve [AGENTS.md](AGENTS.md) dosyalarına bakın.
