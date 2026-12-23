@@ -5,7 +5,10 @@ const examples = {
   absent: ['kimler yok', 'kim gelmedi', 'gelmeyen öğrenciler', 'devamsızlar kimler', 'kim derse katılmadı'],
   excused: ['kim izinli', 'izin alanlar', 'izinliler kimler', 'hangi öğrenciler izinli'],
   frequent: ['en çok kim gelmedi', 'en çok devamsızlık yapanlar', 'en fazla kim yoktu', 'devamsızlığı en yüksek öğrenciler'],
-  summary: ['yoklama özeti', 'katılım oranı kaç', 'durum nasıl', 'genel bir özet çıkar', 'devam oranı nedir']
+  summary: [
+    'yoklama özeti', 'yoklama nedir', 'yoklama durumu', 'yoklama nasıl',
+    'katılım oranı kaç', 'durum nasıl', 'genel bir özet çıkar', 'devam oranı nedir'
+  ]
 };
 type Intent = keyof typeof examples;
 
@@ -38,20 +41,30 @@ function classify(text: string) {
   return best[0];
 }
 
+const periodPattern = /\b(son 7 gun(?:luk|un)?|bu hafta(?:ki|nin)?|bugun(?:ku|ki|un)?|dun(?:ku|ki|un)?)\b/g;
+
+function normalizePeriod(raw: string): 'bugun' | 'dun' | 'son 7 gun' | 'bu hafta' {
+  if (raw.startsWith('son 7 gun')) return 'son 7 gun';
+  if (raw.startsWith('bu hafta')) return 'bu hafta';
+  if (raw.startsWith('dun')) return 'dun';
+  return 'bugun';
+}
+
 export function demoAnswer(question: string, records: AttendanceRecord[], today = todayKey()) {
   const text = normalize(question.slice(0, 160));
-  const periods = [...text.matchAll(/\b(bugun|dun|son 7 gun|bu hafta)\b/g)];
-  const period = periods[0];
-  if (!period || periods.length !== 1) return;
-  const request = text.replace(period[0], '').trim();
+  const periods = [...text.matchAll(periodPattern)];
+  const matched = periods[0];
+  if (!matched || periods.length !== 1) return;
+  const period = normalizePeriod(matched[0]);
+  const request = text.replace(matched[0], '').trim();
   if (/\d|\b(ay|hafta|gun|dun|bugun|haric|sadece|sinif|yaz|kaydet|gonder|sil|degil)\b/.test(request)) return;
   const intent = classify(request);
   if (!intent) return;
 
-  if (intent === 'frequent' && period[0] === 'bu hafta') {
+  if (intent === 'frequent' && period === 'bu hafta') {
     return answerWeeklyQuery({ action: 'mostAbsent', period: 'thisWeek' }, records, today);
   }
-  return countAnswers(intent, period[0], records, today);
+  return countAnswers(intent, period, records, today);
 }
 
 export function answerWeeklyQuery(query: unknown, records: AttendanceRecord[], today = todayKey()) {

@@ -15,6 +15,10 @@ test('örnek soruları yerel olarak sınıflandırır, izin ve devamsızlığı 
   expect(ask('Bu hafta en çok kim gelmedi?')?.title).toContain('En çok gelmeyenler');
   expect(ask('Son 7 gün katılım oranı kaç?')?.scope).toContain('2026-12-30');
   expect(ask('Bugün katılım oranı kaç?')?.title).toContain('Katılım %');
+  expect(ask('Bugünki yoklama nedir?')?.title).toContain('Katılım %');
+  expect(ask('Bugünkü yoklama durumu?')?.title).toContain('Katılım %');
+  expect(ask('Dünkü katılım oranı kaç?')?.scope).toContain('2027-01-04');
+  expect(ask('Bu haftaki yoklama özeti')?.title).toContain('Katılım %');
 });
 
 test('desteksiz sınıf, dönem ve işlemleri çalıştırmaz', () => {

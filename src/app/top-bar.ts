@@ -271,14 +271,22 @@ export function initTopBarEvents(context: FeatureContext): void {
   const brandEl = $('topBrandBtn');
   brandEl?.addEventListener('click', (e: MouseEvent) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('#topSearchWrap')) return;
+    if (target?.closest('#topSearchWrap') || target?.closest('#topMenuBtn')) return;
+    if (document.querySelector('#classesPage:not(.hidden) > .plus-home')) {
+      $('topMenuBtn')?.click();
+      return;
+    }
     handleUniversalBack(context);
   });
   brandEl?.addEventListener('keydown', (e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('#topSearchWrap')) return;
+    if (target?.closest('#topSearchWrap') || target?.closest('#topMenuBtn')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      if (document.querySelector('#classesPage:not(.hidden) > .plus-home')) {
+        $('topMenuBtn')?.click();
+        return;
+      }
       handleUniversalBack(context);
     }
   });

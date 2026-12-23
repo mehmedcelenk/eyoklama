@@ -2,7 +2,6 @@
 
 > **Project:** eYoklama (v4.0 — Thin Operator & Reporting Architecture)  
 > **Architecture:** Vibecoding-Safe Native DOM PWA + Google Drive (`drive.file`) & Protected Matrix Google Sheets  
-> **Canonical Product Plan:** Read `PLAN.md` before any Phase 2 work.  
 > **Status:** Strictly Enforced Constitution
 
 ---

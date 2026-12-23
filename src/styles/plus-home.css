@@ -1,5 +1,44 @@
+.top-menu-btn {
+  display: none;
+}
+
+.app:has(#classesPage:not(.hidden) > .plus-home) {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+#appView:has(#classesPage:not(.hidden) > .plus-home),
+#classesPage:has(> .plus-home):not(.hidden) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#appView:has(#classesPage:not(.hidden) > .plus-home) .top-nav-right,
+#appView:has(#classesPage:not(.hidden) > .plus-home) #topBrandLogo {
+  display: none;
+}
+
+#appView:has(#classesPage:not(.hidden) > .plus-home) .top-menu-btn {
+  display: grid;
+}
+
+#appView:has(#classesPage:not(.hidden) > .plus-home) .top-nav-brand {
+  max-width: 100%;
+}
+
 .plus-home {
-  gap: 16px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  gap: 12px;
   max-width: 42rem;
   margin-inline: auto;
 }
@@ -9,48 +48,185 @@
   margin: 0;
 }
 
-.plus-home-header {
-  gap: 10px;
-}
-
-.plus-menu {
-  position: relative;
-}
-
-.plus-menu summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.plus-menu .ios-settings-group {
+.plus-menu-panel {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   left: 0;
-  top: calc(100% + 8px);
-  width: min(230px, 75vw);
+  top: 0;
+  width: min(240px, 78vw);
+}
+
+.plus-menu-panel .ios-settings-group {
   background: #151515;
   box-shadow: 0 10px 35px #0009;
 }
 
+.plus-menu-row {
+  gap: 12px;
+}
+
+.plus-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--muted);
+}
+
+.plus-menu-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plus-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.plus-welcome {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 9px;
+  padding: 22px 12px;
+  text-align: center;
+}
+
+.plus-welcome h1 {
+  font-size: clamp(1.5rem, 5vw, 2.125rem);
+  letter-spacing: -0.035em;
+}
+
+.plus-messages:has(#plus-answer:not(:empty)) .plus-welcome {
+  display: none;
+}
+
+.plus-home:has(#plus-answer:not(:empty)) .plus-suggestions {
+  display: none;
+}
+
 #plus-answer:not(:empty) {
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 6px 2px 12px;
+  overflow-wrap: anywhere;
+}
+
+.plus-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plus-msg-user {
+  align-self: flex-end;
+  max-width: min(82%, 30rem);
+  padding: 10px 14px;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.plus-msg-ai {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 4px;
+  line-height: 1.5;
+}
+
+.plus-ai-title {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.plus-ai-line {
+  color: var(--text);
 }
 
 #plus-answer:empty {
   display: none;
 }
 
+.plus-composer {
+  display: grid;
+  gap: 10px;
+}
+
+.plus-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.plus-suggestions .btn {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 16px;
+  white-space: normal;
+  text-align: right;
+}
+
 #plus-question-form {
-  gap: 8px;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 5px;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+}
+
+#plus-question-form:focus-within {
+  border-color: rgba(255, 255, 255, 0.32);
 }
 
 #plus-question {
   flex: 1;
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border: 0;
   border-radius: 12px;
   background: transparent;
   color: inherit;
-  font: inherit;
+  font-size: 16px;
+}
+
+#plus-question:focus {
+  outline: none;
+}
+
+.plus-send.btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+}
+
+.plus-send svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

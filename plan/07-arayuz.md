@@ -20,3 +20,15 @@ Dar telefon ve masaüstünde test et. Mimari, tip, birim testleri, derleme ve il
 - Düzenli gelmeyenlerin kartları iki satır. Temizleme açık defterin uyarı listesini boşaltıyor, geçmiş kayıtlar kalıyor. Geçmişte Gün, Hafta ve Ay alt çubuktan seçiliyor.
 - Raporlar amaç, dönem, sınıf ve biçimle ilerliyor. Kayıtları bir tabloda veren yoklama çizelgesi Excel ve Word olarak da alınabiliyor. Öğrenci listesi açıldığında kaynak kontrol ediliyor ve bulunan değişiklikler onaya sunuluyor. Tercihlerde anahtar ile seçim satırı ayrıldı. Ek hizmetler kullanılabilirlik durumunu gösteriyor.
 - Ayrı kopyada ve ana kopyada 20 tarayıcı testi geçti. 360, 390 ve 1280 piksel genişliklerde görünüm geçişleri kontrol edildi. Temiz kurulumda mimari, tip, 224 birim testi ve derleme başarılı. Dar ekranda uzun defter adı üst çubukta kısalabiliyor.
+
+## AI görünümünü sadeleştirme
+
+- AI sohbeti açıkken sağ üstteki üç simgeyi ve AI düğmesini gizle. Sağdaki ikinci defter adını kaldır. Üstteki defter kimliği ve sol menü kalsın.
+- Açılış başlığını sohbet alanında ortala. Soru yazma alanını ekranın altına al ve üç örnek soruyu bu alanın yakınında kompakt düğmelerle göster. Sohbet uzadığında yanıtlar kaydırılabilsin.
+- Giriş, klasik görünüm, izin ve ayar ekranlarına geçiş, dar telefon ve masaüstünde doğrulansın. Örnek bildirim panelinin mevcut işleyişini koru.
+
+### Uygulama ve doğrulama
+
+- AI görünümünde sağ üst menü ve ikinci defter adı kaldırıldı. Sol menüden klasik görünüme dönülebiliyor. İzin ekranında üçlü menü ve geri düğmesi yeniden görünür.
+- Başlık açılışta ortada, örnek sorular ve yazma alanı altta. Gönderme düğmesi yukarı ok simgesiyle çalışıyor. Yanıtlar ayrı alanda kaydırılabiliyor.
+- 360, 390 ve 1280 pikselde düzen kontrol edildi. Dört proje kontrolü, 225 birim testi ve üç hedefli tarayıcı testi geçti. Yeni sohbet, izin ekranından dönüş ve örnek üyelik bildirimi doğrulandı.

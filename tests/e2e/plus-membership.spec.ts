@@ -49,7 +49,8 @@ test('İBKK test üyeliği açılınca asistan gelir, iptal edilince sınıflar 
   await applyMembership(request, 'canceled', activation + 1);
   await check.click();
   await expect(status).toHaveText('Bu defterin Plus üyeliği kapalı.');
-  await suggestion.click();
+  await page.getByRole('textbox', { name: 'Sorun' }).fill('Bu hafta en çok kim gelmedi?');
+  await page.getByRole('button', { name: 'Soruyu gönder', exact: true }).click();
   await expect(page.locator('#plus-answer')).toContainText('Bu defterin Plus üyeliği kapalı.');
   await applyMembership(request, 'active', activation);
   await page.reload();
