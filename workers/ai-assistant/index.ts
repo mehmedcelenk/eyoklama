@@ -52,6 +52,7 @@ const DAILY_LIMIT = 80;
 function isAllowedOrigin(origin: string | null): boolean {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   return /^https:\/\/[a-z0-9-]+\.eyoklama-hiyel-studio\.pages\.dev$/.test(origin);
 }
 
