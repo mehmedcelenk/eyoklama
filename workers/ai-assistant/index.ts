@@ -22,8 +22,8 @@ Görevin: Öğretmenin doğal Türkçe sorusunu SADECE geçerli bir JSON nesnesi
 - "mostAbsent": En çok kim gelmedi, en fazla devamsızlık yapanlar kimler?
 - "summary": Katılım oranı, devam oranı, yoklama özeti, bugün/bu hafta durum nasıl, kaç kişi geldi/gelmedi?
 - "streak": Art arda / üst üste / peş peşe devamsızlık yapanlar (3+ ders).
-- "clarify": Soru yoklamayla ilgili ama ne sorulduğu belirsizse; "clarify" alanına tek kısa Türkçe soru yaz.
-- "unsupported": Yoklama dışı (hava durumu, sohbet) veya yazma/silme/mesaj gönderme istekleri.
+- "clarify": Selamlaşma, hal hatır, sohbet, genel sorular ("selam", "nasılsın", "bu uygulama ne işe yarar", "bana bir tavsiye ver" vb.) veya yoklamayla ilgili belirsiz sorular için kullan. "clarify" alanına gerçek bir Türkçe yapay zekâ asistanı (Claude/Gemini) gibi özgün, doğal, akıcı ve mesaja özel 1-3 cümlelik yanıt yaz. Sabit kalıp kullanma.
+- "unsupported": Sadece yetkisiz kayıt silme, değiştirme veya toplu mesaj gönderme istekleri için kullan (ör. "kayıtları sil", "bugün sil").
 
 İzinli "period" değerleri (belirtilmemişse "today" seç, "mostAbsent" veya "streak" için belirtilmemişse "thisWeek" seç):
 - "today" (bugün, bugünkü, günün)
@@ -37,10 +37,11 @@ Görevin: Öğretmenin doğal Türkçe sorusunu SADECE geçerli bir JSON nesnesi
 
 İsteğe bağlı "group": SADECE öğretmen soruda açıkça bir sınıf/grup adı söylediyse mevcut listeden en yakın adı yaz; sınıf adı geçmiyorsa "group" alanını KESİNLİKLE EKLEME.
 
-Sadece tek bir JSON nesnesi döndür. Örnek:
+Sadece tek bir JSON nesnesi döndür. Örnekler:
 {"action":"summary","period":"today"}
 {"action":"mostAbsent","period":"lastWeek","group":"2-A"}
-{"action":"absent","period":"last3Weekdays","weekday":1}`;
+{"action":"absent","period":"last3Weekdays","weekday":1}
+{"action":"clarify","clarify":"<mesaja özel kısa Türkçe yanıt>"}`;
 
 const VALID_ACTIONS = new Set(['absent', 'excused', 'mostAbsent', 'summary', 'streak', 'clarify', 'unsupported']);
 const VALID_PERIODS = new Set(['today', 'yesterday', 'thisWeek', 'lastWeek', 'last7Days', 'last30Days', 'thisMonth', 'last3Weekdays']);
@@ -114,7 +115,7 @@ function validateOutput(raw: unknown, question: string): Record<string, unknown>
     clean.weekday = obj.weekday;
   }
   if (typeof obj.clarify === 'string' && obj.clarify.trim()) {
-    clean.clarify = obj.clarify.trim().slice(0, 160);
+    clean.clarify = obj.clarify.trim().slice(0, 500);
   }
   return clean;
 }
@@ -173,8 +174,8 @@ async function classifyWithWorkersAi(env: Env, userMessage: string): Promise<unk
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userMessage }
     ],
-    temperature: 0,
-    max_tokens: 160
+    temperature: 0.4,
+    max_tokens: 320
   })) as { response?: unknown; choices?: { message?: { content?: string } }[] };
 
   if (typeof result?.response === 'object' && result.response !== null) {

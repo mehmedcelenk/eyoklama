@@ -98,7 +98,7 @@ export function parseAskCommand(raw: unknown): AskCommand | null {
   }
   if (obj.clarify !== undefined && obj.clarify !== null && obj.clarify !== '') {
     if (typeof obj.clarify !== 'string') return null;
-    cmd.clarify = obj.clarify.trim().slice(0, 160);
+    cmd.clarify = obj.clarify.trim().slice(0, 500);
   }
   return cmd;
 }
@@ -192,8 +192,8 @@ export function executeAskCommand(
   if (command.action === 'unsupported') return undefined;
   if (command.action === 'clarify') {
     return {
-      title: command.clarify || 'Soruyu biraz daha netleştirebilir misin?',
-      scope: 'Dönem (bugün, dün, bu hafta, son 7 gün) ve istersen sınıf adı belirtebilirsin.',
+      title: command.clarify || 'Nasıl yardımcı olabilirim?',
+      scope: '',
       lines: []
     };
   }

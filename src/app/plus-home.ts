@@ -292,7 +292,9 @@ function renderAnswers(): void {
         ${pending
           ? '<span class="muted">Düşünüyor…</span>'
           : `<strong class="plus-ai-title">${escapeHtml(result?.title || 'Bu soruyu yanıtlayamadım.')}</strong>
-             <small class="muted">${escapeHtml(result?.scope || 'Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.')}</small>
+             ${result
+               ? (result.scope ? `<small class="muted">${escapeHtml(result.scope)}</small>` : '')
+               : '<small class="muted">Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.</small>'}
              ${(result?.lines || []).map(line => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('')}`}
       </article>
     </div>
