@@ -81,58 +81,60 @@ export interface DraftResult {
 const VALID_FORMATS = new Set<AskExportFormat>([
   'pdf', 'day-pdf', 'class-pdf', 'blank-pdf', 'word', 'csv', 'whatsapp'
 ]);
+const PLACEHOLDER_COURSE_PATTERN = /^(null|undefined|none|yok|-)$/i;
 
-function parseTokenArray(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const clean = raw
-    .filter((v): v is string => typeof v === 'string' && /^OGRENCI_\d+$/.test(v.trim()))
-    .map((v) => v.trim());
-  return clean.length ? clean : undefined;
+export function isEmptyField(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
 }
 
-export function parseDraftFields(obj: Record<string, unknown>, target: Record<string, unknown>): boolean {
-  if (obj.daysAhead !== undefined && obj.daysAhead !== null) {
-    if (typeof obj.daysAhead !== 'number' || !Number.isInteger(obj.daysAhead) || obj.daysAhead < 0 || obj.daysAhead > 60) {
-      return false;
+export function isValidIntInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function parseTokenList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const tokens = raw
+    .filter((item): item is string => typeof item === 'string' && /^OGRENCI_\d+$/.test(item.trim()))
+    .map((item) => item.trim());
+  return tokens.length ? tokens : undefined;
+}
+
+export function parseDraftFields(raw: Record<string, unknown>, target: Record<string, unknown>): boolean {
+  if (raw.daysAhead !== undefined && raw.daysAhead !== null) {
+    if (!isValidIntInRange(raw.daysAhead, 0, 60)) return false;
+    target.daysAhead = raw.daysAhead;
+  }
+  if (raw.defaultStatus !== undefined && raw.defaultStatus !== null) {
+    if (raw.defaultStatus !== '+' && raw.defaultStatus !== '-' && raw.defaultStatus !== 'i') return false;
+    target.defaultStatus = raw.defaultStatus;
+  }
+  if (!isEmptyField(raw.courseName)) {
+    if (typeof raw.courseName !== 'string') return false;
+    const courseName = raw.courseName.trim();
+    if (courseName && !PLACEHOLDER_COURSE_PATTERN.test(courseName)) {
+      target.courseName = courseName.slice(0, 60);
     }
-    target.daysAhead = obj.daysAhead;
   }
-  if (obj.defaultStatus !== undefined && obj.defaultStatus !== null) {
-    if (obj.defaultStatus !== '+' && obj.defaultStatus !== '-' && obj.defaultStatus !== 'i') return false;
-    target.defaultStatus = obj.defaultStatus;
+  if (!isEmptyField(raw.time)) {
+    if (typeof raw.time !== 'string' || !/^\d{2}:\d{2}$/.test(raw.time.trim())) return false;
+    target.time = raw.time.trim();
   }
-  if (obj.courseName !== undefined && obj.courseName !== null && obj.courseName !== '') {
-    if (typeof obj.courseName !== 'string') return false;
-    const cn = obj.courseName.trim();
-    if (cn && !/^(null|undefined|none|yok|-)$/i.test(cn)) {
-      target.courseName = cn.slice(0, 60);
-    }
+  if (raw.minutes !== undefined && raw.minutes !== null) {
+    if (!isValidIntInRange(raw.minutes, 1, 480)) return false;
+    target.minutes = raw.minutes;
   }
-  if (obj.time !== undefined && obj.time !== null && obj.time !== '') {
-    if (typeof obj.time !== 'string' || !/^\d{2}:\d{2}$/.test(obj.time.trim())) return false;
-    target.time = obj.time.trim();
+  if (raw.exportFormat !== undefined && raw.exportFormat !== null) {
+    if (typeof raw.exportFormat !== 'string' || !VALID_FORMATS.has(raw.exportFormat as AskExportFormat)) return false;
+    target.exportFormat = raw.exportFormat;
   }
-  if (obj.minutes !== undefined && obj.minutes !== null) {
-    if (typeof obj.minutes !== 'number' || !Number.isInteger(obj.minutes) || obj.minutes < 1 || obj.minutes > 480) {
-      return false;
-    }
-    target.minutes = obj.minutes;
+  if (raw.notifyTarget !== undefined && raw.notifyTarget !== null) {
+    if (raw.notifyTarget !== 'parent' && raw.notifyTarget !== 'manager') return false;
+    target.notifyTarget = raw.notifyTarget;
   }
-  if (obj.exportFormat !== undefined && obj.exportFormat !== null) {
-    if (typeof obj.exportFormat !== 'string' || !VALID_FORMATS.has(obj.exportFormat as AskExportFormat)) return false;
-    target.exportFormat = obj.exportFormat;
+
+  for (const field of ['absentTokens', 'excusedTokens', 'presentTokens', 'studentTokens'] as const) {
+    const tokens = parseTokenList(raw[field]);
+    if (tokens) target[field] = tokens;
   }
-  if (obj.notifyTarget !== undefined && obj.notifyTarget !== null) {
-    if (obj.notifyTarget !== 'parent' && obj.notifyTarget !== 'manager') return false;
-    target.notifyTarget = obj.notifyTarget;
-  }
-  const absentTokens = parseTokenArray(obj.absentTokens);
-  const excusedTokens = parseTokenArray(obj.excusedTokens);
-  const presentTokens = parseTokenArray(obj.presentTokens);
-  const studentTokens = parseTokenArray(obj.studentTokens);
-  if (absentTokens) target.absentTokens = absentTokens;
-  if (excusedTokens) target.excusedTokens = excusedTokens;
-  if (presentTokens) target.presentTokens = presentTokens;
-  if (studentTokens) target.studentTokens = studentTokens;
   return true;
 }

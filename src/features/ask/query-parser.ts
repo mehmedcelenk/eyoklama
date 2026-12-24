@@ -1,5 +1,7 @@
 import type { AttendanceSymbol } from '../../data/models/types';
 import {
+  isEmptyField,
+  isValidIntInRange,
   parseDraftFields,
   type AskActionCard,
   type AskExportFormat
@@ -66,53 +68,57 @@ const VALID_PERIODS = new Set<AskPeriod>([
   'thisMonth', 'lastMonth', 'allTime', 'last3Weekdays'
 ]);
 
+function readRegexField(raw: Record<string, unknown>, key: string, pattern: RegExp): string | null | undefined {
+  if (isEmptyField(raw[key])) return undefined;
+  if (typeof raw[key] !== 'string') return null;
+  const trimmed = raw[key].trim();
+  return pattern.test(trimmed) ? trimmed : null;
+}
+
 export function parseAskCommand(raw: unknown): AskCommand | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   if (typeof obj.action !== 'string' || !VALID_ACTIONS.has(obj.action as AskAction)) return null;
-  const cmd: AskCommand = { action: obj.action as AskAction };
-  if (obj.period !== undefined && obj.period !== null && obj.period !== '') {
+
+  const command: AskCommand = { action: obj.action as AskAction };
+
+  if (!isEmptyField(obj.period)) {
     if (typeof obj.period !== 'string' || !VALID_PERIODS.has(obj.period as AskPeriod)) return null;
-    cmd.period = obj.period as AskPeriod;
+    command.period = obj.period as AskPeriod;
   }
-  if (obj.group !== undefined && obj.group !== null && obj.group !== '') {
+  if (!isEmptyField(obj.group)) {
     if (typeof obj.group !== 'string' || obj.group.trim().length > 60) return null;
-    cmd.group = obj.group.trim();
+    command.group = obj.group.trim();
   }
   if (obj.weekday !== undefined && obj.weekday !== null) {
-    if (typeof obj.weekday !== 'number' || !Number.isInteger(obj.weekday) || obj.weekday < 0 || obj.weekday > 6) {
-      return null;
-    }
-    cmd.weekday = obj.weekday;
+    if (!isValidIntInRange(obj.weekday, 0, 6)) return null;
+    command.weekday = obj.weekday;
   }
   if (obj.daysAgo !== undefined && obj.daysAgo !== null) {
-    if (typeof obj.daysAgo !== 'number' || !Number.isInteger(obj.daysAgo) || obj.daysAgo < 0 || obj.daysAgo > 365) {
-      return null;
-    }
-    cmd.daysAgo = obj.daysAgo;
+    if (!isValidIntInRange(obj.daysAgo, 0, 365)) return null;
+    command.daysAgo = obj.daysAgo;
   }
   if (obj.lastDays !== undefined && obj.lastDays !== null) {
-    if (typeof obj.lastDays !== 'number' || !Number.isInteger(obj.lastDays) || obj.lastDays < 1 || obj.lastDays > 365) {
-      return null;
-    }
-    cmd.lastDays = obj.lastDays;
+    if (!isValidIntInRange(obj.lastDays, 1, 365)) return null;
+    command.lastDays = obj.lastDays;
   }
-  if (obj.date !== undefined && obj.date !== null && obj.date !== '') {
-    if (typeof obj.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date.trim())) return null;
-    cmd.date = obj.date.trim();
-  }
-  if (obj.month !== undefined && obj.month !== null && obj.month !== '') {
-    if (typeof obj.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(obj.month.trim())) return null;
-    cmd.month = obj.month.trim();
-  }
-  if (obj.studentToken !== undefined && obj.studentToken !== null && obj.studentToken !== '') {
-    if (typeof obj.studentToken !== 'string' || !/^OGRENCI_\d+$/.test(obj.studentToken.trim())) return null;
-    cmd.studentToken = obj.studentToken.trim();
-  }
-  if (obj.clarify !== undefined && obj.clarify !== null && obj.clarify !== '') {
+
+  const date = readRegexField(obj, 'date', /^\d{4}-\d{2}-\d{2}$/);
+  if (date === null) return null;
+  if (date) command.date = date;
+
+  const month = readRegexField(obj, 'month', /^\d{4}-(0[1-9]|1[0-2])$/);
+  if (month === null) return null;
+  if (month) command.month = month;
+
+  const studentToken = readRegexField(obj, 'studentToken', /^OGRENCI_\d+$/);
+  if (studentToken === null) return null;
+  if (studentToken) command.studentToken = studentToken;
+
+  if (!isEmptyField(obj.clarify)) {
     if (typeof obj.clarify !== 'string') return null;
-    cmd.clarify = obj.clarify.trim().slice(0, 1200);
+    command.clarify = obj.clarify.trim().slice(0, 1200);
   }
-  if (!parseDraftFields(obj, cmd as unknown as Record<string, unknown>)) return null;
-  return cmd;
+  if (!parseDraftFields(obj, command as unknown as Record<string, unknown>)) return null;
+  return command;
 }

@@ -1,9 +1,6 @@
 import type { AttendanceRecord, NotebookGroup } from '../../data/models/types';
 import { dayKey, todayKey } from '../../shared/date';
-import {
-  executeDraftCommand,
-  type DraftCommandInput
-} from './draft-builder';
+import { executeDraftCommand, type DraftCommandInput } from './draft-builder';
 import {
   computeRate,
   filterSessions,
@@ -23,75 +20,92 @@ export type { AskAction, AskCommand, AskResult };
 export type { AskPeriod, MaskedStudent, StudentMaskMap } from './query-helpers';
 export type { AskActionCard, AskExportFormat } from './draft-builder';
 
-function formatPct(value: number): string {
+function formatPercent(value: number): string {
   return value.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 }
 
-function executeListGroups(groups: NotebookGroup[]): AskResult {
-  if (!groups.length) return { scope: '', title: 'Bu defterde kayıtlı sınıf yok.', lines: [] };
-  const total = groups.reduce(
-    (sum, g) => sum + (g.students || []).filter((s) => s.status !== 'pasif').length,
-    0
-  );
-  return {
-    scope: `${groups.length} sınıf · ${total} aktif öğrenci`,
-    title: 'Kayıtlı sınıflar',
-    lines: groups.map((g) => {
-      const active = (g.students || []).filter((s) => s.status !== 'pasif').length;
-      return `${g.name} — ${active} öğrenci`;
-    })
-  };
+function getDefaultPeriod(action: AskAction): AskPeriod {
+  if (action === 'streak') return 'last30Days';
+  if (action === 'comparePeriods' || action === 'mostAbsent') return 'thisWeek';
+  return 'today';
 }
 
-function executePerfectAttendance(sessions: AttendanceRecord[], scope: string): AskResult {
-  const stats = new Map<string, { name: string; present: number; absent: number }>();
+function isDraftAction(action: AskAction): action is DraftCommandInput['action'] {
+  return (
+    action === 'prepareAttendance' ||
+    action === 'prepareExcused' ||
+    action === 'prepareExport' ||
+    action === 'prepareNotify'
+  );
+}
+
+function buildGroupListResult(groups: NotebookGroup[]): AskResult {
+  if (!groups.length) return { scope: '', title: 'Bu defterde kayıtlı sınıf yok.', lines: [] };
+  const totalActive = groups.reduce(
+    (sum, group) => sum + (group.students || []).filter((student) => student.status !== 'pasif').length,
+    0
+  );
+  const lines = groups.map((group) => {
+    const activeCount = (group.students || []).filter((student) => student.status !== 'pasif').length;
+    return `${group.name} — ${activeCount} öğrenci`;
+  });
+  return { scope: `${groups.length} sınıf · ${totalActive} aktif öğrenci`, title: 'Kayıtlı sınıflar', lines };
+}
+
+function buildPerfectAttendanceResult(sessions: AttendanceRecord[], scope: string): AskResult {
+  const statsByStudent = new Map<string, { name: string; present: number; absent: number }>();
   for (const session of sessions) {
     for (const entry of session.entries || []) {
       const name = [entry.firstName, entry.lastName].filter(Boolean).join(' ');
-      const item = stats.get(entry.studentId) || { name, present: 0, absent: 0 };
-      if (entry.status === 'present') item.present += 1;
-      if (entry.status === 'absent') item.absent += 1;
-      stats.set(entry.studentId, item);
+      const stats = statsByStudent.get(entry.studentId) || { name, present: 0, absent: 0 };
+      if (entry.status === 'present') stats.present += 1;
+      if (entry.status === 'absent') stats.absent += 1;
+      statsByStudent.set(entry.studentId, stats);
     }
   }
-  const perfect = [...stats.values()]
+  const perfectStudents = [...statsByStudent.values()]
     .filter((item) => item.present > 0 && item.absent === 0)
     .sort((a, b) => b.present - a.present || a.name.localeCompare(b.name, 'tr'));
-  if (!perfect.length) return { scope, title: 'Tam katılım gösteren öğrenci yok', lines: [] };
+
+  if (!perfectStudents.length) return { scope, title: 'Tam katılım gösteren öğrenci yok', lines: [] };
   return {
     scope,
-    title: `Tam katılım · ${perfect.length} öğrenci`,
-    lines: perfect.slice(0, 20).map(({ name, present }) => `${name} — ${present} ders var`)
+    title: `Tam katılım · ${perfectStudents.length} öğrenci`,
+    lines: perfectStudents.slice(0, 20).map(({ name, present }) => `${name} — ${present} ders var`)
   };
 }
 
-function executeComparePeriods(
+function buildComparePeriodsResult(
   period: AskPeriod,
   records: AttendanceRecord[],
   today: string,
   matchedGroup?: NotebookGroup,
   lastDays?: number
 ): AskResult {
-  const curRange = resolveDateRange(period, today, { lastDays });
-  const prevRange = resolvePreviousRange(period, today, lastDays);
-  const cur = computeRate(filterSessions(records, curRange, matchedGroup));
-  const prev = computeRate(filterSessions(records, prevRange, matchedGroup));
+  const currentRange = resolveDateRange(period, today, { lastDays });
+  const previousRange = resolvePreviousRange(period, today, lastDays);
+  const current = computeRate(filterSessions(records, currentRange, matchedGroup));
+  const previous = computeRate(filterSessions(records, previousRange, matchedGroup));
   const groupLabel = matchedGroup ? matchedGroup.name : 'Tüm sınıflar';
-  const scope = `${curRange.label} vs ${prevRange.label} · ${groupLabel}`;
-  if (cur.rate === null && prev.rate === null) return { scope, title: 'Kıyaslanacak kayıt yok', lines: [] };
+  const scope = `${currentRange.label} vs ${previousRange.label} · ${groupLabel}`;
 
-  const curText = cur.rate !== null ? `%${formatPct(cur.rate)} (${cur.present} var, ${cur.absent} yok)` : 'Kayıt yok';
-  const prevText = prev.rate !== null ? `%${formatPct(prev.rate)} (${prev.present} var, ${prev.absent} yok)` : 'Kayıt yok';
-  let title = 'Dönem karşılaştırması';
-  if (cur.rate !== null && prev.rate !== null) {
-    const diff = cur.rate - prev.rate;
-    const sign = diff > 0 ? '+' : '';
-    title = Math.abs(diff) < 0.05 ? 'Katılım oranı aynı kaldı' : `Katılım ${sign}${formatPct(diff)} puan değişti`;
+  if (current.rate === null && previous.rate === null) {
+    return { scope, title: 'Kıyaslanacak kayıt yok', lines: [] };
   }
-  return { scope, title, lines: [`Güncel dönem: ${curText}`, `Önceki dönem: ${prevText}`] };
+
+  const formatSummary = (stats: typeof current) =>
+    stats.rate !== null ? `%${formatPercent(stats.rate)} (${stats.present} var, ${stats.absent} yok)` : 'Kayıt yok';
+
+  let title = 'Dönem karşılaştırması';
+  if (current.rate !== null && previous.rate !== null) {
+    const diff = current.rate - previous.rate;
+    const sign = diff > 0 ? '+' : '';
+    title = Math.abs(diff) < 0.05 ? 'Katılım oranı aynı kaldı' : `Katılım ${sign}${formatPercent(diff)} puan değişti`;
+  }
+  return { scope, title, lines: [`Güncel dönem: ${formatSummary(current)}`, `Önceki dönem: ${formatSummary(previous)}`] };
 }
 
-function executeStudentStatus(
+function buildStudentStatusResult(
   token: string | undefined,
   sessions: AttendanceRecord[],
   scope: string,
@@ -99,34 +113,67 @@ function executeStudentStatus(
 ): AskResult {
   const student = token ? studentMap[token] : undefined;
   if (!student) {
-    return {
-      scope: '',
-      title: 'Hangi öğrenciye bakalım?',
-      lines: ['Öğrencinin tam adını ve dönemi yazabilirsin.']
-    };
+    return { scope: '', title: 'Hangi öğrenciye bakalım?', lines: ['Öğrencinin tam adını ve dönemi yazabilirsin.'] };
   }
+
   let present = 0;
   let absent = 0;
   let excused = 0;
-  const notable: string[] = [];
+  const notableLines: string[] = [];
+
   for (const session of sessions) {
-    const entry = (session.entries || []).find((e) => e.studentId === student.studentId);
+    const entry = (session.entries || []).find((item) => item.studentId === student.studentId);
     if (!entry) continue;
-    if (entry.status === 'present') present += 1;
-    else if (entry.status === 'absent') {
+    if (entry.status === 'present') {
+      present += 1;
+    } else if (entry.status === 'absent') {
       absent += 1;
-      notable.push(`${dayKey(session.takenAt)} — Yok`);
+      notableLines.push(`${dayKey(session.takenAt)} — Yok`);
     } else if (entry.status === 'excused') {
       excused += 1;
-      notable.push(`${dayKey(session.takenAt)} — İzinli`);
+      notableLines.push(`${dayKey(session.takenAt)} — İzinli`);
     }
   }
-  const total = present + absent + excused;
-  if (!total) return { scope, title: `${student.fullName} için kayıt yok`, lines: [] };
+
+  if (present + absent + excused === 0) {
+    return { scope, title: `${student.fullName} için kayıt yok`, lines: [] };
+  }
   return {
     scope,
     title: `${student.fullName} · ${present} var · ${absent} yok · ${excused} izinli`,
-    lines: notable.slice(0, 12)
+    lines: notableLines.slice(0, 12)
+  };
+}
+
+function buildRankedListResult(
+  sessions: AttendanceRecord[],
+  action: 'absent' | 'excused' | 'mostAbsent',
+  scope: string
+): AskResult {
+  const targetStatus = action === 'excused' ? 'excused' : 'absent';
+  const countByStudent = new Map<string, { name: string; count: number }>();
+
+  for (const session of sessions) {
+    for (const entry of session.entries || []) {
+      if (entry.status !== targetStatus) continue;
+      const name = [entry.firstName, entry.lastName].filter(Boolean).join(' ');
+      const count = (countByStudent.get(entry.studentId)?.count || 0) + 1;
+      countByStudent.set(entry.studentId, { name, count });
+    }
+  }
+
+  const ranked = [...countByStudent.values()].sort((a, b) => b.count - a.count);
+  if (!ranked.length) {
+    return { scope, title: action === 'excused' ? 'İzinli öğrenci yok' : 'Devamsız öğrenci yok', lines: [] };
+  }
+
+  const topCount = ranked[0]!.count;
+  const selected = action === 'mostAbsent' ? ranked.filter((item) => item.count === topCount) : ranked;
+  const label = action === 'excused' ? 'İzinliler' : action === 'mostAbsent' ? 'En çok gelmeyenler' : 'Gelmeyenler';
+  return {
+    scope,
+    title: `${label} · ${selected.length} öğrenci`,
+    lines: selected.map(({ name, count }) => `${name} — ${count} ders`)
   };
 }
 
@@ -141,13 +188,8 @@ export function executeAskCommand(
   if (command.action === 'clarify') {
     return { title: command.clarify || 'Nasıl yardımcı olabilirim?', scope: '', lines: [], isChat: true };
   }
-  if (command.action === 'listGroups') return executeListGroups(groups);
-  if (
-    command.action === 'prepareAttendance' ||
-    command.action === 'prepareExcused' ||
-    command.action === 'prepareExport' ||
-    command.action === 'prepareNotify'
-  ) {
+  if (command.action === 'listGroups') return buildGroupListResult(groups);
+  if (isDraftAction(command.action)) {
     return executeDraftCommand(command as DraftCommandInput, records, groups, today, studentMap);
   }
 
@@ -155,7 +197,7 @@ export function executeAskCommand(
   if (command.group) {
     matchedGroup = matchGroup(command.group, groups);
     if (!matchedGroup) {
-      const names = groups.map((g) => g.name).slice(0, 6).join(', ');
+      const names = groups.map((group) => group.name).slice(0, 6).join(', ');
       return {
         title: `“${command.group}” adlı sınıf bulunamadı.`,
         scope: names ? `Mevcut sınıflar: ${names}` : 'Bu defterde kayıtlı sınıf yok.',
@@ -164,15 +206,9 @@ export function executeAskCommand(
     }
   }
 
-  const defaultPeriod: AskPeriod =
-    command.action === 'streak'
-      ? 'last30Days'
-      : command.action === 'comparePeriods' || command.action === 'mostAbsent'
-        ? 'thisWeek'
-        : 'today';
-  const period = command.period || defaultPeriod;
+  const period = command.period || getDefaultPeriod(command.action);
   if (command.action === 'comparePeriods') {
-    return executeComparePeriods(period, records, today, matchedGroup, command.lastDays);
+    return buildComparePeriodsResult(period, records, today, matchedGroup, command.lastDays);
   }
 
   const range = resolveDateRange(period, today, {
@@ -187,17 +223,17 @@ export function executeAskCommand(
   const scope = `${range.label} · ${groupLabel} · ${sessions.length} ders`;
 
   if (command.action === 'studentStatus') {
-    return executeStudentStatus(command.studentToken, sessions, scope, studentMap);
+    return buildStudentStatusResult(command.studentToken, sessions, scope, studentMap);
   }
 
-  const entries = sessions.flatMap((session) => session.entries || []);
-  if (!entries.length) return { scope, title: 'Kayıt yok', lines: [] };
+  const hasEntries = sessions.some((session) => (session.entries || []).length > 0);
+  if (!hasEntries) return { scope, title: 'Kayıt yok', lines: [] };
 
   if (command.action === 'summary') {
     const { present, absent, excused, rate } = computeRate(sessions);
     return {
       scope,
-      title: rate !== null ? `Katılım %${formatPct(rate)} · İzinliler hariç` : 'Tüm kayıtlar izinli',
+      title: rate !== null ? `Katılım %${formatPercent(rate)} · İzinliler hariç` : 'Tüm kayıtlar izinli',
       lines: [`${present} var · ${absent} yok · ${excused} izinli`, 'Her ders ayrı sayıldı.']
     };
   }
@@ -210,25 +246,7 @@ export function executeAskCommand(
       lines: streaks.map(({ name, streak }) => `${name} — art arda ${streak} ders`)
     };
   }
-  if (command.action === 'perfectAttendance') return executePerfectAttendance(sessions, scope);
+  if (command.action === 'perfectAttendance') return buildPerfectAttendanceResult(sessions, scope);
 
-  const absent = entries.filter((e) => e.status === 'absent');
-  const excused = entries.filter((e) => e.status === 'excused');
-  const counts = new Map<string, { name: string; count: number }>();
-  for (const entry of command.action === 'excused' ? excused : absent) {
-    const name = [entry.firstName, entry.lastName].filter(Boolean).join(' ');
-    const count = (counts.get(entry.studentId)?.count || 0) + 1;
-    counts.set(entry.studentId, { name, count });
-  }
-  const ranked = [...counts.values()].sort((a, b) => b.count - a.count);
-  if (!ranked.length) {
-    return { scope, title: command.action === 'excused' ? 'İzinli öğrenci yok' : 'Devamsız öğrenci yok', lines: [] };
-  }
-  const selected = command.action === 'mostAbsent' ? ranked.filter(({ count }) => count === ranked[0]?.count) : ranked;
-  const label = command.action === 'excused' ? 'İzinliler' : command.action === 'mostAbsent' ? 'En çok gelmeyenler' : 'Gelmeyenler';
-  return {
-    scope,
-    title: `${label} · ${selected.length} öğrenci`,
-    lines: selected.map(({ name, count }) => `${name} — ${count} ders`)
-  };
+  return buildRankedListResult(sessions, command.action, scope);
 }

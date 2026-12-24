@@ -9,6 +9,22 @@ export interface MaskedStudent {
 
 export type StudentMaskMap = Record<string, MaskedStudent>;
 
+interface MaskSessionState {
+  text: string;
+  normalized: string;
+  studentMap: StudentMaskMap;
+  tokenByStudentId: Map<string, string>;
+  nextIndex: number;
+}
+
+interface FirstNameCandidate {
+  studentNo: string;
+  rawFirstName: string;
+  fullName: string;
+  groupId: string;
+  groupName: string;
+}
+
 const PHONE_PATTERN = /(?:\+?90|0)?\s*5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
 
 export function normalizeTr(value: string): string {
@@ -27,15 +43,16 @@ export function sanitizeQuestionForAi(
 ): { safe: boolean; text: string } {
   const trimmed = question.trim().slice(0, 240);
   if (!trimmed || PHONE_PATTERN.test(trimmed)) return { safe: false, text: '' };
-  const normalizedQ = ' ' + normalizeTr(trimmed) + ' ';
+
+  const paddedQuestion = ` ${normalizeTr(trimmed)} `;
   for (const group of groups) {
     for (const student of group.students || []) {
-      const full = normalizeTr(student.fullName || '');
-      if (full.length >= 5 && normalizedQ.includes(' ' + full + ' ')) {
+      const normalizedName = normalizeTr(student.fullName || '');
+      if (normalizedName.length >= 5 && paddedQuestion.includes(` ${normalizedName} `)) {
         return { safe: false, text: '' };
       }
-      const no = (student.studentNo || '').trim();
-      if (no.length >= 4 && normalizedQ.includes(' ' + normalizeTr(no) + ' ')) {
+      const studentNo = (student.studentNo || '').trim();
+      if (studentNo.length >= 4 && paddedQuestion.includes(` ${normalizeTr(studentNo)} `)) {
         return { safe: false, text: '' };
       }
     }
@@ -47,6 +64,96 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function getOrAssignToken(state: MaskSessionState, student: MaskedStudent): string {
+  const existing = state.tokenByStudentId.get(student.studentId);
+  const token = existing || `OGRENCI_${state.nextIndex++}`;
+  state.tokenByStudentId.set(student.studentId, token);
+  state.studentMap[token] = student;
+  return token;
+}
+
+function maskFullNamesAndNumbers(state: MaskSessionState, groups: NotebookGroup[]): void {
+  for (const group of groups) {
+    for (const student of group.students || []) {
+      const fullName = (student.fullName || '').trim();
+      const studentNo = (student.studentNo || '').trim();
+      const normalizedName = normalizeTr(fullName);
+      const normalizedNo = normalizeTr(studentNo);
+
+      const hasFullName = normalizedName.length >= 5 && state.normalized.includes(` ${normalizedName}`);
+      const hasStudentNo = normalizedNo.length >= 4 && state.normalized.includes(` ${normalizedNo} `);
+      if (!hasFullName && !hasStudentNo) continue;
+
+      const token = getOrAssignToken(state, {
+        studentId: studentNo,
+        fullName: fullName || studentNo,
+        groupId: group.yoklamaId,
+        groupName: group.name
+      });
+      if (hasFullName) {
+        const namePattern = new RegExp(`${escapeRegExp(fullName)}(?:['’][a-zçğıöşü]+)?`, 'giu');
+        state.text = state.text.replace(namePattern, token);
+      }
+      if (hasStudentNo) {
+        state.text = state.text.replace(new RegExp(escapeRegExp(studentNo), 'giu'), token);
+      }
+      state.normalized = ` ${normalizeTr(state.text)} `;
+    }
+  }
+}
+
+function collectUniqueFirstNames(groups: NotebookGroup[]): Map<string, FirstNameCandidate | null> {
+  const byFirstName = new Map<string, FirstNameCandidate | null>();
+  for (const group of groups) {
+    for (const student of group.students || []) {
+      const fullName = (student.fullName || '').trim();
+      const studentNo = (student.studentNo || '').trim();
+      const rawFirstName = fullName.split(/\s+/)[0] || '';
+      const normalizedFirst = normalizeTr(rawFirstName);
+      if (normalizedFirst.length < 4 || !studentNo) continue;
+
+      const previous = byFirstName.get(normalizedFirst);
+      if (previous === undefined) {
+        byFirstName.set(normalizedFirst, {
+          studentNo,
+          rawFirstName,
+          fullName,
+          groupId: group.yoklamaId,
+          groupName: group.name
+        });
+      } else if (previous && previous.studentNo !== studentNo) {
+        byFirstName.set(normalizedFirst, null);
+      }
+    }
+  }
+  return byFirstName;
+}
+
+function maskUniqueFirstNames(state: MaskSessionState, groups: NotebookGroup[]): void {
+  const uniqueFirstNames = collectUniqueFirstNames(groups);
+  for (const [normalizedFirst, candidate] of uniqueFirstNames) {
+    if (!candidate || !state.normalized.includes(` ${normalizedFirst}`)) continue;
+
+    const existingToken = state.tokenByStudentId.get(candidate.studentNo);
+    const token = existingToken || `OGRENCI_${state.nextIndex}`;
+    const wordPattern = new RegExp(
+      `(^|[^\\p{L}\\p{N}])(?:${escapeRegExp(candidate.rawFirstName)}|${escapeRegExp(normalizedFirst)})(?:['’][a-zçğıöşü]+)?(?=$|[^\\p{L}\\p{N}])`,
+      'giu'
+    );
+    const replaced = state.text.replace(wordPattern, `$1${token}`);
+    if (replaced === state.text) continue;
+
+    getOrAssignToken(state, {
+      studentId: candidate.studentNo,
+      fullName: candidate.fullName || candidate.studentNo,
+      groupId: candidate.groupId,
+      groupName: candidate.groupName
+    });
+    state.text = replaced;
+    state.normalized = ` ${normalizeTr(state.text)} `;
+  }
+}
+
 export function maskQuestionForAi(
   question: string,
   groups: NotebookGroup[],
@@ -56,72 +163,21 @@ export function maskQuestionForAi(
   if (!trimmed || PHONE_PATTERN.test(trimmed)) {
     return { safe: false, text: '', studentMap: {} };
   }
-  let masked = trimmed;
-  let normalizedMasked = ' ' + normalizeTr(masked) + ' ';
-  const studentMap: StudentMaskMap = {};
-  const existingById = new Map<string, string>();
+
+  const tokenByStudentId = new Map<string, string>();
   for (const [token, info] of Object.entries(existingMap)) {
-    existingById.set(info.studentId, token);
-  }
-  let index = Object.keys(existingMap).length + 1;
-
-  for (const group of groups) {
-    for (const student of group.students || []) {
-      const fullName = (student.fullName || '').trim();
-      const studentNo = (student.studentNo || '').trim();
-      const normName = normalizeTr(fullName);
-      const normNo = normalizeTr(studentNo);
-
-      const hasName = normName.length >= 5 && normalizedMasked.includes(' ' + normName);
-      const hasNo = normNo.length >= 4 && normalizedMasked.includes(' ' + normNo + ' ');
-      if (!hasName && !hasNo) continue;
-
-      const token = existingById.get(studentNo) || `OGRENCI_${index++}`;
-      existingById.set(studentNo, token);
-      studentMap[token] = {
-        studentId: studentNo,
-        fullName: fullName || studentNo,
-        groupId: group.yoklamaId,
-        groupName: group.name
-      };
-      if (hasName) {
-        masked = masked.replace(new RegExp(escapeRegExp(fullName) + "(?:['’][a-zçğıöşü]+)?", 'giu'), token);
-      }
-      if (hasNo) {
-        masked = masked.replace(new RegExp(escapeRegExp(studentNo), 'giu'), token);
-      }
-      normalizedMasked = ' ' + normalizeTr(masked) + ' ';
-    }
+    tokenByStudentId.set(info.studentId, token);
   }
 
-  type FirstHit = { studentNo: string; rawFirst: string; fullName: string; groupId: string; groupName: string };
-  const uniqueFirst = new Map<string, FirstHit | null>();
-  for (const group of groups) {
-    for (const s of group.students || []) {
-      const fullName = (s.fullName || '').trim();
-      const studentNo = (s.studentNo || '').trim();
-      const rawFirst = fullName.split(/\s+/)[0] || '';
-      const normFirst = normalizeTr(rawFirst);
-      if (normFirst.length < 4 || !studentNo) continue;
-      const prev = uniqueFirst.get(normFirst);
-      if (prev === undefined) {
-        uniqueFirst.set(normFirst, { studentNo, rawFirst, fullName, groupId: group.yoklamaId, groupName: group.name });
-      } else if (prev && prev.studentNo !== studentNo) {
-        uniqueFirst.set(normFirst, null);
-      }
-    }
-  }
-  for (const [normFirst, hit] of uniqueFirst) {
-    if (!hit || !normalizedMasked.includes(' ' + normFirst)) continue;
-    const token = existingById.get(hit.studentNo) || `OGRENCI_${index}`;
-    const pat = `(^|[^\\p{L}\\p{N}])(?:${escapeRegExp(hit.rawFirst)}|${escapeRegExp(normFirst)})(?:['’][a-zçğıöşü]+)?(?=$|[^\\p{L}\\p{N}])`;
-    const next = masked.replace(new RegExp(pat, 'giu'), `$1${token}`);
-    if (next === masked) continue;
-    if (!existingById.has(hit.studentNo)) index += 1;
-    existingById.set(hit.studentNo, token);
-    studentMap[token] = { studentId: hit.studentNo, fullName: hit.fullName || hit.studentNo, groupId: hit.groupId, groupName: hit.groupName };
-    masked = next;
-    normalizedMasked = ' ' + normalizeTr(masked) + ' ';
-  }
-  return { safe: true, text: masked, studentMap };
+  const state: MaskSessionState = {
+    text: trimmed,
+    normalized: ` ${normalizeTr(trimmed)} `,
+    studentMap: {},
+    tokenByStudentId,
+    nextIndex: Object.keys(existingMap).length + 1
+  };
+
+  maskFullNamesAndNumbers(state, groups);
+  maskUniqueFirstNames(state, groups);
+  return { safe: true, text: state.text, studentMap: state.studentMap };
 }

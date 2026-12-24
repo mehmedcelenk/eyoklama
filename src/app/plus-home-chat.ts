@@ -1,4 +1,4 @@
-import type { FeatureContext } from '../data/models/types';
+import type { AttendanceRecord, FeatureContext, NotebookGroup } from '../data/models/types';
 import { requestAiCommand, type AiHistoryMessage } from '../data/ai/ask-client';
 import { answerWeeklyQuery, demoAnswer } from '../features/ask/demo-questions';
 import {
@@ -10,12 +10,14 @@ import {
 } from '../features/ask/query-engine';
 import { escapeHtml } from '../shared/sanitization';
 import { canOpenPlusTest, postTestRequest } from './plus-test';
+import { handlePlusCardAction } from './plus-home-actions';
 import {
-  handlePlusCardAction,
   isBottomDockCard,
+  isTabularReadReport,
   renderBottomDecisionDock,
-  renderPlusActionCard
-} from './plus-home-actions';
+  renderPlusActionCard,
+  renderReadSheetTable
+} from './plus-home-cards';
 
 interface ChatTurnState {
   question: string;
@@ -27,6 +29,19 @@ interface ChatTurnState {
 
 const turns: ChatTurnState[] = [];
 const sessionStudents: StudentMaskMap = {};
+
+const SAFE_HISTORY_PREFIXES = [
+  'Gelmeyenler',
+  'İzinliler',
+  'En çok gelmeyenler',
+  'Katılım',
+  'Art arda devamsızlık',
+  'Tam katılım',
+  'Kayıtlı sınıflar',
+  'Dönem karşılaştırması',
+  'Yoklama taslağı hazır',
+  'İzin kaydı taslağı hazır'
+];
 
 export function clearPlusChat(): void {
   turns.length = 0;
@@ -43,27 +58,14 @@ function buildSafeHistory(): AiHistoryMessage[] {
   return history.slice(-10);
 }
 
-const SAFE_HISTORY_PREFIXES = [
-  'Gelmeyenler',
-  'İzinliler',
-  'En çok gelmeyenler',
-  'Katılım',
-  'Art arda devamsızlık',
-  'Tam katılım',
-  'Kayıtlı sınıflar',
-  'Dönem karşılaştırması',
-  'Yoklama taslağı hazır',
-  'İzin kaydı taslağı hazır'
-];
-
 function summarizeForHistory(result: AskResult | undefined): string | undefined {
   if (!result) return undefined;
   if (result.isChat || result.title.endsWith('?')) return result.title.slice(0, 300);
-  const label = SAFE_HISTORY_PREFIXES.find((p) => result.title.startsWith(p)) || 'Yoklama sonucu';
+  const label = SAFE_HISTORY_PREFIXES.find((prefix) => result.title.startsWith(prefix)) || 'Yoklama sonucu';
   return result.scope ? `${label} gösterildi (${result.scope}).` : `${label} gösterildi.`;
 }
 
-async function askTestServer(records: Parameters<typeof answerWeeklyQuery>[1]): Promise<AskResult> {
+async function askTestServer(records: AttendanceRecord[]): Promise<AskResult> {
   try {
     const response = await postTestRequest('question', { question: 'weekly-most-absent' });
     if (response.status === 403) {
@@ -80,6 +82,45 @@ async function askTestServer(records: Parameters<typeof answerWeeklyQuery>[1]): 
     // Disconnected test server leaves classic workflows available.
   }
   return { title: 'Asistana şu anda ulaşılamıyor.', scope: 'Biraz sonra tekrar dene.', lines: [] };
+}
+
+async function resolveQuestionAnswer(
+  text: string,
+  masked: { safe: boolean; text: string },
+  firstSuggestion: string,
+  records: AttendanceRecord[],
+  groups: NotebookGroup[],
+  priorHistory: AiHistoryMessage[]
+): Promise<AskResult | undefined> {
+  if (canOpenPlusTest() && text === firstSuggestion) {
+    return askTestServer(records);
+  }
+  if (!masked.safe) {
+    return (
+      demoAnswer(text, records) || {
+        title: 'Telefon numarası içeren sorular dış modele gönderilmez.',
+        scope: 'Telefon yazmadan soru sorabilirsin.',
+        lines: []
+      }
+    );
+  }
+
+  const groupNames = groups.map((group) => group.name);
+  const response = await requestAiCommand(masked.text, groupNames, priorHistory);
+  if (response.command) {
+    const parsed = parseAskCommand(response.command);
+    return parsed ? executeAskCommand(parsed, records, groups, undefined, sessionStudents) : undefined;
+  }
+  if (response.error === 'rate_limit') {
+    return (
+      demoAnswer(text, records) || {
+        title: 'Günlük soru sınırına ulaştın.',
+        scope: 'Klasik yoklama ve rapor ekranlarını kullanmaya devam edebilirsin.',
+        lines: []
+      }
+    );
+  }
+  return demoAnswer(text, records);
 }
 
 export async function submitPlusQuestion(
@@ -107,35 +148,7 @@ export async function submitPlusQuestion(
   if (turns.length > 10) turns.shift();
   renderPlusAnswers();
 
-  let result: AskResult | undefined;
-  if (canOpenPlusTest() && text === firstSuggestion) {
-    result = await askTestServer(records);
-  } else if (!masked.safe) {
-    result = demoAnswer(text, records) || {
-      title: 'Telefon numarası içeren sorular dış modele gönderilmez.',
-      scope: 'Telefon yazmadan soru sorabilirsin.',
-      lines: []
-    };
-  } else {
-    const response = await requestAiCommand(
-      masked.text,
-      groups.map((g) => g.name),
-      priorHistory
-    );
-    if (response.command) {
-      const parsed = parseAskCommand(response.command);
-      result = parsed ? executeAskCommand(parsed, records, groups, undefined, sessionStudents) : undefined;
-    } else if (response.error === 'rate_limit') {
-      result = demoAnswer(text, records) || {
-        title: 'Günlük soru sınırına ulaştın.',
-        scope: 'Klasik yoklama ve rapor ekranlarını kullanmaya devam edebilirsin.',
-        lines: []
-      };
-    } else {
-      result = demoAnswer(text, records);
-    }
-  }
-
+  const result = await resolveQuestionAnswer(text, masked, firstSuggestion, records, groups, priorHistory);
   turn.pending = false;
   turn.result = result;
   turn.historySummary = summarizeForHistory(result);
@@ -144,15 +157,15 @@ export async function submitPlusQuestion(
 
 export async function runPlusCardAction(
   action: string,
-  el: HTMLElement,
+  button: HTMLElement,
   firstSuggestion: string,
   context: FeatureContext
 ): Promise<boolean> {
-  const turnIdx = Number(el.dataset.turnIdx);
-  const card = turns[turnIdx]?.result?.card;
+  const turnIndex = Number(button.dataset.turnIdx);
+  const card = turns[turnIndex]?.result?.card;
   if (!card) return false;
-  await handlePlusCardAction(action, el, card, context, renderPlusAnswers, (text) =>
-    submitPlusQuestion(text, firstSuggestion, context)
+  await handlePlusCardAction(action, button, card, context, renderPlusAnswers, (followUpText) =>
+    submitPlusQuestion(followUpText, firstSuggestion, context)
   );
   return true;
 }
@@ -160,11 +173,12 @@ export async function runPlusCardAction(
 function syncDecisionDock(): void {
   const dock = document.getElementById('plus-decision-dock');
   if (!dock) return;
-  const lastIdx = turns.length - 1;
-  const lastTurn = turns[lastIdx];
+
+  const lastIndex = turns.length - 1;
+  const lastTurn = turns[lastIndex];
   const card = lastTurn && !lastTurn.pending ? lastTurn.result?.card : undefined;
   if (card && isBottomDockCard(card)) {
-    dock.innerHTML = renderBottomDecisionDock(card, lastIdx);
+    dock.innerHTML = renderBottomDecisionDock(card, lastIndex);
     dock.classList.remove('hidden');
   } else {
     dock.innerHTML = '';
@@ -172,74 +186,45 @@ function syncDecisionDock(): void {
   }
 }
 
-function isTabularReadReport(result: AskResult | undefined): boolean {
-  return Boolean(
-    result &&
-      !result.isChat &&
-      result.lines.length > 0 &&
-      result.lines.every((line) => line.includes(' — '))
-  );
-}
+function renderAiReplyBody(turn: ChatTurnState, turnIndex: number): string {
+  if (turn.pending) {
+    return '<span class="plus-thinking" aria-label="Düşünüyor"><span></span><span></span><span></span></span>';
+  }
+  const result = turn.result;
+  if (!result) {
+    return `<strong class="plus-ai-title">Bu soruyu yanıtlayamadım.</strong>
+      <small class="muted">Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.</small>`;
+  }
+  if (result.isChat) {
+    return `<p class="plus-ai-chat">${escapeHtml(result.title)}</p>`;
+  }
+  if (result.card?.type === 'attendance-draft' || result.card?.type === 'excused-draft') {
+    return renderPlusActionCard(result.card, turnIndex);
+  }
+  if (isTabularReadReport(result)) {
+    const cardHtml = result.card ? renderPlusActionCard(result.card, turnIndex) : '';
+    return `${renderReadSheetTable(result)}${cardHtml}`;
+  }
 
-function renderReadSheetTable(result: AskResult): string {
-  const rows = result.lines
-    .map((line) => {
-      const sep = line.indexOf(' — ');
-      const name = line.slice(0, sep);
-      const detail = line.slice(sep + 3);
-      return `<tr><td>${escapeHtml(name)}</td><td class="plus-sheet-col-detail">${escapeHtml(detail)}</td></tr>`;
-    })
-    .join('');
-  return `<div class="plus-sheet-card">
-    <div class="plus-sheet-head">
-      <strong>${escapeHtml(result.title)}</strong>
-      ${result.scope ? `<span class="muted">${escapeHtml(result.scope)}</span>` : ''}
-    </div>
-    <table class="plus-sheet-table" aria-label="${escapeHtml(result.title)}">
-      <thead><tr><th>Ad</th><th class="plus-sheet-col-detail">Detay</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-  </div>`;
+  const scopeHtml = result.scope ? `<small class="muted">${escapeHtml(result.scope)}</small>` : '';
+  const linesHtml = result.lines.map((line) => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('');
+  const cardHtml = result.card ? renderPlusActionCard(result.card, turnIndex) : '';
+  return `<strong class="plus-ai-title">${escapeHtml(result.title)}</strong>${scopeHtml}${linesHtml}${cardHtml}`;
 }
 
 export function renderPlusAnswers(): void {
   const output = document.getElementById('plus-answer');
   if (!output) return;
+
   output.innerHTML = turns
     .map(
-      ({ question, result, pending }, idx) => {
-        const hasSheetCard =
-          result?.card?.type === 'attendance-draft' || result?.card?.type === 'excused-draft';
-        return `
-    <div class="plus-turn">
-      <div class="plus-msg-user">${escapeHtml(question)}</div>
-      <article class="plus-msg-ai">
-        ${
-          pending
-            ? '<span class="plus-thinking" aria-label="Düşünüyor"><span></span><span></span><span></span></span>'
-            : result?.isChat
-              ? `<p class="plus-ai-chat">${escapeHtml(result.title)}</p>`
-              : hasSheetCard
-                ? renderPlusActionCard(result!.card!, idx)
-                : result && isTabularReadReport(result)
-                  ? `${renderReadSheetTable(result)}${result.card ? renderPlusActionCard(result.card, idx) : ''}`
-                  : `<strong class="plus-ai-title">${escapeHtml(result?.title || 'Bu soruyu yanıtlayamadım.')}</strong>
-             ${
-               result
-                 ? result.scope
-                   ? `<small class="muted">${escapeHtml(result.scope)}</small>`
-                   : ''
-                 : '<small class="muted">Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.</small>'
-             }
-             ${(result?.lines || []).map((line) => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('')}
-             ${result?.card ? renderPlusActionCard(result.card, idx) : ''}`
-        }
-      </article>
-    </div>
-  `;
-      }
+      (turn, turnIndex) => `<div class="plus-turn">
+        <div class="plus-msg-user">${escapeHtml(turn.question)}</div>
+        <article class="plus-msg-ai">${renderAiReplyBody(turn, turnIndex)}</article>
+      </div>`
     )
     .join('');
+
   syncDecisionDock();
   const messages = output.parentElement;
   if (messages) messages.scrollTop = messages.scrollHeight;

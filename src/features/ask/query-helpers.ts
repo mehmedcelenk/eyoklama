@@ -30,14 +30,6 @@ export interface DateRange {
   filterWeekday?: number;
 }
 
-const WEEKDAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-
-export function shiftDate(isoDay: string, days: number): string {
-  const d = new Date(isoDay + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export interface DateRangeOptions {
   weekday?: number;
   daysAgo?: number;
@@ -47,34 +39,83 @@ export interface DateRangeOptions {
   month?: string;
 }
 
+const WEEKDAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+export function shiftDate(isoDay: string, days: number): string {
+  const date = new Date(`${isoDay}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function getMondayOffset(isoDay: string): number {
+  const dayOfWeek = new Date(`${isoDay}T00:00:00Z`).getUTCDay();
+  return (dayOfWeek + 6) % 7;
+}
+
+function resolveWeekdayRange(period: AskPeriod, today: string, options: DateRangeOptions): DateRange {
+  const targetDay = typeof options.weekday === 'number' ? options.weekday : 1;
+  const dayName = WEEKDAY_NAMES[targetDay] || 'Pazartesi';
+
+  if (period === 'thisWeek' || period === 'lastWeek') {
+    const mondayOffset = getMondayOffset(today);
+    const weekShift = period === 'lastWeek' ? 7 : 0;
+    const start = shiftDate(today, -mondayOffset - weekShift);
+    const end = period === 'lastWeek' ? shiftDate(today, -mondayOffset - 1) : today;
+    const weekLabel = period === 'lastWeek' ? 'Geçen hafta' : 'Bu hafta';
+    return { start, end, label: `${dayName} (${weekLabel})`, filterWeekday: targetDay };
+  }
+
+  const hasCustomSpan = typeof options.lastDays === 'number' && options.lastDays >= 1;
+  const span = hasCustomSpan ? options.lastDays! - 1 : 20;
+  const start = shiftDate(today, -span);
+  const label = span <= 7 ? `Son ${dayName}` : `Son 3 ${dayName}`;
+  return { start, end: today, label, filterWeekday: targetDay };
+}
+
+function resolvePeriodRange(period: AskPeriod, today: string): DateRange {
+  if (period === 'today') return { start: today, end: today, label: today };
+  if (period === 'yesterday') {
+    const yesterday = shiftDate(today, -1);
+    return { start: yesterday, end: yesterday, label: yesterday };
+  }
+  if (period === 'thisWeek') {
+    const start = shiftDate(today, -getMondayOffset(today));
+    return { start, end: today, label: `${start} – ${today}` };
+  }
+  if (period === 'lastWeek') {
+    const mondayOffset = getMondayOffset(today);
+    const start = shiftDate(today, -mondayOffset - 7);
+    const end = shiftDate(today, -mondayOffset - 1);
+    return { start, end, label: `${start} – ${end}` };
+  }
+  if (period === 'last7Days') {
+    const start = shiftDate(today, -6);
+    return { start, end: today, label: `${start} – ${today}` };
+  }
+  if (period === 'last30Days') {
+    const start = shiftDate(today, -29);
+    return { start, end: today, label: `${start} – ${today}` };
+  }
+  if (period === 'thisMonth') {
+    const start = `${today.slice(0, 8)}01`;
+    return { start, end: today, label: `${start} – ${today}` };
+  }
+  if (period === 'lastMonth') {
+    const [year, month] = today.split('-').map(Number);
+    const end = new Date(Date.UTC(year!, month! - 1, 0)).toISOString().slice(0, 10);
+    const start = `${end.slice(0, 8)}01`;
+    return { start, end, label: `${start} – ${end}` };
+  }
+  return { start: '2000-01-01', end: '2099-12-31', label: 'Tüm dönem' };
+}
+
 export function resolveDateRange(
   period: AskPeriod,
   today: string,
   options: DateRangeOptions = {}
 ): DateRange {
   if (period === 'last3Weekdays' || typeof options.weekday === 'number') {
-    const targetDay = typeof options.weekday === 'number' ? options.weekday : 1;
-    const dayName = WEEKDAY_NAMES[targetDay] || 'Pazartesi';
-    if (period === 'thisWeek' || period === 'lastWeek') {
-      const base = new Date(today + 'T00:00:00Z');
-      const monOffset = (base.getUTCDay() + 6) % 7;
-      const start = shiftDate(today, -monOffset - (period === 'lastWeek' ? 7 : 0));
-      const end = period === 'lastWeek' ? shiftDate(today, -monOffset - 1) : today;
-      return {
-        start,
-        end,
-        label: `${dayName} (${period === 'lastWeek' ? 'Geçen hafta' : 'Bu hafta'})`,
-        filterWeekday: targetDay
-      };
-    }
-    const span = typeof options.lastDays === 'number' && options.lastDays >= 1 ? options.lastDays - 1 : 20;
-    const start = shiftDate(today, -span);
-    return {
-      start,
-      end: today,
-      label: span <= 7 ? `Son ${dayName}` : `Son 3 ${dayName}`,
-      filterWeekday: targetDay
-    };
+    return resolveWeekdayRange(period, today, options);
   }
   if (options.date && /^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
     return { start: options.date, end: options.date, label: options.date };
@@ -97,52 +138,7 @@ export function resolveDateRange(
     const start = shiftDate(today, -(options.lastDays - 1));
     return { start, end: today, label: `${start} – ${today}` };
   }
-  const base = new Date(today + 'T00:00:00Z');
-  if (period === 'today') return { start: today, end: today, label: today };
-  if (period === 'yesterday') {
-    const y = shiftDate(today, -1);
-    return { start: y, end: y, label: y };
-  }
-  if (period === 'thisWeek') {
-    const monOffset = (base.getUTCDay() + 6) % 7;
-    const start = shiftDate(today, -monOffset);
-    return { start, end: today, label: `${start} – ${today}` };
-  }
-  if (period === 'lastWeek') {
-    const monOffset = (base.getUTCDay() + 6) % 7;
-    const start = shiftDate(today, -monOffset - 7);
-    const end = shiftDate(today, -monOffset - 1);
-    return { start, end, label: `${start} – ${end}` };
-  }
-  if (period === 'last7Days') {
-    const start = shiftDate(today, -6);
-    return { start, end: today, label: `${start} – ${today}` };
-  }
-  if (period === 'last30Days') {
-    const start = shiftDate(today, -29);
-    return { start, end: today, label: `${start} – ${today}` };
-  }
-  if (period === 'thisMonth') {
-    const start = today.slice(0, 8) + '01';
-    return { start, end: today, label: `${start} – ${today}` };
-  }
-  if (period === 'lastMonth') {
-    const [year, month] = today.split('-').map(Number);
-    const end = new Date(Date.UTC(year!, month! - 1, 0)).toISOString().slice(0, 10);
-    const start = end.slice(0, 8) + '01';
-    return { start, end, label: `${start} – ${end}` };
-  }
-  if (period === 'allTime') {
-    return { start: '2000-01-01', end: '2099-12-31', label: 'Tüm dönem' };
-  }
-  const targetDay = typeof options.weekday === 'number' ? options.weekday : 1;
-  const start = shiftDate(today, -20);
-  return {
-    start,
-    end: today,
-    label: `Son 3 ${WEEKDAY_NAMES[targetDay] || 'Pazartesi'}`,
-    filterWeekday: targetDay
-  };
+  return resolvePeriodRange(period, today);
 }
 
 export function resolvePreviousRange(period: AskPeriod, today: string, lastDays?: number): DateRange {
@@ -152,23 +148,22 @@ export function resolvePreviousRange(period: AskPeriod, today: string, lastDays?
     return { start, end, label: `${start} – ${end}` };
   }
   if (period === 'today' || period === 'yesterday') {
-    const prev = shiftDate(period === 'today' ? today : shiftDate(today, -1), -1);
-    return { start: prev, end: prev, label: prev };
+    const baseDay = period === 'today' ? today : shiftDate(today, -1);
+    const previousDay = shiftDate(baseDay, -1);
+    return { start: previousDay, end: previousDay, label: previousDay };
   }
   if (period === 'thisWeek' || period === 'lastWeek') {
-    const base = new Date(today + 'T00:00:00Z');
-    const monOffset = (base.getUTCDay() + 6) % 7;
-    const shift = period === 'thisWeek' ? 7 : 14;
-    const start = shiftDate(today, -monOffset - shift);
-    const end = shiftDate(today, -monOffset - shift + 6);
+    const mondayOffset = getMondayOffset(today);
+    const weekShift = period === 'thisWeek' ? 7 : 14;
+    const start = shiftDate(today, -mondayOffset - weekShift);
+    const end = shiftDate(today, -mondayOffset - weekShift + 6);
     return { start, end, label: `${start} – ${end}` };
   }
   if (period === 'thisMonth' || period === 'lastMonth') {
     const [year, month] = today.split('-').map(Number);
-    const offset = period === 'lastMonth' ? 2 : 1;
-    const prevMonthEnd = new Date(Date.UTC(year!, month! - offset, 0));
-    const end = prevMonthEnd.toISOString().slice(0, 10);
-    const start = end.slice(0, 8) + '01';
+    const monthOffset = period === 'lastMonth' ? 2 : 1;
+    const end = new Date(Date.UTC(year!, month! - monthOffset, 0)).toISOString().slice(0, 10);
+    const start = `${end.slice(0, 8)}01`;
     return { start, end, label: `${start} – ${end}` };
   }
   const span = period === 'last30Days' ? 30 : 7;
@@ -188,8 +183,8 @@ export function filterSessions(
     const day = dayKey(record.takenAt);
     if (day < range.start || day > range.end) return false;
     if (range.filterWeekday !== undefined) {
-      const wd = new Date(day + 'T00:00:00Z').getUTCDay();
-      if (wd !== range.filterWeekday) return false;
+      const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+      if (weekday !== range.filterWeekday) return false;
     }
     return true;
   });
@@ -198,32 +193,34 @@ export function filterSessions(
 export function matchGroup(queryGroup: string, groups: NotebookGroup[]): NotebookGroup | undefined {
   const target = normalizeTr(queryGroup).replaceAll(' ', '');
   if (!target) return undefined;
-  return groups.find((g) => {
-    const candidate = normalizeTr(g.name).replaceAll(' ', '');
+  return groups.find((group) => {
+    const candidate = normalizeTr(group.name).replaceAll(' ', '');
     return candidate === target || candidate.includes(target) || target.includes(candidate);
   });
 }
 
 export function findStreaks(sessions: AttendanceRecord[]): { name: string; streak: number }[] {
   const sorted = [...sessions].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
-  const current = new Map<string, { name: string; run: number; best: number }>();
+  const runsByStudent = new Map<string, { name: string; currentRun: number; bestRun: number }>();
+
   for (const session of sorted) {
     for (const entry of session.entries || []) {
       const name = [entry.firstName, entry.lastName].filter(Boolean).join(' ');
-      const item = current.get(entry.studentId) || { name, run: 0, best: 0 };
+      const state = runsByStudent.get(entry.studentId) || { name, currentRun: 0, bestRun: 0 };
       if (entry.status === 'absent') {
-        item.run += 1;
-        item.best = Math.max(item.best, item.run);
+        state.currentRun += 1;
+        state.bestRun = Math.max(state.bestRun, state.currentRun);
       } else if (entry.status === 'present') {
-        item.run = 0;
+        state.currentRun = 0;
       }
-      current.set(entry.studentId, item);
+      runsByStudent.set(entry.studentId, state);
     }
   }
-  return [...current.values()]
-    .filter((item) => item.best >= 3)
-    .sort((a, b) => b.best - a.best)
-    .map(({ name, best }) => ({ name, streak: best }));
+
+  return [...runsByStudent.values()]
+    .filter((item) => item.bestRun >= 3)
+    .sort((a, b) => b.bestRun - a.bestRun)
+    .map(({ name, bestRun }) => ({ name, streak: bestRun }));
 }
 
 export function computeRate(sessions: AttendanceRecord[]): {
@@ -232,10 +229,10 @@ export function computeRate(sessions: AttendanceRecord[]): {
   excused: number;
   rate: number | null;
 } {
-  const entries = sessions.flatMap((s) => s.entries || []);
-  const absent = entries.filter((e) => e.status === 'absent').length;
-  const excused = entries.filter((e) => e.status === 'excused').length;
+  const entries = sessions.flatMap((session) => session.entries || []);
+  const absent = entries.filter((entry) => entry.status === 'absent').length;
+  const excused = entries.filter((entry) => entry.status === 'excused').length;
   const present = entries.length - absent - excused;
-  const denom = present + absent;
-  return { present, absent, excused, rate: denom ? (100 * present) / denom : null };
+  const denominator = present + absent;
+  return { present, absent, excused, rate: denominator ? (100 * present) / denominator : null };
 }
