@@ -1,27 +1,39 @@
-/* Mini-Sheets Preview Table & Bottom Decision Dock for Plus AI Chat */
+/* Mini-Sheets Preview Table & Floating Decision Dock for Plus AI Chat */
 
 .plus-sheet-card {
   width: min(100%, 28rem);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
   overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
+
+/* eYoklama 20% signature: subtle 2px top state hairline */
+.plus-sheet-card.is-tone-present { border-top: 2px solid rgba(126, 231, 159, 0.55); }
+.plus-sheet-card.is-tone-absent { border-top: 2px solid rgba(255, 142, 139, 0.55); }
+.plus-sheet-card.is-tone-excused { border-top: 2px solid rgba(246, 211, 101, 0.55); }
 
 .plus-sheet-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 10px;
-  padding: 10px 12px;
+  gap: 4px 12px;
+  padding: 11px 14px;
   background: var(--surface2);
   border-bottom: 1px solid var(--line);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
+}
+
+.plus-sheet-head strong {
+  font-weight: 640;
 }
 
 .plus-sheet-head span {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 
@@ -29,106 +41,162 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 9px 14px;
   border-bottom: 1px solid var(--line);
 }
 
 .plus-mark {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 620;
   white-space: nowrap;
+  letter-spacing: -0.005em;
 }
 
 .plus-mark.is-plus {
   color: var(--green);
   background: var(--greenbg);
+  border: 1px solid rgba(126, 231, 159, 0.16);
 }
 
 .plus-mark.is-minus {
   color: var(--red);
   background: var(--redbg);
+  border: 1px solid rgba(255, 142, 139, 0.16);
 }
 
 .plus-mark.is-excused {
   color: var(--yellow);
   background: var(--yellowbg);
+  border: 1px solid rgba(246, 211, 101, 0.16);
 }
 
 .plus-sheet-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
 }
 
 .plus-sheet-table th,
 .plus-sheet-table td {
-  padding: 8px 12px;
+  padding: 9px 14px;
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
 
 .plus-sheet-table th {
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 600;
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.018);
 }
 
 .plus-sheet-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.plus-sheet-col-mark {
+@media (hover: hover) and (pointer: fine) {
+  .plus-sheet-table tbody tr:not(.plus-sheet-more):hover td {
+    background: rgba(255, 255, 255, 0.02);
+  }
+}
+
+.plus-sheet-table .plus-sheet-col-mark {
   text-align: right;
   white-space: nowrap;
 }
 
-.plus-sheet-col-detail {
+.plus-sheet-table .plus-sheet-col-detail {
   text-align: right;
   color: var(--muted);
   font-size: 0.82rem;
+  white-space: nowrap;
 }
 
 .plus-sheet-more td {
+  padding: 0;
+}
+
+.plus-sheet-more-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   font-size: 0.8rem;
+  font-weight: 520;
+  text-align: left;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .plus-sheet-more-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.03);
+  }
 }
 
 .plus-card-status {
-  padding: 8px 12px;
-  font-size: 0.84rem;
+  padding: 9px 14px;
+  font-size: 0.82rem;
   border-top: 1px solid var(--line);
   background: var(--surface2);
 }
 
 .plus-card-status.is-saved {
   color: var(--green);
-  font-weight: 600;
+  font-weight: 620;
 }
 
-.plus-decision-dock {
+.plus-action-card {
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px;
-  border-radius: 18px;
-  background: var(--surface2);
-  border: 1px solid var(--line2);
 }
 
-.plus-dock-confirm {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
+.plus-card-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
+.plus-decision-dock {
+  justify-self: end;
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--capsule-bg);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid var(--capsule-border);
+  box-shadow: var(--capsule-shadow);
+  transform-origin: bottom right;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+.plus-dock-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .plus-dock-btn {
-  min-height: 44px;
-  border-radius: 12px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border-radius: 11px;
+  font-weight: 650;
 }
 
 .plus-dock-choices {
@@ -145,8 +213,10 @@
 }
 
 .plus-pick-chip {
-  min-height: 36px;
+  min-height: 34px;
+  padding: 5px 12px;
   border-radius: 999px;
+  font-weight: 540;
 }
 
 .plus-dock-close {

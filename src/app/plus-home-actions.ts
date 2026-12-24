@@ -16,9 +16,9 @@ import { escapeHtml } from '../shared/sanitization';
 import { toast } from '../shared/toast';
 
 function markPill(symbol: AttendanceSymbol): string {
-  if (symbol === '+') return '<span class="plus-mark is-plus">+ Var</span>';
-  if (symbol === 'i') return '<span class="plus-mark is-excused">i İzinli</span>';
-  return '<span class="plus-mark is-minus">- Yok</span>';
+  if (symbol === '+') return '<span class="plus-mark is-plus">Var</span>';
+  if (symbol === 'i') return '<span class="plus-mark is-excused">İzinli</span>';
+  return '<span class="plus-mark is-minus">Yok</span>';
 }
 
 function defaultLabel(symbol: AttendanceSymbol): string {
@@ -49,8 +49,8 @@ export function renderBottomDecisionDock(card: AskActionCard, turnIdx: number): 
   if ((card.type === 'attendance-draft' || card.type === 'excused-draft') && card.status === 'pending') {
     const label = card.type === 'attendance-draft' ? 'Kaydet' : 'İzinli Kaydet';
     return `<div class="plus-dock-confirm">
-      <button type="button" class="btn secondary plus-dock-btn" data-action="plus-card-cancel" data-turn-idx="${turnIdx}">Vazgeç</button>
-      <button type="button" class="btn plus-dock-btn" data-action="plus-card-confirm" data-turn-idx="${turnIdx}">${label}</button>
+      <button type="button" class="btn secondary small plus-dock-btn" data-action="plus-card-cancel" data-turn-idx="${turnIdx}">Vazgeç</button>
+      <button type="button" class="btn small plus-dock-btn" data-action="plus-card-confirm" data-turn-idx="${turnIdx}">${label}</button>
     </div>`;
   }
   return '';
@@ -62,13 +62,17 @@ export function renderPlusActionCard(card: AskActionCard, turnIdx: number): stri
   }
 
   if (card.type === 'attendance-draft') {
-    const rows = card.previewRows
+    const visibleRows = card.expanded ? card.allRows : card.previewRows;
+    const rows = visibleRows
       .map(
         (r) => `<tr><td>${escapeHtml(r.name)}</td><td class="plus-sheet-col-mark">${markPill(r.symbol)}</td></tr>`
       )
       .join('');
+    const moreLabel = card.expanded
+      ? 'Listeyi daralt'
+      : `+ ${card.remainingCount} öğrenci daha · Tümü ${defaultLabel(card.defaultSymbol)}`;
     const moreRow = card.remainingCount
-      ? `<tr class="plus-sheet-more"><td colspan="2">+ ${card.remainingCount} öğrenci daha · Tümü ${defaultLabel(card.defaultSymbol)}</td></tr>`
+      ? `<tr class="plus-sheet-more"><td colspan="2"><button type="button" class="plus-sheet-more-btn" data-action="plus-card-expand" data-turn-idx="${turnIdx}">${moreLabel}</button></td></tr>`
       : '';
     const statusHtml =
       card.status === 'saved'
@@ -76,15 +80,20 @@ export function renderPlusActionCard(card: AskActionCard, turnIdx: number): stri
         : card.status === 'cancelled'
           ? '<div class="plus-card-status muted">İptal edildi</div>'
           : '';
-    return `<div class="plus-sheet-card">
+    const toneClass = card.counts.absent > 0
+      ? 'is-tone-absent'
+      : card.counts.excused > 0 && card.counts.present === 0
+        ? 'is-tone-excused'
+        : 'is-tone-present';
+    return `<div class="plus-sheet-card ${toneClass}">
       <div class="plus-sheet-head">
         <strong>${escapeHtml(card.groupName)}${card.courseName ? ` · ${escapeHtml(card.courseName)}` : ''}</strong>
         <span class="muted">${escapeHtml(card.displayDate)}</span>
       </div>
       <div class="plus-sheet-stats">
-        <span class="plus-mark is-plus">+ ${card.counts.present} Var</span>
-        <span class="plus-mark is-minus">- ${card.counts.absent} Yok</span>
-        <span class="plus-mark is-excused">i ${card.counts.excused} İzinli</span>
+        <span class="plus-mark is-plus">${card.counts.present} Var</span>
+        <span class="plus-mark is-minus">${card.counts.absent} Yok</span>
+        <span class="plus-mark is-excused">${card.counts.excused} İzinli</span>
       </div>
       <table class="plus-sheet-table" aria-label="Yoklama önizleme">
         <thead><tr><th>Öğrenci</th><th class="plus-sheet-col-mark">Durum</th></tr></thead>
@@ -108,7 +117,7 @@ export function renderPlusActionCard(card: AskActionCard, turnIdx: number): stri
         : card.status === 'cancelled'
           ? '<div class="plus-card-status muted">İptal edildi</div>'
           : '';
-    return `<div class="plus-sheet-card">
+    return `<div class="plus-sheet-card is-tone-excused">
       <div class="plus-sheet-head">
         <strong>İzin Taslağı</strong>
         <span class="muted">${escapeHtml(card.dates.join(', '))}</span>
@@ -164,6 +173,12 @@ export async function handlePlusCardAction(
   rerender: () => void,
   submitFollowUp: (text: string) => Promise<void>
 ): Promise<void> {
+  if (action === 'plus-card-expand' && card.type === 'attendance-draft') {
+    card.expanded = !card.expanded;
+    rerender();
+    return;
+  }
+
   if (action === 'plus-card-pick-group' && card.type === 'group-choice') {
     const picked = el.dataset.group?.trim();
     if (!picked) return;

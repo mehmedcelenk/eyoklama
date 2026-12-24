@@ -259,7 +259,8 @@ export async function submitTakeAttendance(
       }
     }
 
-    if (!alreadyWritten) {
+    const isLocalDemo = activeNotebookId === 'local-report-sample';
+    if (!alreadyWritten && !isLocalDemo) {
       const result = await appendAttendanceSessionColumn(token, {
         spreadsheetId: activeNotebookId,
         group,
@@ -280,7 +281,13 @@ export async function submitTakeAttendance(
     clearSaveErrors();
     takeState.lastSavedRecordId = savedId;
     takeState.lastSavedHeaderTitle = headerTitle;
-    toast(alreadyWritten ? 'Yoklama zaten kaydedilmişti, doğrulandı.' : 'Yoklama Google Sheets’e kaydedildi.');
+    toast(
+      isLocalDemo
+        ? 'Yoklama kaydedildi.'
+        : alreadyWritten
+          ? 'Yoklama zaten kaydedilmişti, doğrulandı.'
+          : 'Yoklama Google Sheets’e kaydedildi.'
+    );
     await context.refresh();
     return true;
   } catch (err) {

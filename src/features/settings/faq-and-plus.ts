@@ -34,7 +34,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   {
     question: 'AI öğrenci bilgilerimi görüyor mu?',
     answer:
-      'Bugünkü sürümde gerçek defterleriniz hiçbir harici yapay zekâ servisine gönderilmez. Örnek defterdeki soru denemesi yalnızca tarayıcınızda yerel örnek verilerle çalışır.'
+      'Hayır; öğrenci adları, numaraları ve yoklama kayıtlarınız dış modele gönderilmez, soru içindeki isimler cihazınızda maskelenir. Tüm sayım ve kayıt işlemleri kendi tarayıcınızda yapılır.'
   }
 ];
 

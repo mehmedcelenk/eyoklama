@@ -20,7 +20,9 @@ export type AskActionCard =
       marks: Record<string, AttendanceSymbol>;
       counts: { present: number; absent: number; excused: number };
       previewRows: { name: string; symbol: AttendanceSymbol }[];
+      allRows: { name: string; symbol: AttendanceSymbol }[];
       remainingCount: number;
+      expanded?: boolean;
       status: 'pending' | 'saved' | 'cancelled';
     }
   | {

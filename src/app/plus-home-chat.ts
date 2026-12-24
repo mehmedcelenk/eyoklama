@@ -158,20 +158,17 @@ export async function runPlusCardAction(
 }
 
 function syncDecisionDock(): void {
-  const form = document.getElementById('plus-question-form');
   const dock = document.getElementById('plus-decision-dock');
-  if (!form || !dock) return;
+  if (!dock) return;
   const lastIdx = turns.length - 1;
   const lastTurn = turns[lastIdx];
   const card = lastTurn && !lastTurn.pending ? lastTurn.result?.card : undefined;
   if (card && isBottomDockCard(card)) {
     dock.innerHTML = renderBottomDecisionDock(card, lastIdx);
     dock.classList.remove('hidden');
-    form.classList.add('hidden');
   } else {
     dock.innerHTML = '';
     dock.classList.add('hidden');
-    form.classList.remove('hidden');
   }
 }
 
@@ -219,7 +216,7 @@ export function renderPlusAnswers(): void {
       <article class="plus-msg-ai">
         ${
           pending
-            ? '<span class="muted">Düşünüyor…</span>'
+            ? '<span class="plus-thinking" aria-label="Düşünüyor"><span></span><span></span><span></span></span>'
             : result?.isChat
               ? `<p class="plus-ai-chat">${escapeHtml(result.title)}</p>`
               : hasSheetCard

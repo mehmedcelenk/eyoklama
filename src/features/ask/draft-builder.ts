@@ -69,12 +69,14 @@ function buildAttendanceDraft(
   const marks: Record<string, AttendanceSymbol> = {};
   for (const s of active) marks[s.studentNo] = defSym;
 
+  const exceptionIds = new Set<string>();
   const exceptionRows: { name: string; symbol: AttendanceSymbol }[] = [];
   const applyTokens = (tokens: string[] | undefined, sym: AttendanceSymbol) => {
     for (const token of tokens || []) {
       const info = studentMap[token];
       if (!info || !(info.studentId in marks)) continue;
       marks[info.studentId] = sym;
+      exceptionIds.add(info.studentId);
       exceptionRows.push({ name: info.fullName, symbol: sym });
     }
   };
@@ -91,10 +93,12 @@ function buildAttendanceDraft(
     else excused += 1;
   }
 
-  const previewRows = exceptionRows.length
-    ? exceptionRows.slice(0, 6)
-    : active.slice(0, 3).map((s) => ({ name: s.fullName, symbol: defSym }));
-  const remainingCount = Math.max(0, active.length - previewRows.length);
+  const otherRows = active
+    .filter((s) => !exceptionIds.has(s.studentNo))
+    .map((s) => ({ name: s.fullName, symbol: marks[s.studentNo] || defSym }));
+  const allRows = [...exceptionRows, ...otherRows];
+  const previewRows = exceptionRows.length ? exceptionRows.slice(0, 6) : allRows.slice(0, 3);
+  const remainingCount = Math.max(0, allRows.length - previewRows.length);
 
   const day = cmd.date || (typeof cmd.daysAgo === 'number' ? shiftDate(today, -cmd.daysAgo) : today);
   const time = cmd.time || nowTimeIstanbul();
@@ -117,6 +121,7 @@ function buildAttendanceDraft(
       marks,
       counts: { present, absent, excused },
       previewRows,
+      allRows,
       remainingCount,
       status: 'pending'
     }
