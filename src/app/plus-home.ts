@@ -1,20 +1,13 @@
 import type { FeatureContext } from '../data/models/types';
 import { getTakeAttendanceState } from '../features/classes/take-attendance';
 import { handleHistoryFilterAction } from '../features/history/history-filter';
-import { answerWeeklyQuery, demoAnswer } from '../features/ask/demo-questions';
-import {
-  executeAskCommand,
-  parseAskCommand,
-  sanitizeQuestionForAi,
-  type AskResult
-} from '../features/ask/query-engine';
-import { requestAiCommand } from '../data/ai/ask-client';
 import { toast } from '../shared/toast';
 import { escapeHtml } from '../shared/sanitization';
 import { isPlusNotebook } from '../shared/plus';
 
 import { renderTestNotice, handleTestNotice } from './plus-test-notice';
-import { canOpenPlusTest, postTestRequest } from './plus-test';
+import { canOpenPlusTest } from './plus-test';
+import { clearPlusChat, renderPlusAnswers, submitPlusQuestion } from './plus-home-chat';
 
 const suggestions = [
   'Bu hafta en çok kim gelmedi?',
@@ -75,7 +68,6 @@ const menuItems = [
 let chatOpen = location.pathname.replace(/\/$/, '') !== '/demo';
 let lastNotebookId = '';
 let greetingIndex = Math.floor(Math.random() * greetings.length);
-const turns: { question: string; result?: AskResult; pending?: boolean }[] = [];
 
 function pickNextGreeting(): void {
   const offset = 1 + Math.floor(Math.random() * (greetings.length - 1));
@@ -120,7 +112,7 @@ export function renderPlusHome(context: FeatureContext): boolean {
   const book = classes.notebooks?.find(item => item.fileId === classes.activeNotebookId);
   if (!book) return false;
   if (lastNotebookId !== book.fileId) {
-    turns.length = 0;
+    clearPlusChat();
     lastNotebookId = book.fileId;
     pickNextGreeting();
   }
@@ -145,7 +137,7 @@ export function renderPlusHome(context: FeatureContext): boolean {
     ${canOpenPlusTest() ? renderTestNotice() : ''}
     <div class="plus-composer">
       <form id="plus-question-form">
-        <input id="plus-question" aria-label="Sorun" maxlength="160" required placeholder="Deftere sor">
+        <input id="plus-question" aria-label="Sorun" maxlength="240" required placeholder="Deftere sor">
         <button class="btn plus-send" type="submit" aria-label="Soruyu gönder" title="Soruyu gönder">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
         </button>
@@ -154,12 +146,12 @@ export function renderPlusHome(context: FeatureContext): boolean {
   `;
   lists.before(panel);
   setMenuOpen(false);
-  renderAnswers();
+  renderPlusAnswers();
   panel.querySelector('form')?.addEventListener('submit', event => {
     event.preventDefault();
     const input = panel.querySelector<HTMLInputElement>('#plus-question');
     if (!input) return;
-    void showAnswer(input.value, context);
+    void submitPlusQuestion(input.value, suggestions[0]!, context);
     input.value = '';
   });
   panel.addEventListener('click', event => {
@@ -194,7 +186,7 @@ export async function handlePlusHomeAction(
     return true;
   }
   if (action === 'plus-new') {
-    turns.length = 0;
+    clearPlusChat();
     pickNextGreeting();
     context.navigate('classes');
     return true;
@@ -214,91 +206,6 @@ export async function handlePlusHomeAction(
   }
   if (action !== 'plus-ask') return false;
   const question = suggestions[Number(data.question)];
-  if (question) await showAnswer(question, context);
+  if (question) await submitPlusQuestion(question, suggestions[0]!, context);
   return true;
-}
-
-async function showAnswer(question: string, context: FeatureContext): Promise<void> {
-  const text = question.trim();
-  if (!text) return;
-  const turn: { question: string; result?: AskResult; pending?: boolean } = { question: text, pending: true };
-  turns.push(turn);
-  if (turns.length > 8) turns.shift();
-  renderAnswers();
-
-  const { history, classes } = context.getState();
-  const records = history.records;
-  const groups = classes.groups || [];
-  let result: AskResult | undefined;
-
-  if (canOpenPlusTest() && text === suggestions[0]) {
-    result = await askTestServer(records);
-  } else {
-    const sanitized = sanitizeQuestionForAi(text, groups);
-    if (!sanitized.safe) {
-      result = demoAnswer(text, records) || {
-        title: 'Kişisel bilgi içeren sorular dış modele gönderilmez.',
-        scope: 'Öğrenci adı veya telefon yazmadan dönem ve sınıf belirterek sorabilirsin.',
-        lines: []
-      };
-    } else {
-      const response = await requestAiCommand(sanitized.text, groups.map(g => g.name));
-      if (response.command) {
-        const parsed = parseAskCommand(response.command);
-        result = parsed ? executeAskCommand(parsed, records, groups) : undefined;
-      } else if (response.error === 'rate_limit') {
-        result = demoAnswer(text, records) || {
-          title: 'Günlük soru sınırına ulaştın.',
-          scope: 'Klasik yoklama ve rapor ekranlarını kullanmaya devam edebilirsin.',
-          lines: []
-        };
-      } else {
-        result = demoAnswer(text, records);
-      }
-    }
-  }
-
-  turn.pending = false;
-  turn.result = result;
-  renderAnswers();
-}
-
-async function askTestServer(records: Parameters<typeof answerWeeklyQuery>[1]) {
-  try {
-    const response = await postTestRequest('question', { question: 'weekly-most-absent' });
-    if (response.status === 403) {
-      return { title: 'Bu defterin Plus üyeliği kapalı.', scope: 'Sınıflara Menü’den ulaşabilirsin.', lines: [] };
-    }
-    if (response.status === 429) {
-      return { title: 'Soru sınırına ulaştın.', scope: 'Yoklama ve rapor ekranları kullanılabilir.', lines: [] };
-    }
-    if (response.ok) {
-      const answer = answerWeeklyQuery(await response.json(), records);
-      if (answer) return answer;
-    }
-  } catch {
-    // A disconnected test server should leave the classic workflows available.
-  }
-  return { title: 'Asistana şu anda ulaşılamıyor.', scope: 'Biraz sonra tekrar dene.', lines: [] };
-}
-
-function renderAnswers(): void {
-  const output = document.getElementById('plus-answer');
-  if (!output) return;
-  output.innerHTML = turns.map(({ question, result, pending }) => `
-    <div class="plus-turn">
-      <div class="plus-msg-user">${escapeHtml(question)}</div>
-      <article class="plus-msg-ai">
-        ${pending
-          ? '<span class="muted">Düşünüyor…</span>'
-          : `<strong class="plus-ai-title">${escapeHtml(result?.title || 'Bu soruyu yanıtlayamadım.')}</strong>
-             ${result
-               ? (result.scope ? `<small class="muted">${escapeHtml(result.scope)}</small>` : '')
-               : '<small class="muted">Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.</small>'}
-             ${(result?.lines || []).map(line => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('')}`}
-      </article>
-    </div>
-  `).join('');
-  const messages = output.parentElement;
-  if (messages) messages.scrollTop = messages.scrollHeight;
 }

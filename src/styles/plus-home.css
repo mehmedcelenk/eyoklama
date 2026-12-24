@@ -154,6 +154,14 @@
   font-weight: 650;
 }
 
+.plus-ai-chat {
+  font-size: 0.98rem;
+  font-weight: 400;
+  color: var(--text);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
 .plus-ai-line {
   color: var(--text);
 }

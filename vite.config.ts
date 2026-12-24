@@ -19,13 +19,25 @@ export default defineConfig({
   server: {
     port: 5173,
     host: process.env.EYOKLAMA_PLUS_TEST_PORT ? '127.0.0.1' : true,
-    proxy: process.env.EYOKLAMA_PLUS_TEST_PORT ? {
-      '^/_plus-test/(access|question|notice|notice-status)$': {
-        target: `http://127.0.0.1:${Number(process.env.EYOKLAMA_PLUS_TEST_PORT)}`,
-        rewrite: path => path.replace('/_plus-test/', '/plus/'),
-        headers: { Authorization: 'Bearer eyoklama-sandbox' }
+    proxy: {
+      ...(process.env.EYOKLAMA_PLUS_TEST_PORT ? {
+        '^/_plus-test/(access|question|notice|notice-status)$': {
+          target: `http://127.0.0.1:${Number(process.env.EYOKLAMA_PLUS_TEST_PORT)}`,
+          rewrite: (p: string) => p.replace('/_plus-test/', '/plus/'),
+          headers: { Authorization: 'Bearer eyoklama-sandbox' }
+        }
+      } : {}),
+      '/_local-ai': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/_local-ai/, ''),
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            proxyReq.removeHeader('origin');
+          });
+        }
       }
-    } : undefined
+    }
   },
   build: {
     target: 'es2022',

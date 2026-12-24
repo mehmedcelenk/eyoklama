@@ -10,6 +10,7 @@ playwright-report/
 .env
 .env.local
 .env.*.local
+.dev.vars
 /*.csv
 /*.html
 !/index.html

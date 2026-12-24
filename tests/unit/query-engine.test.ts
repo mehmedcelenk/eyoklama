@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeDemoBook } from '../../src/app/demo-book';
 import {
   executeAskCommand,
+  maskQuestionForAi,
   parseAskCommand,
   sanitizeQuestionForAi
 } from '../../src/features/ask/query-engine';
@@ -81,5 +82,104 @@ describe('Stage 1 AI query engine & PII guard', () => {
     );
     expect(clarify?.title).toBe('Hangi dönem için bakalım?');
     expect(executeAskCommand({ action: 'unsupported' }, records, groups, '2027-01-05')).toBeUndefined();
+  });
+
+  it('masks student names/numbers for Zero-PII queries and executes new built-in functions', () => {
+    const s1 = groups[0]!.students[0]!;
+    const s2 = groups[0]!.students[1]!;
+    const masked1 = maskQuestionForAi(`${s1.fullName} son 7 gün nasıl?`, groups);
+    expect(masked1.safe).toBe(true);
+    expect(masked1.text).toBe('OGRENCI_1 son 7 gün nasıl?');
+    expect(masked1.text).not.toContain(s1.fullName);
+
+    // Reuses OGRENCI_1 and assigns OGRENCI_2 for a second student in the same session
+    const masked2 = maskQuestionForAi(`${s2.fullName} bugün geldi mi?`, groups, masked1.studentMap);
+    expect(masked2.text).toBe('OGRENCI_2 bugün geldi mi?');
+    expect(maskQuestionForAi('0532 111 22 33 ara', groups).safe).toBe(false);
+
+    const studentRes = executeAskCommand(
+      { action: 'studentStatus', studentToken: 'OGRENCI_1', period: 'last30Days' },
+      records,
+      groups,
+      '2027-01-05',
+      masked1.studentMap
+    );
+    expect(studentRes?.title).toContain(s1.fullName);
+
+    const groupsRes = executeAskCommand({ action: 'listGroups' }, records, groups, '2027-01-05');
+    expect(groupsRes?.title).toBe('Kayıtlı sınıflar');
+    expect(groupsRes?.lines.length).toBe(groups.length);
+
+    const perfectRes = executeAskCommand(
+      { action: 'perfectAttendance', period: 'last7Days' },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(perfectRes?.title).toContain('Tam katılım');
+
+    const compareRes = executeAskCommand(
+      { action: 'comparePeriods', period: 'thisWeek' },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(compareRes?.scope).toContain('vs');
+    expect(compareRes?.lines.length).toBe(2);
+
+    expect(parseAskCommand({ action: 'studentStatus', studentToken: 'OGRENCI_1', period: 'thisWeek' })).toEqual({
+      action: 'studentStatus',
+      studentToken: 'OGRENCI_1',
+      period: 'thisWeek'
+    });
+    expect(parseAskCommand({ action: 'studentStatus', studentToken: 'INVALID' })).toBeNull();
+
+    expect(parseAskCommand({ action: 'absent', daysAgo: 2 })).toEqual({ action: 'absent', daysAgo: 2 });
+    expect(parseAskCommand({ action: 'summary', lastDays: 10 })).toEqual({ action: 'summary', lastDays: 10 });
+    expect(parseAskCommand({ action: 'absent', date: '2027-01-03' })).toEqual({ action: 'absent', date: '2027-01-03' });
+    expect(parseAskCommand({ action: 'absent', date: '03.01.2027' })).toBeNull();
+
+    const twoDaysAgo = executeAskCommand({ action: 'absent', daysAgo: 2 }, records, groups, '2027-01-05');
+    expect(twoDaysAgo?.scope).toContain('2027-01-03');
+    const last10 = executeAskCommand({ action: 'summary', lastDays: 10 }, records, groups, '2027-01-05');
+    expect(last10?.scope).toContain('2026-12-27 – 2027-01-05');
+    const exactDate = executeAskCommand({ action: 'absent', date: '2027-01-04' }, records, groups, '2027-01-05');
+    expect(exactDate?.scope).toContain('2027-01-04');
+    const last3WithDays = executeAskCommand(
+      { action: 'absent', period: 'last3Weekdays', lastDays: 21, weekday: 1 },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(last3WithDays?.scope).toContain('Son 3 Pazartesi');
+    const weekdayOnly = executeAskCommand(
+      { action: 'absent', lastDays: 21, weekday: 5 },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(weekdayOnly?.scope).toContain('Son 3 Cuma');
+    const streakDefault = executeAskCommand({ action: 'streak' }, records, groups, '2027-01-05');
+    expect(streakDefault?.scope).toContain('2026-12-07 – 2027-01-05');
+
+    const thisWeekMonday = executeAskCommand(
+      { action: 'absent', period: 'thisWeek', weekday: 1 },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(thisWeekMonday?.scope).toContain('Pazartesi (Bu hafta)');
+
+    const compareLast7 = executeAskCommand(
+      { action: 'comparePeriods', lastDays: 7 },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(compareLast7?.scope).toContain('2026-12-30 – 2027-01-05 vs 2026-12-23 – 2026-12-29');
+
+    const suffixed = maskQuestionForAi(`${s1.fullName}'in bu hafta devamsızlığı var mı?`, groups);
+    expect(suffixed.safe).toBe(true);
+    expect(suffixed.text).toBe('OGRENCI_1 bu hafta devamsızlığı var mı?');
   });
 });
