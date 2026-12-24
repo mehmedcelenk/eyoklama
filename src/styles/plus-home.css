@@ -1,3 +1,5 @@
+@import './plus-cards.css';
+
 .top-menu-btn {
   display: none;
 }
@@ -164,6 +166,36 @@
 
 .plus-ai-line {
   color: var(--text);
+}
+
+.plus-action-card {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plus-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plus-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plus-card-done {
+  color: var(--ok, #4ade80);
+  font-weight: 600;
+  font-size: 0.92rem;
 }
 
 #plus-answer:empty {

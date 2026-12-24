@@ -1,6 +1,10 @@
 import type { AttendanceRecord, NotebookGroup } from '../../data/models/types';
 import { dayKey, todayKey } from '../../shared/date';
 import {
+  executeDraftCommand,
+  type DraftCommandInput
+} from './draft-builder';
+import {
   computeRate,
   filterSessions,
   findStreaks,
@@ -12,96 +16,12 @@ import {
   type AskPeriod,
   type StudentMaskMap
 } from './query-helpers';
+import { parseAskCommand, type AskAction, type AskCommand, type AskResult } from './query-parser';
 
-export { maskQuestionForAi, sanitizeQuestionForAi };
+export { maskQuestionForAi, parseAskCommand, sanitizeQuestionForAi };
+export type { AskAction, AskCommand, AskResult };
 export type { AskPeriod, MaskedStudent, StudentMaskMap } from './query-helpers';
-
-export type AskAction =
-  | 'absent'
-  | 'excused'
-  | 'mostAbsent'
-  | 'summary'
-  | 'streak'
-  | 'listGroups'
-  | 'perfectAttendance'
-  | 'comparePeriods'
-  | 'studentStatus'
-  | 'clarify'
-  | 'unsupported';
-
-export interface AskCommand {
-  action: AskAction;
-  period?: AskPeriod;
-  group?: string;
-  weekday?: number;
-  daysAgo?: number;
-  lastDays?: number;
-  date?: string;
-  studentToken?: string;
-  clarify?: string;
-}
-
-export interface AskResult {
-  scope: string;
-  title: string;
-  lines: string[];
-  isChat?: boolean;
-}
-
-const VALID_ACTIONS = new Set<AskAction>([
-  'absent', 'excused', 'mostAbsent', 'summary', 'streak',
-  'listGroups', 'perfectAttendance', 'comparePeriods', 'studentStatus',
-  'clarify', 'unsupported'
-]);
-const VALID_PERIODS = new Set<AskPeriod>([
-  'today', 'yesterday', 'thisWeek', 'lastWeek', 'last7Days', 'last30Days', 'thisMonth', 'last3Weekdays'
-]);
-
-export function parseAskCommand(raw: unknown): AskCommand | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const obj = raw as Record<string, unknown>;
-  if (typeof obj.action !== 'string' || !VALID_ACTIONS.has(obj.action as AskAction)) return null;
-  const cmd: AskCommand = { action: obj.action as AskAction };
-  if (obj.period !== undefined && obj.period !== null && obj.period !== '') {
-    if (typeof obj.period !== 'string' || !VALID_PERIODS.has(obj.period as AskPeriod)) return null;
-    cmd.period = obj.period as AskPeriod;
-  }
-  if (obj.group !== undefined && obj.group !== null && obj.group !== '') {
-    if (typeof obj.group !== 'string' || obj.group.trim().length > 60) return null;
-    cmd.group = obj.group.trim();
-  }
-  if (obj.weekday !== undefined && obj.weekday !== null) {
-    if (typeof obj.weekday !== 'number' || !Number.isInteger(obj.weekday) || obj.weekday < 0 || obj.weekday > 6) {
-      return null;
-    }
-    cmd.weekday = obj.weekday;
-  }
-  if (obj.daysAgo !== undefined && obj.daysAgo !== null) {
-    if (typeof obj.daysAgo !== 'number' || !Number.isInteger(obj.daysAgo) || obj.daysAgo < 0 || obj.daysAgo > 365) {
-      return null;
-    }
-    cmd.daysAgo = obj.daysAgo;
-  }
-  if (obj.lastDays !== undefined && obj.lastDays !== null) {
-    if (typeof obj.lastDays !== 'number' || !Number.isInteger(obj.lastDays) || obj.lastDays < 1 || obj.lastDays > 365) {
-      return null;
-    }
-    cmd.lastDays = obj.lastDays;
-  }
-  if (obj.date !== undefined && obj.date !== null && obj.date !== '') {
-    if (typeof obj.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date.trim())) return null;
-    cmd.date = obj.date.trim();
-  }
-  if (obj.studentToken !== undefined && obj.studentToken !== null && obj.studentToken !== '') {
-    if (typeof obj.studentToken !== 'string' || !/^OGRENCI_\d+$/.test(obj.studentToken.trim())) return null;
-    cmd.studentToken = obj.studentToken.trim();
-  }
-  if (obj.clarify !== undefined && obj.clarify !== null && obj.clarify !== '') {
-    if (typeof obj.clarify !== 'string') return null;
-    cmd.clarify = obj.clarify.trim().slice(0, 1200);
-  }
-  return cmd;
-}
+export type { AskActionCard, AskExportFormat } from './draft-builder';
 
 function formatPct(value: number): string {
   return value.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
@@ -222,6 +142,14 @@ export function executeAskCommand(
     return { title: command.clarify || 'Nasıl yardımcı olabilirim?', scope: '', lines: [], isChat: true };
   }
   if (command.action === 'listGroups') return executeListGroups(groups);
+  if (
+    command.action === 'prepareAttendance' ||
+    command.action === 'prepareExcused' ||
+    command.action === 'prepareExport' ||
+    command.action === 'prepareNotify'
+  ) {
+    return executeDraftCommand(command as DraftCommandInput, records, groups, today, studentMap);
+  }
 
   let matchedGroup: NotebookGroup | undefined;
   if (command.group) {
@@ -251,7 +179,8 @@ export function executeAskCommand(
     weekday: command.weekday,
     daysAgo: command.daysAgo,
     lastDays: command.lastDays,
-    date: command.date
+    date: command.date,
+    month: command.month
   });
   const sessions = filterSessions(records, range, matchedGroup);
   const groupLabel = matchedGroup ? matchedGroup.name : 'Tüm sınıflar';

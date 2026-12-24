@@ -10,6 +10,12 @@ import {
 } from '../features/ask/query-engine';
 import { escapeHtml } from '../shared/sanitization';
 import { canOpenPlusTest, postTestRequest } from './plus-test';
+import {
+  handlePlusCardAction,
+  isBottomDockCard,
+  renderBottomDecisionDock,
+  renderPlusActionCard
+} from './plus-home-actions';
 
 interface ChatTurnState {
   question: string;
@@ -37,11 +43,24 @@ function buildSafeHistory(): AiHistoryMessage[] {
   return history.slice(-10);
 }
 
+const SAFE_HISTORY_PREFIXES = [
+  'Gelmeyenler',
+  'İzinliler',
+  'En çok gelmeyenler',
+  'Katılım',
+  'Art arda devamsızlık',
+  'Tam katılım',
+  'Kayıtlı sınıflar',
+  'Dönem karşılaştırması',
+  'Yoklama taslağı hazır',
+  'İzin kaydı taslağı hazır'
+];
+
 function summarizeForHistory(result: AskResult | undefined): string | undefined {
   if (!result) return undefined;
-  if (result.isChat) return result.title.slice(0, 300);
-  if (result.scope) return `Yoklama sonucu gösterildi (${result.scope}).`;
-  return 'Yoklama sonucu gösterildi.';
+  if (result.isChat || result.title.endsWith('?')) return result.title.slice(0, 300);
+  const label = SAFE_HISTORY_PREFIXES.find((p) => result.title.startsWith(p)) || 'Yoklama sonucu';
+  return result.scope ? `${label} gösterildi (${result.scope}).` : `${label} gösterildi.`;
 }
 
 async function askTestServer(records: Parameters<typeof answerWeeklyQuery>[1]): Promise<AskResult> {
@@ -123,12 +142,78 @@ export async function submitPlusQuestion(
   renderPlusAnswers();
 }
 
+export async function runPlusCardAction(
+  action: string,
+  el: HTMLElement,
+  firstSuggestion: string,
+  context: FeatureContext
+): Promise<boolean> {
+  const turnIdx = Number(el.dataset.turnIdx);
+  const card = turns[turnIdx]?.result?.card;
+  if (!card) return false;
+  await handlePlusCardAction(action, el, card, context, renderPlusAnswers, (text) =>
+    submitPlusQuestion(text, firstSuggestion, context)
+  );
+  return true;
+}
+
+function syncDecisionDock(): void {
+  const form = document.getElementById('plus-question-form');
+  const dock = document.getElementById('plus-decision-dock');
+  if (!form || !dock) return;
+  const lastIdx = turns.length - 1;
+  const lastTurn = turns[lastIdx];
+  const card = lastTurn && !lastTurn.pending ? lastTurn.result?.card : undefined;
+  if (card && isBottomDockCard(card)) {
+    dock.innerHTML = renderBottomDecisionDock(card, lastIdx);
+    dock.classList.remove('hidden');
+    form.classList.add('hidden');
+  } else {
+    dock.innerHTML = '';
+    dock.classList.add('hidden');
+    form.classList.remove('hidden');
+  }
+}
+
+function isTabularReadReport(result: AskResult | undefined): boolean {
+  return Boolean(
+    result &&
+      !result.isChat &&
+      result.lines.length > 0 &&
+      result.lines.every((line) => line.includes(' — '))
+  );
+}
+
+function renderReadSheetTable(result: AskResult): string {
+  const rows = result.lines
+    .map((line) => {
+      const sep = line.indexOf(' — ');
+      const name = line.slice(0, sep);
+      const detail = line.slice(sep + 3);
+      return `<tr><td>${escapeHtml(name)}</td><td class="plus-sheet-col-detail">${escapeHtml(detail)}</td></tr>`;
+    })
+    .join('');
+  return `<div class="plus-sheet-card">
+    <div class="plus-sheet-head">
+      <strong>${escapeHtml(result.title)}</strong>
+      ${result.scope ? `<span class="muted">${escapeHtml(result.scope)}</span>` : ''}
+    </div>
+    <table class="plus-sheet-table" aria-label="${escapeHtml(result.title)}">
+      <thead><tr><th>Ad</th><th class="plus-sheet-col-detail">Detay</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
 export function renderPlusAnswers(): void {
   const output = document.getElementById('plus-answer');
   if (!output) return;
   output.innerHTML = turns
     .map(
-      ({ question, result, pending }) => `
+      ({ question, result, pending }, idx) => {
+        const hasSheetCard =
+          result?.card?.type === 'attendance-draft' || result?.card?.type === 'excused-draft';
+        return `
     <div class="plus-turn">
       <div class="plus-msg-user">${escapeHtml(question)}</div>
       <article class="plus-msg-ai">
@@ -137,7 +222,11 @@ export function renderPlusAnswers(): void {
             ? '<span class="muted">Düşünüyor…</span>'
             : result?.isChat
               ? `<p class="plus-ai-chat">${escapeHtml(result.title)}</p>`
-              : `<strong class="plus-ai-title">${escapeHtml(result?.title || 'Bu soruyu yanıtlayamadım.')}</strong>
+              : hasSheetCard
+                ? renderPlusActionCard(result!.card!, idx)
+                : result && isTabularReadReport(result)
+                  ? `${renderReadSheetTable(result)}${result.card ? renderPlusActionCard(result.card, idx) : ''}`
+                  : `<strong class="plus-ai-title">${escapeHtml(result?.title || 'Bu soruyu yanıtlayamadım.')}</strong>
              ${
                result
                  ? result.scope
@@ -145,13 +234,16 @@ export function renderPlusAnswers(): void {
                    : ''
                  : '<small class="muted">Dönem ve istersen sınıf belirterek yoklama, izin veya katılım oranını sorabilirsin.</small>'
              }
-             ${(result?.lines || []).map((line) => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('')}`
+             ${(result?.lines || []).map((line) => `<div class="plus-ai-line">${escapeHtml(line)}</div>`).join('')}
+             ${result?.card ? renderPlusActionCard(result.card, idx) : ''}`
         }
       </article>
     </div>
-  `
+  `;
+      }
     )
     .join('');
+  syncDecisionDock();
   const messages = output.parentElement;
   if (messages) messages.scrollTop = messages.scrollHeight;
 }

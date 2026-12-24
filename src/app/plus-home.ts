@@ -7,7 +7,7 @@ import { isPlusNotebook } from '../shared/plus';
 
 import { renderTestNotice, handleTestNotice } from './plus-test-notice';
 import { canOpenPlusTest } from './plus-test';
-import { clearPlusChat, renderPlusAnswers, submitPlusQuestion } from './plus-home-chat';
+import { clearPlusChat, renderPlusAnswers, runPlusCardAction, submitPlusQuestion } from './plus-home-chat';
 
 const suggestions = [
   'Bu hafta en çok kim gelmedi?',
@@ -136,6 +136,7 @@ export function renderPlusHome(context: FeatureContext): boolean {
     </div>
     ${canOpenPlusTest() ? renderTestNotice() : ''}
     <div class="plus-composer">
+      <div id="plus-decision-dock" class="plus-decision-dock hidden" role="group" aria-label="Karar seçenekleri"></div>
       <form id="plus-question-form">
         <input id="plus-question" aria-label="Sorun" maxlength="240" required placeholder="Deftere sor">
         <button class="btn plus-send" type="submit" aria-label="Soruyu gönder" title="Soruyu gönder">
@@ -203,6 +204,9 @@ export async function handlePlusHomeAction(
   if (canOpenPlusTest() && (action === 'plus-test-send' || action === 'plus-test-status')) {
     await handleTestNotice(action === 'plus-test-send', el);
     return true;
+  }
+  if (action.startsWith('plus-card-')) {
+    return runPlusCardAction(action, el, suggestions[0]!, context);
   }
   if (action !== 'plus-ask') return false;
   const question = suggestions[Number(data.question)];

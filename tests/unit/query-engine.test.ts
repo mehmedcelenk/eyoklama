@@ -182,4 +182,78 @@ describe('Stage 1 AI query engine & PII guard', () => {
     expect(suffixed.safe).toBe(true);
     expect(suffixed.text).toBe('OGRENCI_1 bu hafta devamsızlığı var mı?');
   });
+
+  it('masks unique first names for Zero-PII queries and leaves ambiguous first names unmasked', () => {
+    const customGroups = [
+      {
+        yoklamaId: 'g1',
+        name: '1-A',
+        sheetId: 1,
+        students: [
+          { studentNo: '101', fullName: 'Şeyma Kaya', status: 'aktif' as const },
+          { studentNo: '102', fullName: 'Ahmet Yılmaz', status: 'aktif' as const }
+        ]
+      },
+      {
+        yoklamaId: 'g2',
+        name: '2-A',
+        sheetId: 2,
+        students: [{ studentNo: '201', fullName: 'Ahmet Demir', status: 'aktif' as const }]
+      }
+    ];
+
+    const unique = maskQuestionForAi('Şeyma bugün izinli', customGroups);
+    expect(unique.safe).toBe(true);
+    expect(unique.text).toBe('OGRENCI_1 bugün izinli');
+    expect(unique.studentMap.OGRENCI_1?.studentId).toBe('101');
+
+    const uniqueSuffixed = maskQuestionForAi("Şeyma'nın bu hafta devamsızlığı var mı?", customGroups, unique.studentMap);
+    expect(uniqueSuffixed.text).toBe('OGRENCI_1 bu hafta devamsızlığı var mı?');
+
+    const ambiguous = maskQuestionForAi('Ahmet bugün izinli', customGroups);
+    expect(ambiguous.safe).toBe(true);
+    expect(ambiguous.text).toBe('Ahmet bugün izinli');
+    expect(Object.keys(ambiguous.studentMap)).toHaveLength(0);
+  });
+
+  it('supports lastMonth across year boundary, allTime, and explicit YYYY-MM month queries', () => {
+    expect(parseAskCommand({ action: 'summary', period: 'lastMonth' })).toEqual({
+      action: 'summary',
+      period: 'lastMonth'
+    });
+    expect(parseAskCommand({ action: 'summary', period: 'allTime' })).toEqual({
+      action: 'summary',
+      period: 'allTime'
+    });
+    expect(parseAskCommand({ action: 'summary', month: '2026-11' })).toEqual({
+      action: 'summary',
+      month: '2026-11'
+    });
+    expect(parseAskCommand({ action: 'summary', month: '2026-13' })).toBeNull();
+    expect(parseAskCommand({ action: 'summary', month: '2026-00' })).toBeNull();
+
+    const lastMonth = executeAskCommand(
+      { action: 'summary', period: 'lastMonth' },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(lastMonth?.scope).toContain('2026-12-01 – 2026-12-31');
+
+    const allTime = executeAskCommand(
+      { action: 'summary', period: 'allTime' },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(allTime?.scope).toContain('Tüm dönem');
+
+    const novMonth = executeAskCommand(
+      { action: 'summary', month: '2026-11' },
+      records,
+      groups,
+      '2027-01-05'
+    );
+    expect(novMonth?.scope).toContain('2026-11-01 – 2026-11-30');
+  });
 });

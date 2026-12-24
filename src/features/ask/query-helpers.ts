@@ -1,5 +1,15 @@
 import type { AttendanceRecord, NotebookGroup } from '../../data/models/types';
 import { dayKey } from '../../shared/date';
+import {
+  maskQuestionForAi,
+  normalizeTr,
+  sanitizeQuestionForAi,
+  type MaskedStudent,
+  type StudentMaskMap
+} from './pii-mask';
+
+export { maskQuestionForAi, normalizeTr, sanitizeQuestionForAi };
+export type { MaskedStudent, StudentMaskMap };
 
 export type AskPeriod =
   | 'today'
@@ -9,15 +19,9 @@ export type AskPeriod =
   | 'last7Days'
   | 'last30Days'
   | 'thisMonth'
+  | 'lastMonth'
+  | 'allTime'
   | 'last3Weekdays';
-
-export interface MaskedStudent {
-  studentId: string;
-  fullName: string;
-  groupName: string;
-}
-
-export type StudentMaskMap = Record<string, MaskedStudent>;
 
 export interface DateRange {
   start: string;
@@ -27,93 +31,8 @@ export interface DateRange {
 }
 
 const WEEKDAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-const PHONE_PATTERN = /(?:\+?90|0)?\s*5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
 
-export function normalizeTr(value: string): string {
-  return value
-    .toLocaleLowerCase('tr-TR')
-    .replaceAll('ı', 'i')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-export function sanitizeQuestionForAi(
-  question: string,
-  groups: NotebookGroup[]
-): { safe: boolean; text: string } {
-  const trimmed = question.trim().slice(0, 240);
-  if (!trimmed || PHONE_PATTERN.test(trimmed)) return { safe: false, text: '' };
-  const normalizedQ = ' ' + normalizeTr(trimmed) + ' ';
-  for (const group of groups) {
-    for (const student of group.students || []) {
-      const full = normalizeTr(student.fullName || '');
-      if (full.length >= 5 && normalizedQ.includes(' ' + full + ' ')) {
-        return { safe: false, text: '' };
-      }
-      const no = (student.studentNo || '').trim();
-      if (no.length >= 4 && normalizedQ.includes(' ' + normalizeTr(no) + ' ')) {
-        return { safe: false, text: '' };
-      }
-    }
-  }
-  return { safe: true, text: trimmed };
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-export function maskQuestionForAi(
-  question: string,
-  groups: NotebookGroup[],
-  existingMap: StudentMaskMap = {}
-): { safe: boolean; text: string; studentMap: StudentMaskMap } {
-  const trimmed = question.trim().slice(0, 240);
-  if (!trimmed || PHONE_PATTERN.test(trimmed)) {
-    return { safe: false, text: '', studentMap: {} };
-  }
-  let masked = trimmed;
-  let normalizedMasked = ' ' + normalizeTr(masked) + ' ';
-  const studentMap: StudentMaskMap = {};
-  const existingById = new Map<string, string>();
-  for (const [token, info] of Object.entries(existingMap)) {
-    existingById.set(info.studentId, token);
-  }
-  let index = Object.keys(existingMap).length + 1;
-
-  for (const group of groups) {
-    for (const student of group.students || []) {
-      const fullName = (student.fullName || '').trim();
-      const studentNo = (student.studentNo || '').trim();
-      const normName = normalizeTr(fullName);
-      const normNo = normalizeTr(studentNo);
-
-      const hasName = normName.length >= 5 && normalizedMasked.includes(' ' + normName);
-      const hasNo = normNo.length >= 4 && normalizedMasked.includes(' ' + normNo + ' ');
-      if (!hasName && !hasNo) continue;
-
-      const token = existingById.get(studentNo) || `OGRENCI_${index++}`;
-      existingById.set(studentNo, token);
-      studentMap[token] = {
-        studentId: studentNo,
-        fullName: fullName || studentNo,
-        groupName: group.name
-      };
-      if (hasName) {
-        masked = masked.replace(new RegExp(escapeRegExp(fullName) + "(?:['’][a-zçğıöşü]+)?", 'giu'), token);
-      }
-      if (hasNo) {
-        masked = masked.replace(new RegExp(escapeRegExp(studentNo), 'giu'), token);
-      }
-      normalizedMasked = ' ' + normalizeTr(masked) + ' ';
-    }
-  }
-  return { safe: true, text: masked, studentMap };
-}
-
-function shiftDate(isoDay: string, days: number): string {
+export function shiftDate(isoDay: string, days: number): string {
   const d = new Date(isoDay + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -122,8 +41,10 @@ function shiftDate(isoDay: string, days: number): string {
 export interface DateRangeOptions {
   weekday?: number;
   daysAgo?: number;
+  daysAhead?: number;
   lastDays?: number;
   date?: string;
+  month?: string;
 }
 
 export function resolveDateRange(
@@ -157,6 +78,16 @@ export function resolveDateRange(
   }
   if (options.date && /^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
     return { start: options.date, end: options.date, label: options.date };
+  }
+  if (options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month)) {
+    const [year, month] = options.month.split('-').map(Number);
+    const end = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10);
+    const start = `${options.month}-01`;
+    return { start, end, label: `${start} – ${end}` };
+  }
+  if (typeof options.daysAhead === 'number' && options.daysAhead >= 0) {
+    const target = shiftDate(today, options.daysAhead);
+    return { start: target, end: target, label: target };
   }
   if (typeof options.daysAgo === 'number' && options.daysAgo >= 0) {
     const target = shiftDate(today, -options.daysAgo);
@@ -195,6 +126,15 @@ export function resolveDateRange(
     const start = today.slice(0, 8) + '01';
     return { start, end: today, label: `${start} – ${today}` };
   }
+  if (period === 'lastMonth') {
+    const [year, month] = today.split('-').map(Number);
+    const end = new Date(Date.UTC(year!, month! - 1, 0)).toISOString().slice(0, 10);
+    const start = end.slice(0, 8) + '01';
+    return { start, end, label: `${start} – ${end}` };
+  }
+  if (period === 'allTime') {
+    return { start: '2000-01-01', end: '2099-12-31', label: 'Tüm dönem' };
+  }
   const targetDay = typeof options.weekday === 'number' ? options.weekday : 1;
   const start = shiftDate(today, -20);
   return {
@@ -223,9 +163,10 @@ export function resolvePreviousRange(period: AskPeriod, today: string, lastDays?
     const end = shiftDate(today, -monOffset - shift + 6);
     return { start, end, label: `${start} – ${end}` };
   }
-  if (period === 'thisMonth') {
+  if (period === 'thisMonth' || period === 'lastMonth') {
     const [year, month] = today.split('-').map(Number);
-    const prevMonthEnd = new Date(Date.UTC(year!, month! - 1, 0));
+    const offset = period === 'lastMonth' ? 2 : 1;
+    const prevMonthEnd = new Date(Date.UTC(year!, month! - offset, 0));
     const end = prevMonthEnd.toISOString().slice(0, 10);
     const start = end.slice(0, 8) + '01';
     return { start, end, label: `${start} – ${end}` };

@@ -6,6 +6,8 @@ interface Env {
   };
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
+  OPENAI_BASE_URL?: string;
+  OPENAI_MODEL?: string;
   AI_MODEL?: string;
   DAILY_LIMIT?: string;
 }
@@ -76,12 +78,13 @@ function buildSystemPrompt(groups: string[]): string {
   const isoFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' });
   const wdFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long' });
   const recentDays: string[] = [];
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = -2; i < 7; i += 1) {
     const d = new Date(now.getTime() - i * 86_400_000);
-    const tag = i === 0 ? ' (bugün)' : i === 1 ? ' (dün)' : '';
+    const tag =
+      i === -2 ? ' (öbür gün)' : i === -1 ? ' (yarın)' : i === 0 ? ' (bugün)' : i === 1 ? ' (dün)' : '';
     recentDays.push(`${isoFmt.format(d)} ${wdFmt.format(d)}${tag}`);
   }
-  const parts = [SYSTEM_PROMPT, `Son 7 gün (İstanbul): ${recentDays.join(', ')}`];
+  const parts = [SYSTEM_PROMPT, `Takvim (İstanbul): ${recentDays.join(', ')}`];
   if (groups.length) parts.push(`Mevcut defterdeki sınıflar: ${groups.join(', ')}`);
   return parts.join('\n\n');
 }
@@ -141,9 +144,11 @@ async function runOpenAi(
   apiKey: string,
   systemPrompt: string,
   messages: ChatTurn[],
-  model: string
+  model: string,
+  baseUrl = 'https://api.openai.com/v1'
 ): Promise<ModelOutcome> {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const endpoint = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -274,17 +279,42 @@ export default {
     const systemPrompt = buildSystemPrompt(groups);
 
     try {
-      let outcome: ModelOutcome;
+      let outcome: ModelOutcome | undefined;
+      const errors: string[] = [];
       if (env.GEMINI_API_KEY) {
-        outcome = await runGemini(env.GEMINI_API_KEY, systemPrompt, messages, env.AI_MODEL || 'gemini-2.5-flash');
-      } else if (env.OPENAI_API_KEY) {
-        outcome = await runOpenAi(env.OPENAI_API_KEY, systemPrompt, messages, env.AI_MODEL || 'gpt-4o-mini');
-      } else {
-        outcome = await runWorkersAi(env, systemPrompt, messages);
+        try {
+          outcome = await runGemini(env.GEMINI_API_KEY, systemPrompt, messages, env.AI_MODEL || 'gemini-3.5-flash-lite');
+        } catch (e) {
+          errors.push(String(e));
+        }
+      }
+      if (!outcome && env.OPENAI_API_KEY) {
+        try {
+          outcome = await runOpenAi(
+            env.OPENAI_API_KEY,
+            systemPrompt,
+            messages,
+            env.OPENAI_MODEL || 'gpt-4o-mini',
+            env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
+          );
+        } catch (e) {
+          errors.push(String(e));
+        }
+      }
+      if (!outcome) {
+        try {
+          outcome = await runWorkersAi(env, systemPrompt, messages);
+        } catch (e) {
+          errors.push(String(e));
+        }
+      }
+      if (!outcome) {
+        console.error(JSON.stringify({ event: 'ai_tool_run_failed', errors }));
+        return new Response(JSON.stringify({ error: 'assistant-unavailable' }), { status: 503, headers });
       }
 
       if (outcome.toolCall) {
-        const mapped = mapToolCallToCommand(outcome.toolCall.name, outcome.toolCall.args, userContextText);
+        const mapped = mapToolCallToCommand(outcome.toolCall.name, outcome.toolCall.args, userContextText, question);
         if (mapped) return new Response(JSON.stringify(mapped), { status: 200, headers });
       }
       if (outcome.text) {
